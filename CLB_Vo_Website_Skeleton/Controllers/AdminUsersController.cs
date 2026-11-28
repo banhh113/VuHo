@@ -38,7 +38,6 @@ public class AdminUsersController : Controller
     [HttpGet("create")]
     public IActionResult Create()
     {
-        // Chỉ cho phép tạo tài khoản Quản lý hoặc HLV
         ViewBag.Roles = new List<string> { "Staff", "HLV" };
         return View();
     }
@@ -67,7 +66,7 @@ public class AdminUsersController : Controller
         if (result.Succeeded)
         {
             await _userManager.AddToRoleAsync(user, role);
-            TempData["Success"] = $"Đã tạo tài khoản {email} với quyền {RoleLabels.Get(role)}.";
+            TempData["Success"] = $"Đã tạo tài khoản {email} với quyền {RoleLabels.Get(role)}. Mật khẩu: {password}";
             return RedirectToAction(nameof(Index));
         }
 
@@ -86,7 +85,6 @@ public class AdminUsersController : Controller
         var user = await _userManager.FindByIdAsync(userId);
         if (user == null) return NotFound();
 
-        // 1. Không cho tự đổi quyền của chính mình
         var currentUserId = _userManager.GetUserId(User);
         if (userId == currentUserId)
         {
@@ -94,7 +92,6 @@ public class AdminUsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // 2. Chỉ nhận role tồn tại
         if (!await _roleManager.RoleExistsAsync(newRole))
         {
             TempData["Error"] = "Quyền không hợp lệ.";
@@ -103,7 +100,6 @@ public class AdminUsersController : Controller
 
         var currentRoles = await _userManager.GetRolesAsync(user);
 
-        // 3. Không cho gỡ Admin cuối cùng
         if (currentRoles.Contains("Admin") && newRole != "Admin")
         {
             var admins = await _userManager.GetUsersInRoleAsync("Admin");
@@ -116,7 +112,7 @@ public class AdminUsersController : Controller
 
         await _userManager.RemoveFromRolesAsync(user, currentRoles);
         await _userManager.AddToRoleAsync(user, newRole);
-        await _userManager.UpdateSecurityStampAsync(user); // Force logout
+        await _userManager.UpdateSecurityStampAsync(user);
 
         TempData["Success"] = $"Đã đổi quyền của {user.Email} thành {RoleLabels.Get(newRole)}.";
         return RedirectToAction(nameof(Index));
@@ -129,7 +125,6 @@ public class AdminUsersController : Controller
         var user = await _userManager.FindByIdAsync(id);
         if (user == null) return NotFound();
 
-        // Không cho tự khóa chính mình
         var currentUserId = _userManager.GetUserId(User);
         if (id == currentUserId)
         {
@@ -139,13 +134,11 @@ public class AdminUsersController : Controller
 
         if (await _userManager.IsLockedOutAsync(user))
         {
-            // Mở khóa
             await _userManager.SetLockoutEndDateAsync(user, null);
             TempData["Success"] = $"Đã mở khóa tài khoản {user.Email}.";
         }
         else
         {
-            // Khóa 100 năm
             await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
             TempData["Success"] = $"Đã khóa tài khoản {user.Email}.";
         }
@@ -166,9 +159,10 @@ public class AdminUsersController : Controller
 
         if (result.Succeeded)
         {
-            await _userManager.UpdateSecurityStampAsync(user); // Force logout
-            Console.WriteLine($"[INFO] ResetPassword: {user.Email} | Pass mới: {defaultPassword}");
-            TempData["Success"] = $"Đã reset mật khẩu cho {user.Email}. Mật khẩu mới đã ghi vào log server (xem console).";
+            await _userManager.UpdateSecurityStampAsync(user);
+            
+            // ĐƯA MẬT KHẨU VÀO TEMPDATA ĐỂ HIỂN THỊ LÊN WEB (Thay vì ghi log)
+            TempData["Success"] = $"Đã reset mật khẩu cho {user.Email}. Mật khẩu mới là: {defaultPassword}";
         }
         else
         {

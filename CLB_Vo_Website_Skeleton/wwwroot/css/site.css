@@ -6698,3 +6698,23 @@ header.site-header nav.main-nav a.nav-link:active {
     padding: 14px;
     font-weight: 700;
 }
+/* Sửa lỗi vỡ layout header khi thu nhỏ màn hình */
+@media (max-width: 1200px) {
+    .main-nav {
+        gap: 15px; /* Giảm khoảng cách giữa các menu */
+    }
+    .nav-link {
+        font-size: 0.85rem; /* Giảm cỡ chữ menu */
+    }
+}
+
+@media (max-width: 1050px) {
+    /* Ẩn bớt các menu phụ để nhường chỗ cho nút Đăng ký */
+    .main-nav a:nth-child(4), 
+    .main-nav a:nth-child(5),
+    .main-nav a:nth-child(6),
+    .main-nav a:nth-child(7) {
+        display: none; 
+    }
+    /* Hoặc ẩn toàn bộ menu và hiện nút hamburger nếu cần */
+}
