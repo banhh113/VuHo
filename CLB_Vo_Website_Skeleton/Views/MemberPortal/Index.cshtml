@@ -43,25 +43,59 @@
                 <p style="color:var(--gray); line-height:1.6; margin:0">@(string.IsNullOrEmpty(Model.Description) ? "Chưa có mô tả." : Model.Description)</p>
             </div>
 
-            <!-- Thêm đoạn này vào bên dưới phần Thông tin cá nhân -->
-<div style="background:rgba(255,255,255,0.02); padding:20px; border-radius:10px; border:1px solid var(--border); margin-top:20px; position:relative; z-index:1">
-    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:10px">Thông tin Tài khoản</h3>
-    <ul class="info-list" style="margin:0">
-        <li><strong>Tên đăng nhập (Email):</strong> @ViewBag.AccountEmail</li>
-        <li><strong>Mã ID:</strong> <code style="font-size:0.8rem;color:#888">@ViewBag.AccountId</code></li>
-        <li><strong>Quyền hạn:</strong> @(isHLV ? "Huấn luyện viên (HLV)" : "Võ sinh (Member)")</li>
-        <li><strong>Trạng thái:</strong> <span style="color:#10b981">Đang hoạt động</span></li>
-    </ul>
-</div>
+            <div style="background:rgba(255,255,255,0.02); padding:20px; border-radius:10px; border:1px solid var(--border); margin-top:20px; position:relative; z-index:1">
+                <h3 style="color:var(--gold); font-size:1rem; margin-bottom:10px">Thông tin Tài khoản</h3>
+                <ul class="info-list" style="margin:0">
+                    <li><strong>Tên đăng nhập (Email):</strong> @ViewBag.AccountEmail</li>
+                    <li><strong>Mã ID:</strong> <code style="font-size:0.8rem;color:#888">@ViewBag.AccountId</code></li>
+                    <li><strong>Quyền hạn:</strong> @(isHLV ? "Huấn luyện viên (HLV)" : "Võ sinh (Member)")</li>
+                    <li><strong>Trạng thái:</strong> <span style="color:#10b981">Đang hoạt động</span></li>
+                </ul>
+            </div>
 
-            <div style="margin-top:30px; display:flex; gap:12px; flex-wrap:wrap; position:relative; z-index:1">
-                <a href="/" class="btn btn-primary"><icon name="arrow-left" size="16" /> Về trang chủ</a>
-                <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-secondary"><icon name="key-round" size="16" /> Đổi mật khẩu</a>
+            <!-- NHÓM CHỨC NĂNG DÀNH RIÊNG CHO MEMBER -->
+            <div style="margin-top:30px; display:flex; flex-direction:column; gap:20px; position:relative; z-index:1">
                 
-                <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline">
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-outline-red">Đăng xuất</button>
-                </form>
+                <!-- Nhóm 1: Tiện ích -->
+                <div>
+                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Tiện ích của Võ sinh</h3>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                        <a href="/portal/my-qr" class="btn btn-primary" style="background:#e63946">
+                            <icon name="qr-code" size="16" /> Mã QR Điểm danh
+                        </a>
+                        <a href="/portal/feedback" class="btn btn-secondary">
+                            <icon name="star" size="16" /> Tiến bộ & Đánh giá
+                        </a>
+                        <a href="/portal/booking" class="btn btn-secondary">
+                            <icon name="calendar" size="16" /> Đặt chỗ lớp học
+                        </a>
+                        <a href="/cua-hang" class="btn btn-secondary">
+                            <icon name="shopping-cart" size="16" /> Mua sắm (Cửa hàng)
+                        </a>
+                        <a href="/cua-hang/don-cua-toi" class="btn btn-secondary">
+                            <icon name="list" size="16" /> Đơn hàng của tôi
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Nhóm 2: Tài khoản -->
+                <div>
+                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Tài khoản</h3>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                        <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-secondary">
+                            <icon name="key-round" size="16" /> Đổi mật khẩu
+                        </a>
+                        <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-red">Đăng xuất</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Nhóm 3: Quay lại -->
+                <div>
+                    <a href="/" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Về trang chủ</a>
+                </div>
             </div>
         </div>
     </div>
