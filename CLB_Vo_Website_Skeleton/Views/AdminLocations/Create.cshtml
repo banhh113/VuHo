@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <h1>+ Thêm cơ sở</h1>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Create" method="post" class="admin-form" autocomplete="off">
@@ -14,26 +14,26 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Tên cơ sở *</label>
+        <label asp-for="Name">Tên cơ sở *</label>
         <input asp-for="Name" required maxlength="200" autocomplete="off"
                placeholder="VD: Cơ sở 1 - Tam Phước" />
     </div>
 
     <div class="form-group">
-        <label>Địa chỉ *</label>
+        <label asp-for="Address">Địa chỉ *</label>
         <textarea asp-for="Address" rows="3" required autocomplete="off"
                   placeholder="VD: Ngã 3 Thái Lan, KP. Long Đức, Phường Tam Phước, TP. Biên Hòa, Đồng Nai"></textarea>
     </div>
 
     <div class="form-group">
-        <label>Link Google Maps</label>
+        <label asp-for="MapUrl">Link Google Maps</label>
         <input asp-for="MapUrl" type="text" maxlength="500" autocomplete="nope"
                placeholder="Dán link Google Maps vào đây" />
-        <small>Vào Google Maps → tìm địa chỉ → Chia sẻ → Sao chép liên kết → dán vào đây.</small>
+        <small>Vào Google Maps <icon name="arrow-right" size="14" /> tìm địa chỉ <icon name="arrow-right" size="14" /> Chia sẻ <icon name="arrow-right" size="14" /> Sao chép liên kết <icon name="arrow-right" size="14" /> dán vào đây.</small>
     </div>
 
     <div class="form-group">
-        <label>Thứ tự hiển thị</label>
+        <label asp-for="SortOrder">Thứ tự hiển thị</label>
         <input asp-for="SortOrder" type="number" min="0" value="0" autocomplete="off" />
         <small>Số nhỏ hiển thị trước. VD: 1, 2, 3...</small>
     </div>
@@ -46,7 +46,7 @@
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn">💾 Lưu cơ sở</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Lưu cơ sở</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

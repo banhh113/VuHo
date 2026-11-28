@@ -1,37 +1,50 @@
+/* ============================================================
+   DESIGN TOKENS — CLB Vũ Hổ ("Dojo Noir")
+   Nạp SAU site.css: chỉ khai báo/ghi đè biến, không đổi bố cục.
+   Nguyên tắc: một accent đỏ; vàng chỉ cho huy chương/điểm nhấn; ít hiệu ứng.
+   ============================================================ */
 :root {
-  /* Fonts */
-  --font-base: 'Be Vietnam Pro', sans-serif;
-  
-  /* Public Theme (Dark) */
-  --pub-bg: #0B0B0C;
-  --pub-surface: #131315;
-  --pub-surface-hover: #1C1C1F;
-  --pub-text: #FAFAFA;
-  --pub-text-muted: #A1A1AA;
-  --pub-border: #27272A;
-  
-  /* Accents */
-  --accent-red: #E63946;
-  --accent-red-hover: #D32F2F;
-  --accent-gold: #F5C518;
+    /* Màu trạng thái (dùng cho badge, thông báo) */
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger:  #dc2626;
+    --info:    #2563eb;
 
-  /* Admin Theme (Light) */
-  --adm-bg: #FAFAFA;
-  --adm-surface: #FFFFFF;
-  --adm-surface-hover: #F4F4F5;
-  --adm-text: #18181B;
-  --adm-text-muted: #71717A;
-  --adm-border: #E4E4E7;
+    /* Typography: một họ chữ duy nhất (Be Vietnam Pro) */
+    --font-display: var(--font-head);
+    --fs-xs: 0.75rem;
+    --fs-sm: 0.875rem;
+    --fs-md: 1rem;
+    --fs-lg: 1.25rem;
+    --fs-xl: 1.5rem;
+    --fs-2xl: 2rem;
+    --fs-3xl: 3rem;
 
-  /* Layout & Spacing */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  
-  /* Transitions */
-  --transition-base: 200ms ease-in-out;
+    /* Khoảng cách (nền 4px) */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-6: 24px;
+    --sp-8: 32px;
+
+    /* Bo góc */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    /* Đổ bóng: tối đa 2 mức, nhẹ */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.30);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+    /* Chuyển động */
+    --dur-fast: 150ms;
+    --dur-base: 250ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Giảm độ "3D": làm dịu các token độ sâu/phát sáng cũ trong site.css */
+    --depth-2: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --depth-3: 0 8px 24px rgba(0, 0, 0, 0.40);
+    --depth-4: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --glow-red: 0 0 14px rgba(230, 57, 70, 0.30);
 }

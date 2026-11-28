@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>🏆 Quản lý thành tích</h1>
+        <h1><icon name="trophy" size="24" /> Quản lý thành tích</h1>
         <p class="admin-subtitle">Huy chương, giải thưởng của CLB Vũ Hổ</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm thành tích</a>
@@ -49,18 +49,18 @@
                     <small style="color:#a0a0a0;font-size:.85rem">@a.Competition</small>
                 </td>
                 <td>
-                    <span class="achievement-medal">@a.Medal</span>
+                    <span class="achievement-medal">@MedalHelper.DisplayText(a.Medal)</span>
                 </td>
                 <td class="actions">
                     <a asp-action="Edit" asp-route-id="@a.Id" class="btn-sm btn-edit">
-                        <span class="icon">✏️</span>
+                        <span class="icon"><icon name="pencil" size="16" /></span>
                         <span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@a.Id" method="post"
                           onsubmit="return confirm('Xóa thành tích này?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
-                            <span class="icon">🗑️</span>
+                            <span class="icon"><icon name="trash-2" size="16" /></span>
                             <span>Xóa</span>
                         </button>
                     </form>

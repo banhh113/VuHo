@@ -84,7 +84,7 @@ public class AdminUsersController : Controller
         var user = await _userManager.FindByIdAsync(id);
         if (user == null) return NotFound();
 
-        // ⭐ Sử dụng helper sinh mật khẩu ngẫu nhiên
+        // Sử dụng helper sinh mật khẩu ngẫu nhiên
         var defaultPassword = PasswordHelper.GenerateRandomPassword();
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
         var result = await _userManager.ResetPasswordAsync(user, token, defaultPassword);

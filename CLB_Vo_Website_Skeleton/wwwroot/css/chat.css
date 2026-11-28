@@ -1,0 +1,16 @@
+/* Trợ lý FAQ (chat widget) — tách từ _Layout.cshtml, giữ nguyên giao diện */
+.ai-chat-toggle { position: fixed; bottom: 24px; right: 80px; width: 56px; height: 56px; border-radius: 50%; background: var(--red); color: #fff; border: none; box-shadow: 0 4px 20px rgba(230,57,70,0.5); cursor: pointer; display: grid; place-items: center; z-index: 999; transition: transform 0.2s; }
+.ai-chat-toggle:hover { transform: scale(1.1); }
+.ai-chat-toggle svg { width: 28px; height: 28px; }
+.ai-chat-window { position: fixed; bottom: 90px; right: 24px; width: 340px; height: 450px; background: #161616; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); display: flex; flex-direction: column; z-index: 1000; overflow: hidden; }
+.ai-chat-header { background: var(--red); padding: 12px 16px; color: #fff; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+.ai-chat-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.ai-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.4; }
+.ai-msg-bot { background: #2a2a2a; color: #ddd; align-self: flex-start; border-bottom-left-radius: 4px; }
+.ai-msg-user { background: var(--red); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.ai-chat-input-wrap { display: flex; padding: 10px; border-top: 1px solid var(--border); background: #111; }
+#ai-chat-input { flex: 1; background: transparent; border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 20px; outline: none; }
+#ai-chat-send { background: var(--gold); color: #000; border: none; padding: 8px 16px; border-radius: 20px; margin-left: 8px; font-weight: bold; cursor: pointer; }
+    
+.ai-chat-close { background: none; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; padding: 4px; border-radius: 6px; }
+.ai-chat-close:hover { background: rgba(255,255,255,0.15); }

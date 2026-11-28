@@ -1,5 +1,6 @@
 @{
     ViewData["Title"] = "Đăng ký thành công";
+    ViewData["Robots"] = "noindex, nofollow";
     var code = ViewBag.RegistrationCode as string;
 }
 
@@ -37,7 +38,7 @@
 
             <div class="thankyou-actions" style="flex-wrap: wrap; gap: 10px; justify-content: center;">
                 <a asp-controller="Home" asp-action="Index" class="btn btn-primary" style="flex: 1 1 100%; justify-content: center;">
-                    ← Về trang chủ
+                    <icon name="arrow-left" size="16" /> Về trang chủ
                 </a>
                 
                 <a asp-controller="Registration" asp-action="Lookup" class="btn btn-outline-red" style="flex: 1 1 100%; justify-content: center;">

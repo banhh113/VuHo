@@ -157,20 +157,10 @@ public class AdminMembersController : Controller
     {
         if (id != member.Id) return NotFound();
         
-        if (!ModelState.IsValid) 
+        if (!ModelState.IsValid)
         {
-            ViewBag.Achievements = await _db.TournamentResults
-                .Include(r => r.Tournament)
-                .Where(r => r.MemberId == id)
-                .OrderByDescending(r => r.Tournament!.Year)
-                .ThenByDescending(r => r.Id)
-                .ToListAsync();
-
-            ViewBag.Tournaments = await _db.Tournaments
-                .OrderByDescending(t => t.Year)
-                .ThenBy(t => t.Name)
-                .ToListAsync();
-            return View(member); 
+            await LoadEditViewBagAsync(id);
+            return View(member);
         }
 
         var existing = await _db.Members.FindAsync(id);
@@ -195,11 +185,28 @@ public class AdminMembersController : Controller
             TempData["Success"] = "Đã cập nhật thành viên.";
             return RedirectToAction(nameof(Edit), new { id });
         }
-        catch (Exception) // ⭐ Sửa từ catch (Exception ex) thành catch (Exception)
+        catch (Exception)
         {
             ModelState.AddModelError("", "Có lỗi xảy ra khi cập nhật. Vui lòng thử lại.");
+            await LoadEditViewBagAsync(id);
             return View(member);
         }
+    }
+
+    // Nạp dữ liệu phụ cho trang Edit (dùng khi phải trả lại View do lỗi)
+    private async Task LoadEditViewBagAsync(int id)
+    {
+        ViewBag.Achievements = await _db.TournamentResults
+            .Include(r => r.Tournament)
+            .Where(r => r.MemberId == id)
+            .OrderByDescending(r => r.Tournament!.Year)
+            .ThenByDescending(r => r.Id)
+            .ToListAsync();
+
+        ViewBag.Tournaments = await _db.Tournaments
+            .OrderByDescending(t => t.Year)
+            .ThenBy(t => t.Name)
+            .ToListAsync();
     }
 
     [HttpPost("add-achievement/{memberId}")]

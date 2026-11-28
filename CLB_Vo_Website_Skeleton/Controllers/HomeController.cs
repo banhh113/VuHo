@@ -3,6 +3,8 @@ using CLBVo.Helpers;
 using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+using System.Xml.Linq;
 
 namespace CLBVo.Controllers;
 
@@ -14,31 +16,32 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index()
     {
-        var allMembers = await _db.Members.OrderBy(m => m.Id).ToListAsync();
+        var allMembers = await _db.Members.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
 
         var boxingMembers = allMembers.Where(m => m.Category == "Boxing").ToList();
         var kickboxingMembers = allMembers.Where(m => m.Category == "Kickboxing").ToList();
         var coaches = allMembers.Where(m => m.Category == "HLV").ToList();
         var assistantCoaches = allMembers.Where(m => m.Category == "Trợ giảng").ToList();
 
-        var allResults = await _db.TournamentResults.ToListAsync();
+        // Chỉ lấy cột Medal để đếm (không tải cả bảng)
+        var resultMedals = await _db.TournamentResults.AsNoTracking().Select(r => r.Medal).ToListAsync();
 
-        // ⭐ Sử dụng MedalHelper
-        var goldCount = allResults.Count(r => MedalHelper.GetMedalType(r.Medal) == "gold");
-        var silverCount = allResults.Count(r => MedalHelper.GetMedalType(r.Medal) == "silver");
-        var bronzeCount = allResults.Count(r => MedalHelper.GetMedalType(r.Medal) == "bronze");
+        var goldCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
+        var silverCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
+        var bronzeCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "bronze");
 
-        if (!allResults.Any())
+        if (!resultMedals.Any())
         {
-            var achievements = await _db.Achievements.ToListAsync();
-            goldCount = achievements.Count(a => MedalHelper.GetMedalType(a.Medal) == "gold");
-            silverCount = achievements.Count(a => MedalHelper.GetMedalType(a.Medal) == "silver");
-            bronzeCount = achievements.Count(a => MedalHelper.GetMedalType(a.Medal) == "bronze");
+            var legacyMedals = await _db.Achievements.AsNoTracking().Select(a => a.Medal).ToListAsync();
+            goldCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
+            silverCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
+            bronzeCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "bronze");
         }
 
-        var tournamentCount = await _db.Tournaments.CountAsync();
+        var tournamentCount = await _db.Tournaments.AsNoTracking().CountAsync();
 
         var topAchievements = await _db.TournamentResults
+            .AsNoTracking()
             .Include(r => r.Tournament)
             .Where(r => !string.IsNullOrEmpty(r.Medal))
             .OrderByDescending(r => r.Tournament!.Year)
@@ -48,13 +51,15 @@ public class HomeController : Controller
 
         var vm = new HomeViewModel
         {
-            Posts = await _db.Posts.OrderByDescending(p => p.CreatedAt).ToListAsync(),
+            // Trang chủ chỉ hiển thị 6 bài mới nhất
+            Posts = await _db.Posts.AsNoTracking().OrderByDescending(p => p.CreatedAt).Take(6).ToListAsync(),
             BoxingMembers = boxingMembers,
             KickboxingMembers = kickboxingMembers,
             Coaches = coaches,
             AssistantCoaches = assistantCoaches,
-            Events = await _db.Events.Where(e => e.EventDate >= TimeHelper.NowVN()).OrderBy(e => e.EventDate).ToListAsync(),
-            Gallery = await _db.GalleryImages.OrderByDescending(g => g.CreatedAt).ToListAsync(),
+            // Trang chủ chỉ hiển thị 5 sự kiện sắp tới
+            Events = await _db.Events.AsNoTracking().Where(e => e.EventDate >= TimeHelper.NowVN()).OrderBy(e => e.EventDate).Take(5).ToListAsync(),
+            Gallery = await _db.GalleryImages.AsNoTracking().OrderByDescending(g => g.CreatedAt).ToListAsync(),
 
             GoldCount = goldCount,
             SilverCount = silverCount,
@@ -63,15 +68,17 @@ public class HomeController : Controller
 
             TopAchievements = topAchievements,
 
-            ClubInfo = await _db.ClubInfos.FirstOrDefaultAsync(),
+            ClubInfo = await _db.ClubInfos.AsNoTracking().FirstOrDefaultAsync(),
 
             TimeSlots = await _db.TimeSlots
+                .AsNoTracking()
                 .Where(t => t.IsActive)
                 .OrderBy(t => t.SortOrder)
                 .ThenBy(t => t.Id)
                 .ToListAsync(),
 
             ClubLocations = await _db.ClubLocations
+                .AsNoTracking()
                 .Where(l => l.IsActive)
                 .OrderBy(l => l.SortOrder)
                 .ThenBy(l => l.Id)
@@ -125,6 +132,9 @@ public class HomeController : Controller
     {
         var post = await _db.Posts.FindAsync(id);
         if (post == null) return NotFound();
+
+        ViewData["Description"] = SeoHelper.Excerpt(post.Content, 160);
+        if (!string.IsNullOrEmpty(post.ImageUrl)) ViewData["OgImage"] = CloudinaryUrl.Optimize(post.ImageUrl, 1200);
         return View(post);
     }
 
@@ -133,6 +143,11 @@ public class HomeController : Controller
     {
         var ev = await _db.Events.FindAsync(id);
         if (ev == null) return NotFound();
+
+        var evIntro = $"{ev.Title} — {ev.EventDate:dd/MM/yyyy}";
+        if (!string.IsNullOrWhiteSpace(ev.Location)) evIntro += $" tại {ev.Location}";
+        ViewData["Description"] = SeoHelper.Excerpt(evIntro + ". " + ev.Description, 160);
+        if (!string.IsNullOrEmpty(ev.ImageUrl)) ViewData["OgImage"] = CloudinaryUrl.Optimize(ev.ImageUrl, 1200);
         return View(ev);
     }
 
@@ -141,6 +156,9 @@ public class HomeController : Controller
     {
         var member = await _db.Members.FindAsync(id);
         if (member == null) return NotFound();
+
+        ViewData["Description"] = SeoHelper.Excerpt($"{member.FullName} — {member.Role} tại CLB Vũ Hổ. {member.Description}", 160);
+        if (!string.IsNullOrEmpty(member.AvatarUrl)) ViewData["OgImage"] = CloudinaryUrl.Optimize(member.AvatarUrl, 800);
 
         ViewBag.Achievements = await _db.TournamentResults
             .Include(r => r.Tournament)
@@ -163,14 +181,16 @@ public class HomeController : Controller
     public async Task<IActionResult> Tournaments()
     {
         var list = await _db.Tournaments
+            .AsNoTracking()
             .OrderByDescending(t => t.Year)
             .ThenBy(t => t.Name)
             .Include(t => t.Results)
             .ToListAsync();
 
         var allResults = list.SelectMany(t => t.Results).ToList();
+        ViewData["Description"] = "Huy chương và thành tích thi đấu của CLB võ thuật Vũ Hổ qua các giải đấu.";
 
-        // ⭐ Sử dụng MedalHelper
+        // Dùng MedalHelper để phân loại
         var goldCount = allResults.Count(r => MedalHelper.GetMedalType(r.Medal) == "gold");
         var silverCount = allResults.Count(r => MedalHelper.GetMedalType(r.Medal) == "silver");
         var bronzeCount = allResults.Count(r => MedalHelper.GetMedalType(r.Medal) == "bronze");
@@ -201,7 +221,61 @@ public class HomeController : Controller
             .Include(t => t.Results)
             .FirstOrDefaultAsync(t => t.Id == id);
         if (tournament == null) return NotFound();
+
+        var tIntro = $"{tournament.Name} {tournament.Year}";
+        if (!string.IsNullOrWhiteSpace(tournament.Location)) tIntro += $" tại {tournament.Location}";
+        ViewData["Description"] = SeoHelper.Excerpt(tIntro + " — thành tích của CLB Vũ Hổ. " + tournament.Description, 160);
+        if (!string.IsNullOrEmpty(tournament.ImageUrl)) ViewData["OgImage"] = CloudinaryUrl.Optimize(tournament.ImageUrl, 1200);
         return View(tournament);
+    }
+
+    // ==================== SEO: robots.txt & sitemap.xml ====================
+    [HttpGet("/robots.txt")]
+    public IActionResult Robots()
+    {
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var sb = new StringBuilder();
+        sb.AppendLine("User-agent: *");
+        sb.AppendLine("Disallow: /admin");
+        sb.AppendLine("Disallow: /account");
+        sb.AppendLine("Disallow: /portal");
+        sb.AppendLine("Disallow: /api");
+        sb.AppendLine("Disallow: /dang-ky/tra-cuu");
+        sb.AppendLine("Disallow: /dang-ky/cam-on");
+        sb.AppendLine($"Sitemap: {baseUrl}/sitemap.xml");
+        return Content(sb.ToString(), "text/plain", Encoding.UTF8);
+    }
+
+    [HttpGet("/sitemap.xml")]
+    public async Task<IActionResult> Sitemap()
+    {
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        var urls = new List<XElement>();
+
+        void Add(string path, DateTime? lastMod = null)
+        {
+            var el = new XElement(ns + "url", new XElement(ns + "loc", baseUrl + path));
+            if (lastMod.HasValue) el.Add(new XElement(ns + "lastmod", lastMod.Value.ToString("yyyy-MM-dd")));
+            urls.Add(el);
+        }
+
+        Add("/");
+        Add("/about");
+        Add("/thanh-tich");
+        Add("/dang-ky");
+
+        foreach (var p in await _db.Posts.AsNoTracking().OrderByDescending(p => p.CreatedAt).Select(p => new { p.Id, p.CreatedAt }).ToListAsync())
+            Add($"/news/{p.Id}", p.CreatedAt);
+        foreach (var e in await _db.Events.AsNoTracking().OrderByDescending(e => e.EventDate).Select(e => new { e.Id, e.EventDate }).ToListAsync())
+            Add($"/events/{e.Id}", e.EventDate);
+        foreach (var t in await _db.Tournaments.AsNoTracking().OrderByDescending(t => t.Year).Select(t => t.Id).ToListAsync())
+            Add($"/thanh-tich/{t}");
+        foreach (var m in await _db.Members.AsNoTracking().OrderBy(m => m.Id).Select(m => m.Id).ToListAsync())
+            Add($"/members/{m}");
+
+        var doc = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement(ns + "urlset", urls));
+        return Content(doc.Declaration + Environment.NewLine + doc.Root, "application/xml", Encoding.UTF8);
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

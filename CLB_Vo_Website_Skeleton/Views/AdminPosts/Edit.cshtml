@@ -5,8 +5,8 @@
 }
 
 <div class="admin-page-header">
-    <h1>✏️ Sửa bài viết</h1>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <h1><icon name="pencil" size="24" /> Sửa bài viết</h1>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="admin-form">
@@ -16,17 +16,17 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Tiêu đề *</label>
+        <label asp-for="Title">Tiêu đề *</label>
         <input asp-for="Title" required maxlength="255" />
     </div>
 
     <div class="form-group">
-        <label>Nội dung *</label>
+        <label asp-for="Content">Nội dung *</label>
         <textarea asp-for="Content" rows="10" required></textarea>
     </div>
 
     <div class="form-group">
-        <label>Ngày đăng *</label>
+        <label asp-for="CreatedAt">Ngày đăng *</label>
         <input asp-for="CreatedAt" type="datetime-local" required
                value="@Model.CreatedAt.ToString("yyyy-MM-ddTHH:mm")" />
         <small>Có thể sửa để đổi ngày hiển thị bài viết.</small>
@@ -41,12 +41,12 @@
     }
 
     <div class="form-group">
-        <label>Thay ảnh mới (để trống nếu giữ ảnh cũ)</label>
-        <input type="file" name="imageFile" accept="image/*" />
+        <label for="imageFile">Thay ảnh mới (để trống nếu giữ ảnh cũ)</label>
+        <input id="imageFile" type="file" name="imageFile" accept="image/*" />
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn btn-primary">💾 Cập nhật</button>
+        <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Cập nhật</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

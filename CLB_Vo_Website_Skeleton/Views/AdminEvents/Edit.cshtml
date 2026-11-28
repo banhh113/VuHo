@@ -6,10 +6,10 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>✏️ Sửa sự kiện</h1>
+        <h1><icon name="pencil" size="24" /> Sửa sự kiện</h1>
         <p class="admin-subtitle">@Model.Title</p>
     </div>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Edit" asp-route-id="@Model.Id" method="post"
@@ -20,23 +20,23 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Tiêu đề sự kiện *</label>
+        <label asp-for="Title">Tiêu đề sự kiện *</label>
         <input asp-for="Title" required maxlength="255" />
     </div>
 
     <div class="form-group">
-        <label>Ngày diễn ra *</label>
+        <label asp-for="EventDate">Ngày diễn ra *</label>
         <input asp-for="EventDate" type="datetime-local" required
                value="@Model.EventDate.ToString("yyyy-MM-ddTHH:mm")" />
     </div>
 
     <div class="form-group">
-        <label>Địa điểm *</label>
+        <label asp-for="Location">Địa điểm *</label>
         <input asp-for="Location" required maxlength="255" />
     </div>
 
     <div class="form-group">
-        <label>Mô tả</label>
+        <label asp-for="Description">Mô tả</label>
         <textarea asp-for="Description" rows="5"></textarea>
     </div>
 
@@ -51,12 +51,12 @@
     }
 
     <div class="form-group">
-        <label>Thay ảnh mới (để trống nếu giữ ảnh cũ)</label>
-        <input type="file" name="imageFile" accept="image/*" />
+        <label for="imageFile">Thay ảnh mới (để trống nếu giữ ảnh cũ)</label>
+        <input id="imageFile" type="file" name="imageFile" accept="image/*" />
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn">💾 Cập nhật</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Cập nhật</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

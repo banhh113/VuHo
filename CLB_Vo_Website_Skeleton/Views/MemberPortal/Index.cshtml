@@ -1,6 +1,7 @@
 @model CLBVo.Models.Member
 @{
     ViewData["Title"] = "Trang cá nhân";
+    ViewData["Robots"] = "noindex, nofollow";
     bool isHLV = ViewBag.IsHLV ?? false;
 }
 
@@ -14,12 +15,12 @@
             </div>
 
             <div style="display:flex; align-items:center; gap:24px; margin-bottom:30px; position:relative; z-index:1">
-                <img src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/logo.png" : Model.AvatarUrl)" 
+                <img src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/logo.png" : CloudinaryUrl.Optimize(Model.AvatarUrl, 400))" 
                      style="width:120px; height:120px; border-radius:50%; object-fit:cover; border:4px solid var(--gold); box-shadow:0 8px 24px rgba(245,197,24,0.3)" />
                 <div>
                     <h1 style="margin:0; font-size:2rem">Chào @Model.FullName!</h1>
                     <p style="color:var(--gold); font-weight:800; margin:8px 0 0 0; text-transform:uppercase; letter-spacing:2px">
-                        @(isHLV ? "🎓 Huấn Luyện Viên" : "🥊 Võ Sinh")
+                        @(isHLV ? "Huấn Luyện Viên" : "Võ Sinh")
                     </p>
                 </div>
             </div>
@@ -54,8 +55,8 @@
 </div>
 
             <div style="margin-top:30px; display:flex; gap:12px; flex-wrap:wrap; position:relative; z-index:1">
-                <a href="/" class="btn btn-primary">← Về trang chủ</a>
-                <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-secondary">🔐 Đổi mật khẩu</a>
+                <a href="/" class="btn btn-primary"><icon name="arrow-left" size="16" /> Về trang chủ</a>
+                <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-secondary"><icon name="key-round" size="16" /> Đổi mật khẩu</a>
                 
                 <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline">
                     @Html.AntiForgeryToken()

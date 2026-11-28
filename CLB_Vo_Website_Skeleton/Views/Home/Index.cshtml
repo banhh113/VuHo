@@ -292,12 +292,12 @@
             <p class="section-eyebrow">VỀ CHÚNG TÔI</p>
             <h2 class="section-title">Giới thiệu CLB</h2>
             <p class="about-text">@clubDescription</p>
-            <a class="text-link" asp-controller="Home" asp-action="About">Xem thêm →</a>
+            <a class="text-link" asp-controller="Home" asp-action="About">Xem thêm <icon name="arrow-right" size="16" /></a>
         </div>
         <div class="reveal">
             @if (!string.IsNullOrEmpty(Model.ClubInfo?.ImageUrl))
             {
-                <img src="@Model.ClubInfo.ImageUrl" alt="CLB Vũ Hổ" class="about-image" />
+                <img src="@CloudinaryUrl.Optimize(Model.ClubInfo.ImageUrl, 800)" alt="CLB Vũ Hổ" class="about-image" />
             }
             else
             {
@@ -326,8 +326,8 @@
                         <div class="card-image">
                             @if (!string.IsNullOrEmpty(post.ImageUrl))
                             {
-                                <a href="@post.ImageUrl" class="glightbox" data-gallery="posts" data-title="@post.Title">
-                                    <img src="@post.ImageUrl" alt="@post.Title" loading="lazy" />
+                                <a href="@CloudinaryUrl.Optimize(post.ImageUrl)" class="glightbox" data-gallery="posts" data-title="@post.Title" aria-label="@post.Title">
+                                    <img src="@CloudinaryUrl.Optimize(post.ImageUrl, 800)" alt="@post.Title" loading="lazy" />
                                 </a>
                             }
                             else
@@ -340,7 +340,7 @@
                             <h3>@post.Title</h3>
                             <p>@(post.Content.Length > 120 ? post.Content.Substring(0, 120) + "..." : post.Content)</p>
                             <a asp-controller="Home" asp-action="PostDetail" asp-route-id="@post.Id">
-                                Đọc thêm →
+                                Đọc thêm <icon name="arrow-right" size="16" />
                             </a>
                         </div>
                     </article>
@@ -373,7 +373,7 @@
                             <p>Tháng @ev.EventDate.Month/@ev.EventDate.Year • @ev.Location</p>
                         </div>
                         <a asp-controller="Home" asp-action="EventDetail" asp-route-id="@ev.Id" class="event-more">
-                            Chi tiết →
+                            Chi tiết <icon name="arrow-right" size="16" />
                         </a>
                     </div>
                 }
@@ -399,7 +399,7 @@
                             <div class="avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@m.AvatarUrl" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
                                 }
                                 else
                                 {
@@ -437,7 +437,7 @@
                             <div class="avatar assistant-avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@m.AvatarUrl" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
                                 }
                                 else
                                 {
@@ -471,7 +471,7 @@
                             <div class="avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@m.AvatarUrl" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
                                 }
                                 else
                                 {
@@ -509,7 +509,7 @@
                             <div class="avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@m.AvatarUrl" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
                                 }
                                 else
                                 {
@@ -576,10 +576,7 @@
                 <div class="top-achievements">
                     @foreach (var a in Model.TopAchievements)
                     {
-                        var medalClass = a.Medal.Contains("vàng", StringComparison.OrdinalIgnoreCase) || a.Medal.Contains("nhất", StringComparison.OrdinalIgnoreCase) || a.Medal.Contains("🥇") ? "medal-gold"
-                                       : a.Medal.Contains("bạc", StringComparison.OrdinalIgnoreCase) || a.Medal.Contains("nhì", StringComparison.OrdinalIgnoreCase) || a.Medal.Contains("🥈") ? "medal-silver"
-                                       : a.Medal.Contains("đồng", StringComparison.OrdinalIgnoreCase) || a.Medal.Contains("ba", StringComparison.OrdinalIgnoreCase) || a.Medal.Contains("🥉") ? "medal-bronze"
-                                       : "medal-other";
+                        var medalClass = MedalHelper.CssClass(a.Medal);
 
                         var tournamentName = a.Tournament?.Name ?? a.TournamentNameText ?? "Không rõ giải";
                         var year = a.Tournament?.Year;
@@ -596,12 +593,12 @@
                                     <div class="top-achievement-category">@a.Category</div>
                                 }
                             </div>
-                            <div class="top-achievement-medal-label">@a.Medal</div>
+                            <div class="top-achievement-medal-label">@MedalHelper.DisplayText(a.Medal)</div>
                         </div>
                     }
                 </div>
                 <div class="center-actions">
-                    <a href="/thanh-tich" class="btn btn-outline-red">Xem tất cả thành tích →</a>
+                    <a href="/thanh-tich" class="btn btn-outline-red">Xem tất cả thành tích <icon name="arrow-right" size="16" /></a>
                 </div>
             </div>
         }
@@ -626,11 +623,11 @@
                 @if (Model.Gallery.Any())
                 {
                     var featuredImg = Model.Gallery.First();
-                    <a href="@featuredImg.ImageUrl"
+                    <a href="@CloudinaryUrl.Optimize(featuredImg.ImageUrl)"
                        class="glightbox gallery-hero-img"
                        data-gallery="clb-gallery"
-                       data-title="@featuredImg.Title">
-                        <img src="@featuredImg.ImageUrl" alt="@featuredImg.Title" />
+                       data-title="@featuredImg.Title" aria-label="@featuredImg.Title">
+                        <img src="@CloudinaryUrl.Optimize(featuredImg.ImageUrl, 800)" alt="@featuredImg.Title" />
                     </a>
                 }
                 else
@@ -666,12 +663,12 @@
             <div class="gallery-scroll" id="galleryScroll">
                 @foreach (var img in Model.Gallery)
                 {
-                    <a href="@img.ImageUrl"
+                    <a href="@CloudinaryUrl.Optimize(img.ImageUrl)"
                        class="gallery-card glightbox"
                        data-gallery="clb-gallery"
-                       data-title="@img.Title"
+                       data-title="@img.Title" aria-label="@img.Title"
                        data-description="@img.Title">
-                        <img src="@img.ImageUrl" alt="@img.Title" loading="lazy" />
+                        <img src="@CloudinaryUrl.Optimize(img.ImageUrl, 800)" alt="@img.Title" loading="lazy" />
                         <div class="gallery-card-overlay">
                             <h4 class="gallery-card-title">@img.Title</h4>
                         </div>

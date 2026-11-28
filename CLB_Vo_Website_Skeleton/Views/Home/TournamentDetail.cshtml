@@ -5,7 +5,7 @@
 
 <section class="section" style="padding-top:140px">
     <div class="container" style="max-width:900px">
-        <a href="/thanh-tich" class="back-link">← Tất cả giải đấu</a>
+        <a href="/thanh-tich" class="back-link"><icon name="arrow-left" size="16" /> Tất cả giải đấu</a>
 
         <div style="display:flex;align-items:center;gap:20px;margin:30px 0 20px;flex-wrap:wrap">
             <div class="tournament-year-badge">@Model.Year</div>
@@ -39,7 +39,7 @@
 
         @if (!string.IsNullOrEmpty(Model.ImageUrl))
         {
-            <img src="@Model.ImageUrl" alt="@Model.Name"
+            <img src="@CloudinaryUrl.Optimize(Model.ImageUrl, 1200)" alt="@Model.Name"
                  style="width:100%;border-radius:12px;margin:24px 0;border:1px solid var(--border)" />
         }
 
@@ -57,18 +57,9 @@
             <div class="results-table">
                 @foreach (var r in Model.Results)
                 {
-                    var medalClass = r.Medal.Contains("vàng", StringComparison.OrdinalIgnoreCase) ||
-                                     r.Medal.Contains("nhất", StringComparison.OrdinalIgnoreCase) ||
-                                     r.Medal.Contains("🥇") ? "medal-gold"
-                                  : r.Medal.Contains("bạc", StringComparison.OrdinalIgnoreCase) ||
-                                    r.Medal.Contains("nhì", StringComparison.OrdinalIgnoreCase) ||
-                                    r.Medal.Contains("🥈") ? "medal-silver"
-                                  : r.Medal.Contains("đồng", StringComparison.OrdinalIgnoreCase) ||
-                                    r.Medal.Contains("ba", StringComparison.OrdinalIgnoreCase) ||
-                                    r.Medal.Contains("🥉") ? "medal-bronze"
-                                  : "medal-other";
+                    var medalClass = MedalHelper.CssClass(r.Medal);
 
-                    // ⭐ CHỈ LINK NẾU CÓ MemberId
+                    // CHỈ LINK NẾU CÓ MemberId
                     var hasMember = r.MemberId.HasValue && r.MemberId.Value > 0;
 
                     if (hasMember)
@@ -94,7 +85,7 @@
                                     <div class="result-note">@r.Note</div>
                                 }
                             </div>
-                            <div class="result-medal-label">@r.Medal</div>
+                            <div class="result-medal-label">@MedalHelper.DisplayText(r.Medal)</div>
                         </a>
                     }
                     else
@@ -114,7 +105,7 @@
                                     <div class="result-note">@r.Note</div>
                                 }
                             </div>
-                            <div class="result-medal-label">@r.Medal</div>
+                            <div class="result-medal-label">@MedalHelper.DisplayText(r.Medal)</div>
                         </div>
                     }
                 }
@@ -126,6 +117,6 @@
         }
 
         <hr style="border:none;border-top:1px solid var(--border);margin:50px 0 30px" />
-        <a href="/thanh-tich" class="btn btn-outline-red">← Về danh sách</a>
+        <a href="/thanh-tich" class="btn btn-outline-red"><icon name="arrow-left" size="16" /> Về danh sách</a>
     </div>
 </section>

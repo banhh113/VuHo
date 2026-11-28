@@ -15,7 +15,7 @@
 
 <section class="section" style="padding-top:140px">
     <div class="container" style="max-width:900px">
-        <a href="/" class="back-link">← Về trang chủ</a>
+        <a href="/" class="back-link"><icon name="arrow-left" size="16" /> Về trang chủ</a>
 
         <p class="section-eyebrow" style="margin-top:30px">VỀ CHÚNG TÔI</p>
         <h1 class="section-title" style="font-size:clamp(2rem,4vw,3rem);margin-bottom:24px">
@@ -24,7 +24,7 @@
 
         @if (!string.IsNullOrEmpty(Model?.ImageUrl))
         {
-            <img src="@Model.ImageUrl" alt="CLB Vũ Hổ"
+            <img src="@CloudinaryUrl.Optimize(Model.ImageUrl, 1000)" alt="CLB Vũ Hổ"
                  style="width:100%;border-radius:12px;margin-bottom:30px;border:1px solid var(--border)" />
         }
 
@@ -57,7 +57,7 @@
                             @if (!string.IsNullOrEmpty(loc.MapUrl))
                             {
                                 <a href="@loc.MapUrl" target="_blank" rel="noopener" class="map-link">
-                                    Mở Google Maps chỉ đường →
+                                    Mở Google Maps chỉ đường <icon name="arrow-right" size="16" />
                                 </a>
                             }
                         </div>
@@ -107,6 +107,6 @@
 
         <hr style="border:none;border-top:1px solid var(--border);margin:50px 0 30px" />
 
-        <a href="/" class="btn btn-outline-red">← Về trang chủ</a>
+        <a href="/" class="btn btn-outline-red"><icon name="arrow-left" size="16" /> Về trang chủ</a>
     </div>
 </section>

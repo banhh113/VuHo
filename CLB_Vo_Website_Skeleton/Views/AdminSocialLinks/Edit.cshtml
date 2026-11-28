@@ -14,8 +14,8 @@
 }
 
 <div class="admin-page-header">
-    <h1>✏️ Sửa liên kết MXH</h1>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <h1><icon name="pencil" size="24" /> Sửa liên kết MXH</h1>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="admin-form" autocomplete="off">
@@ -24,7 +24,7 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Nền tảng *</label>
+        <label asp-for="Platform">Nền tảng *</label>
         <select asp-for="Platform" required>
             <option value="">-- Chọn nền tảng --</option>
             @foreach (var opt in platformOptions)
@@ -35,17 +35,17 @@
     </div>
 
     <div class="form-group">
-        <label>URL *</label>
+        <label asp-for="Url">URL *</label>
         <input asp-for="Url" required maxlength="500" />
     </div>
 
     <div class="form-group">
-        <label>Tên hiển thị (tooltip)</label>
+        <label asp-for="DisplayName">Tên hiển thị (tooltip)</label>
         <input asp-for="DisplayName" maxlength="100" />
     </div>
 
     <div class="form-group">
-        <label>Thứ tự hiển thị</label>
+        <label asp-for="SortOrder">Thứ tự hiển thị</label>
         <input asp-for="SortOrder" type="number" min="0" />
     </div>
 
@@ -57,7 +57,7 @@
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn">💾 Cập nhật</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Cập nhật</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

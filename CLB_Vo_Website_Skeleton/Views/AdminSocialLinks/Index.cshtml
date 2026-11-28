@@ -16,7 +16,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>🔗 Quản lý mạng xã hội</h1>
+        <h1><icon name="link" size="24" /> Quản lý mạng xã hội</h1>
         <p class="admin-subtitle">Các liên kết MXH hiển thị ở footer website</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm liên kết</a>
@@ -56,10 +56,10 @@
                         {
                             case "facebook": <text>f</text>; break;
                             case "zalo": <text>Z</text>; break;
-                            case "youtube": <text>▶</text>; break;
-                            case "tiktok": <text>♪</text>; break;
-                            case "instagram": <text>◉</text>; break;
-                            default: <text>🌐</text>; break;
+                            case "youtube": <icon name="play" size="18" />; break;
+                            case "tiktok": <icon name="music" size="18" />; break;
+                            case "instagram": <icon name="camera" size="18" />; break;
+                            default: <icon name="globe" size="18" />; break;
                         }
                     </span>
                 </td>
@@ -78,22 +78,22 @@
                 <td>
                     @if (item.IsActive)
                     {
-                        <span style="color:#10b981;font-weight:700">✓ Hiện</span>
+                        <span style="color:#10b981;font-weight:700"><icon name="check" size="16" /> Hiện</span>
                     }
                     else
                     {
-                        <span style="color:#666">✗ Ẩn</span>
+                        <span style="color:#666"><icon name="x" size="16" /> Ẩn</span>
                     }
                 </td>
                 <td class="actions">
                     <a asp-action="Edit" asp-route-id="@item.Id" class="btn-sm btn-edit">
-                        <span class="icon">✏️</span><span>Sửa</span>
+                        <span class="icon"><icon name="pencil" size="16" /></span><span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@item.Id" method="post" style="display:inline"
                           onsubmit="return confirm('Xoá liên kết này?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
-                            <span class="icon">🗑️</span><span>Xoá</span>
+                            <span class="icon"><icon name="trash-2" size="16" /></span><span>Xoá</span>
                         </button>
                     </form>
                 </td>

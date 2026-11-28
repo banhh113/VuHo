@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>🖼️ Quản lý thư viện ảnh</h1>
+        <h1><icon name="image" size="24" /> Quản lý thư viện ảnh</h1>
         <p class="admin-subtitle">Hình ảnh hoạt động, giải đấu của CLB Vũ Hổ</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm ảnh</a>
@@ -35,15 +35,15 @@ else
                 <div class="gallery-admin-thumb">
                     <img src="@img.ImageUrl" alt="@img.Title" loading="lazy" />
                     <div class="gallery-admin-overlay">
-                        <a asp-action="Edit" asp-route-id="@img.Id" class="gallery-admin-btn gallery-admin-edit" title="Sửa">
-                            ✏️
+                        <a asp-action="Edit" asp-route-id="@img.Id" class="gallery-admin-btn gallery-admin-edit" title="Sửa" aria-label="Sửa">
+                            <icon name="pencil" size="16" />
                         </a>
                         <form asp-action="Delete" asp-route-id="@img.Id" method="post"
                               style="display:inline"
                               onsubmit="return confirm('Xóa ảnh này?');">
                             @Html.AntiForgeryToken()
-                            <button type="submit" class="gallery-admin-btn gallery-admin-delete" title="Xóa">
-                                🗑️
+                            <button type="submit" class="gallery-admin-btn gallery-admin-delete" title="Xóa" aria-label="Xóa">
+                                <icon name="trash-2" size="16" />
                             </button>
                         </form>
                     </div>

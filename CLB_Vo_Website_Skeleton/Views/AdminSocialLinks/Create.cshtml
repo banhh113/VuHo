@@ -15,7 +15,7 @@
 
 <div class="admin-page-header">
     <h1>+ Thêm liên kết MXH</h1>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Create" method="post" class="admin-form" autocomplete="off">
@@ -23,7 +23,7 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Nền tảng *</label>
+        <label asp-for="Platform">Nền tảng *</label>
         <select asp-for="Platform" required>
             <option value="">-- Chọn nền tảng --</option>
             @foreach (var opt in platformOptions)
@@ -34,21 +34,21 @@
     </div>
 
     <div class="form-group">
-        <label>URL *</label>
+        <label asp-for="Url">URL *</label>
         <input asp-for="Url" required maxlength="500"
                placeholder="VD: https://facebook.com/clbvoho" />
         <small>Dán link đầy đủ (bắt đầu bằng https://).</small>
     </div>
 
     <div class="form-group">
-        <label>Tên hiển thị (tooltip)</label>
+        <label asp-for="DisplayName">Tên hiển thị (tooltip)</label>
         <input asp-for="DisplayName" maxlength="100"
                placeholder="VD: Facebook CLB Vũ Hổ" />
         <small>Hiện khi rê chuột vào icon trên footer. Có thể để trống.</small>
     </div>
 
     <div class="form-group">
-        <label>Thứ tự hiển thị</label>
+        <label asp-for="SortOrder">Thứ tự hiển thị</label>
         <input asp-for="SortOrder" type="number" min="0" value="0" />
         <small>Số nhỏ hiển thị trước.</small>
     </div>
@@ -61,7 +61,7 @@
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn">💾 Lưu</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Lưu</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

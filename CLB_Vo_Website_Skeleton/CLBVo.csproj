@@ -6,11 +6,6 @@
     <UserSecretsId>484b783b-8bb4-4902-a263-2faab77417e3</UserSecretsId>
   </PropertyGroup>
 
-  <!-- ⭐ THÊM BLOCK NÀY ĐỂ TỰ ĐỘNG DÙNG CLBVo.Helpers TRÊN TOÀN DỰ ÁN -->
-  <ItemGroup>
-    <Using Include="CLBVo.Helpers" />
-  </ItemGroup>
-
   <ItemGroup>
     <PackageReference Include="CloudinaryDotNet" Version="1.29.3" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.12" />

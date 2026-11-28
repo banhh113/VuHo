@@ -216,7 +216,7 @@
                 </svg>
                 Bài viết gần đây
             </h2>
-            <a asp-controller="AdminPosts" asp-action="Index">Xem tất cả →</a>
+            <a asp-controller="AdminPosts" asp-action="Index">Xem tất cả <icon name="arrow-right" size="16" /></a>
         </div>
 
         @if (Model.RecentPosts.Any())
@@ -255,7 +255,7 @@
                 </svg>
                 Sự kiện sắp tới
             </h2>
-            <a asp-controller="AdminEvents" asp-action="Index">Xem tất cả →</a>
+            <a asp-controller="AdminEvents" asp-action="Index">Xem tất cả <icon name="arrow-right" size="16" /></a>
         </div>
 
         @if (Model.UpcomingEvents.Any())
@@ -293,7 +293,7 @@
                 </svg>
                 Thành viên mới
             </h2>
-            <a asp-controller="AdminMembers" asp-action="Index">Xem tất cả →</a>
+            <a asp-controller="AdminMembers" asp-action="Index">Xem tất cả <icon name="arrow-right" size="16" /></a>
         </div>
 
         @if (Model.RecentMembers.Any())

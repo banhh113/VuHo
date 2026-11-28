@@ -1,4 +1,3 @@
-@"
 # Build results
 [Bb]in/
 [Oo]bj/
@@ -8,10 +7,8 @@
 *.user
 *.suo
 
-# Rider
+# Rider / VS Code
 .idea/
-
-# VS Code
 .vscode/
 
 # Database
@@ -25,10 +22,7 @@ Thumbs.db
 
 # Logs
 *.log
-"@ | Set-Content -Path .gitignore -Encoding UTF8
 
+# Cấu hình chứa khóa bí mật — KHÔNG commit
 appsettings.Development.json
 appsettings.Production.json
-bin/
-obj/
-appsettings.json

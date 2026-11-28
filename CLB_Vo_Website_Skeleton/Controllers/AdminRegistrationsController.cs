@@ -75,7 +75,7 @@ public class AdminRegistrationsController : Controller
         if (reg == null) return NotFound();
 
         string email = string.IsNullOrWhiteSpace(reg.Email) ? $"{reg.Phone}@vuhoclb.vn" : reg.Email.Trim();
-        // ⭐ Sử dụng helper sinh mật khẩu ngẫu nhiên
+        // Sử dụng helper sinh mật khẩu ngẫu nhiên
         string defaultPassword = PasswordHelper.GenerateRandomPassword();
 
         var existingUser = await _userManager.FindByEmailAsync(email);
@@ -104,7 +104,7 @@ public class AdminRegistrationsController : Controller
 
             reg.Status = RegistrationStatus.Joined;
             reg.UpdatedAt = TimeHelper.NowVN();
-            // ⭐ Đã bỏ mật khẩu khỏi AdminNote
+            // Đã bỏ mật khẩu khỏi AdminNote
             reg.AdminNote += $"\n[{TimeHelper.NowVN():dd/MM/yyyy}] Đã tạo tài khoản: {email}";
             
             await _db.SaveChangesAsync();

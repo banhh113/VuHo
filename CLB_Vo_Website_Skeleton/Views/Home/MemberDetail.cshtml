@@ -6,34 +6,22 @@
                        ?? new List<CLBVo.Models.TournamentResult>();
 
     // Đếm huy chương
-    int goldCount = achievements.Count(a =>
-        !string.IsNullOrEmpty(a.Medal) &&
-        (a.Medal.Contains("vàng", StringComparison.OrdinalIgnoreCase) ||
-         a.Medal.Contains("nhất", StringComparison.OrdinalIgnoreCase) ||
-         a.Medal.Contains("🥇")));
+    int goldCount = achievements.Count(a => MedalHelper.GetMedalType(a.Medal) == "gold");
 
-    int silverCount = achievements.Count(a =>
-        !string.IsNullOrEmpty(a.Medal) &&
-        (a.Medal.Contains("bạc", StringComparison.OrdinalIgnoreCase) ||
-         a.Medal.Contains("nhì", StringComparison.OrdinalIgnoreCase) ||
-         a.Medal.Contains("🥈")));
+    int silverCount = achievements.Count(a => MedalHelper.GetMedalType(a.Medal) == "silver");
 
-    int bronzeCount = achievements.Count(a =>
-        !string.IsNullOrEmpty(a.Medal) &&
-        (a.Medal.Contains("đồng", StringComparison.OrdinalIgnoreCase) ||
-         a.Medal.Contains("ba", StringComparison.OrdinalIgnoreCase) ||
-         a.Medal.Contains("🥉")));
+    int bronzeCount = achievements.Count(a => MedalHelper.GetMedalType(a.Medal) == "bronze");
 }
 
 <section class="section" style="padding-top:140px">
     <div class="container" style="max-width:900px">
-        <a href="/#coaches" class="back-link">← Quay lại thành viên</a>
+        <a href="/#coaches" class="back-link"><icon name="arrow-left" size="16" /> Quay lại thành viên</a>
 
         <div class="member-detail">
             <div class="member-detail-avatar">
                 @if (!string.IsNullOrEmpty(Model.AvatarUrl))
                 {
-                    <img src="@Model.AvatarUrl" alt="@Model.FullName" />
+                    <img src="@CloudinaryUrl.Optimize(Model.AvatarUrl, 800)" alt="@Model.FullName" />
                 }
                 else
                 {
@@ -107,30 +95,8 @@
                     @foreach (var a in achievements)
                     {
                         // Xác định loại huy chương
-                        string medalClass = "medal-other";
-                        string medalLabel = a.Medal;
-
-                        if (!string.IsNullOrEmpty(a.Medal))
-                        {
-                            if (a.Medal.Contains("vàng", StringComparison.OrdinalIgnoreCase) ||
-                                a.Medal.Contains("nhất", StringComparison.OrdinalIgnoreCase) ||
-                                a.Medal.Contains("🥇"))
-                            {
-                                medalClass = "medal-gold";
-                            }
-                            else if (a.Medal.Contains("bạc", StringComparison.OrdinalIgnoreCase) ||
-                                     a.Medal.Contains("nhì", StringComparison.OrdinalIgnoreCase) ||
-                                     a.Medal.Contains("🥈"))
-                            {
-                                medalClass = "medal-silver";
-                            }
-                            else if (a.Medal.Contains("đồng", StringComparison.OrdinalIgnoreCase) ||
-                                     a.Medal.Contains("ba", StringComparison.OrdinalIgnoreCase) ||
-                                     a.Medal.Contains("🥉"))
-                            {
-                                medalClass = "medal-bronze";
-                            }
-                        }
+                        string medalClass = MedalHelper.CssClass(a.Medal);
+                        string medalLabel = MedalHelper.DisplayText(a.Medal);
 
                         // Tên giải đấu
                         var tournamentName = a.Tournament?.Name ?? a.TournamentNameText ?? "Không rõ giải";
@@ -208,6 +174,6 @@
 
         <hr style="border:none;border-top:1px solid var(--border);margin:50px 0 30px" />
 
-        <a href="/#coaches" class="btn btn-outline-red">← Về trang chủ</a>
+        <a href="/#coaches" class="btn btn-outline-red"><icon name="arrow-left" size="16" /> Về trang chủ</a>
     </div>
 </section>

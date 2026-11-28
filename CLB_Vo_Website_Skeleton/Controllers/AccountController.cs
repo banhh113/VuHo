@@ -30,7 +30,7 @@ public class AccountController : Controller
         ViewData["ReturnUrl"] = returnUrl;
         if (!ModelState.IsValid) return View(model);
 
-        // ⭐ Bật lockoutOnFailure: true
+        // Bật lockoutOnFailure: true
         var result = await _signIn.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: true);
         
         if (result.Succeeded)

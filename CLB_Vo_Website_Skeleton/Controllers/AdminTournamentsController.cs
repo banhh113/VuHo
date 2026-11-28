@@ -1,4 +1,5 @@
 ﻿using CLBVo.Data;
+using CLBVo.Helpers;
 using CLBVo.Models;
 using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -40,7 +41,7 @@ public class AdminTournamentsController : Controller
     {
         if (!ModelState.IsValid) return View(model);
 
-        // ⭐ VALIDATE NGÀY
+        // VALIDATE NGÀY
         if (model.EndDate.HasValue && model.StartDate.HasValue
             && model.EndDate.Value.Date < model.StartDate.Value.Date)
         {
@@ -93,7 +94,7 @@ public class AdminTournamentsController : Controller
     {
         if (id != model.Id) return NotFound();
 
-        // ⭐ VALIDATE NGÀY
+        // VALIDATE NGÀY
         if (model.EndDate.HasValue && model.StartDate.HasValue
             && model.EndDate.Value.Date < model.StartDate.Value.Date)
         {

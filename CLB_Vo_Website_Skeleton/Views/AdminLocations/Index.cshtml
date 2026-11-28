@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>📍 Quản lý cơ sở</h1>
+        <h1><icon name="map-pin" size="24" /> Quản lý cơ sở</h1>
         <p class="admin-subtitle">Địa chỉ các cơ sở tập luyện của CLB</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm cơ sở</a>
@@ -48,7 +48,7 @@
                     {
                         <a href="@loc.MapUrl" target="_blank"
                            style="color:#f5c518;font-size:.82rem">
-                            🗺️ Xem map →
+                            <icon name="map" size="16" /> Xem map <icon name="arrow-right" size="16" />
                         </a>
                     }
                     else
@@ -59,23 +59,23 @@
                 <td>
                     @if (loc.IsActive)
                     {
-                        <span style="color:#10b981;font-weight:700">✓ Hiện</span>
+                        <span style="color:#10b981;font-weight:700"><icon name="check" size="16" /> Hiện</span>
                     }
                     else
                     {
-                        <span style="color:#666">✗ Ẩn</span>
+                        <span style="color:#666"><icon name="x" size="16" /> Ẩn</span>
                     }
                 </td>
                 <td class="actions">
                     <a asp-action="Edit" asp-route-id="@loc.Id" class="btn-sm btn-edit">
-                        <span class="icon">✏️</span>
+                        <span class="icon"><icon name="pencil" size="16" /></span>
                         <span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@loc.Id" method="post" style="display:inline"
                           onsubmit="return confirm('Xóa cơ sở này?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
-                            <span class="icon">🗑️</span>
+                            <span class="icon"><icon name="trash-2" size="16" /></span>
                             <span>Xóa</span>
                         </button>
                     </form>

@@ -3,6 +3,8 @@ using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using CLBVo.ViewComponents;
 
 namespace CLBVo.Controllers;
 
@@ -12,7 +14,13 @@ public class AdminSocialLinksController : Controller
 {
     private readonly AppDbContext _db;
 
-    public AdminSocialLinksController(AppDbContext db) => _db = db;
+    private readonly IMemoryCache _cache;
+
+    public AdminSocialLinksController(AppDbContext db, IMemoryCache cache)
+    {
+        _db = db;
+        _cache = cache;
+    }
 
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -39,6 +47,7 @@ public class AdminSocialLinksController : Controller
 
         _db.SocialLinks.Add(model);
         await _db.SaveChangesAsync();
+        _cache.Remove(SocialLinksViewComponent.CacheKey);
         TempData["Success"] = "Đã thêm liên kết MXH.";
         return RedirectToAction(nameof(Index));
     }
@@ -68,6 +77,7 @@ public class AdminSocialLinksController : Controller
         item.IsActive = model.IsActive;
 
         await _db.SaveChangesAsync();
+        _cache.Remove(SocialLinksViewComponent.CacheKey);
         TempData["Success"] = "Đã cập nhật.";
         return RedirectToAction(nameof(Index));
     }
@@ -81,6 +91,7 @@ public class AdminSocialLinksController : Controller
 
         _db.SocialLinks.Remove(item);
         await _db.SaveChangesAsync();
+        _cache.Remove(SocialLinksViewComponent.CacheKey);
         TempData["Success"] = "Đã xoá.";
         return RedirectToAction(nameof(Index));
     }

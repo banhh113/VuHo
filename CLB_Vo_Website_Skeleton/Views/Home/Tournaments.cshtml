@@ -5,7 +5,7 @@
 
 <section class="section" style="padding-top:140px">
     <div class="container">
-        <a href="/" class="back-link">← Về trang chủ</a>
+        <a href="/" class="back-link"><icon name="arrow-left" size="16" /> Về trang chủ</a>
 
         <div class="section-header" style="margin-top:30px">
             <p class="section-eyebrow">THÀNH TÍCH</p>
@@ -49,23 +49,14 @@
             <div class="tournaments-list">
                 @foreach (var t in Model.Tournaments)
                 {
-                    var gold = t.Results.Count(r =>
-                        r.Medal.Contains("vàng", StringComparison.OrdinalIgnoreCase) ||
-                        r.Medal.Contains("nhất", StringComparison.OrdinalIgnoreCase) ||
-                        r.Medal.Contains("🥇"));
-                    var silver = t.Results.Count(r =>
-                        r.Medal.Contains("bạc", StringComparison.OrdinalIgnoreCase) ||
-                        r.Medal.Contains("nhì", StringComparison.OrdinalIgnoreCase) ||
-                        r.Medal.Contains("🥈"));
-                    var bronze = t.Results.Count(r =>
-                        r.Medal.Contains("đồng", StringComparison.OrdinalIgnoreCase) ||
-                        r.Medal.Contains("ba", StringComparison.OrdinalIgnoreCase) ||
-                        r.Medal.Contains("🥉"));
+                    var gold = t.Results.Count(r => MedalHelper.GetMedalType(r.Medal) == "gold");
+                    var silver = t.Results.Count(r => MedalHelper.GetMedalType(r.Medal) == "silver");
+                    var bronze = t.Results.Count(r => MedalHelper.GetMedalType(r.Medal) == "bronze");
 
                     <a asp-action="TournamentDetail" asp-route-id="@t.Id" class="tournament-card">
                         @if (!string.IsNullOrEmpty(t.ImageUrl))
                         {
-                            <img src="@t.ImageUrl" alt="@t.Name" class="tournament-card-img" />
+                            <img src="@CloudinaryUrl.Optimize(t.ImageUrl, 800)" alt="@t.Name" class="tournament-card-img" />
                         }
                         <div class="tournament-card-body">
                             <div class="tournament-year">@t.Year</div>

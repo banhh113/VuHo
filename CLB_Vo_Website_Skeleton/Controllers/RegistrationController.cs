@@ -66,7 +66,7 @@ public class RegistrationController : Controller
             return View(model);
         }
 
-        // ⭐ Chuẩn hóa Phone (bỏ khoảng trắng)
+        // Chuẩn hóa Phone (bỏ khoảng trắng)
         var cleanPhone = model.Phone?.Replace(" ", "").Trim() ?? "";
 
         var reg = new Registration
@@ -126,7 +126,7 @@ public class RegistrationController : Controller
         var cleanPhone = phone.Trim().Replace(" ", "");
         var cleanCode = code.Trim().ToUpper();
 
-        // ⭐ So khớp với r.Phone.Replace(" ", "") để tra được cả dữ liệu cũ có khoảng trắng
+        // So khớp với r.Phone.Replace(" ", "") để tra được cả dữ liệu cũ có khoảng trắng
         var reg = await _db.Registrations
             .FirstOrDefaultAsync(r => r.Phone.Replace(" ", "") == cleanPhone && r.RegistrationCode == cleanCode);
 

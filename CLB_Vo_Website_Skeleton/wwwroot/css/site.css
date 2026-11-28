@@ -5245,93 +5245,21 @@ header.site-header nav.main-nav a.nav-link:active {
     }
 }
 /* ============================================================
-   ADMIN — TỰ ĐỘNG ĐỔI EMOJI → SVG ĐƠN SẮC
-   Chỉ dùng CSS, không cần sửa HTML. Áp dụng cho mọi admin view.
+   ADMIN — NÚT HÀNH ĐỘNG TRONG BẢNG
+   Icon là SVG Lucide inline (thẻ <icon>), chỉ cần canh kích thước.
    ============================================================ */
-
-/* ---------- Base: các span icon trong bảng admin ---------- */
 .admin-table .btn-sm .icon,
 .admin-table .btn-edit .icon,
 .admin-table .btn-delete .icon,
 .admin-table td.actions .btn-sm .icon {
-    font-size: 0 !important;
-    line-height: 0 !important;
-    display: inline-flex !important;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 16px;
     height: 16px;
-    position: relative;
     flex-shrink: 0;
 }
 
-/* Ẩn ký tự emoji gốc */
-.admin-table .btn-sm .icon > *,
-.admin-table .btn-sm .icon::before {
-    font-size: 0 !important;
-}
-
-/* ---------- Icon SỬA (✏️) → SVG bút chì ---------- */
-.admin-table .btn-edit .icon::before {
-    content: '' !important;
-    display: block !important;
-    width: 16px !important;
-    height: 16px !important;
-    background-color: currentColor;
-    -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/><path d='M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z'/></svg>");
-    mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/><path d='M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z'/></svg>");
-    -webkit-mask-size: contain;
-    mask-size: contain;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-}
-
-/* ---------- Icon XÓA (🗑️) → SVG thùng rác ---------- */
-.admin-table .btn-delete .icon::before {
-    content: '' !important;
-    display: block !important;
-    width: 16px !important;
-    height: 16px !important;
-    background-color: currentColor;
-    -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/><line x1='10' y1='11' x2='10' y2='17'/><line x1='14' y1='11' x2='14' y2='17'/></svg>");
-    mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/><line x1='10' y1='11' x2='10' y2='17'/><line x1='14' y1='11' x2='14' y2='17'/></svg>");
-    -webkit-mask-size: contain;
-    mask-size: contain;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-}
-
-/* ============================================================
-   NÚT HÀNH ĐỘNG KHÁC — SỬA/XEM/THÊM/LƯU
-   ============================================================ */
-
-/* Nút XEM (👁️) — thường dùng cho detail page */
-.btn-sm .icon:has-text("👁️"),
-.admin-table .btn-sm[href*="/detail"] .icon,
-.admin-table .btn-sm[href*="/Detail"] .icon {
-    font-size: 0 !important;
-}
-
-.admin-table .btn-sm[href*="/detail"] .icon::before,
-.admin-table .btn-sm[href*="/Detail"] .icon::before {
-    content: '' !important;
-    display: block !important;
-    width: 16px !important;
-    height: 16px !important;
-    background-color: currentColor;
-    -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/><circle cx='12' cy='12' r='3'/></svg>");
-    mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/><circle cx='12' cy='12' r='3'/></svg>");
-    -webkit-mask-size: contain;
-    mask-size: contain;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-}
 /* ============================================================
    3D EFFECTS — Phase B: Hero + Why Cards
    ============================================================ */

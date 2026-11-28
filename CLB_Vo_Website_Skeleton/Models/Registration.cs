@@ -15,7 +15,7 @@ public enum RegistrationStatus
 public class Registration
 {
     public int Id { get; set; }
-    public string RegistrationCode { get; set; } = ""; // ⭐ THÊM DÒNG NÀY
+    public string RegistrationCode { get; set; } = ""; // THÊM DÒNG NÀY
     public string FullName { get; set; } = "";
     public string Phone { get; set; } = "";
     public string? Email { get; set; }

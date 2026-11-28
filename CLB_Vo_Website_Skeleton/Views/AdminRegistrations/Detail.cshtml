@@ -51,10 +51,10 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>👤 @Model.FullName</h1>
+        <h1><icon name="user" size="24" /> @Model.FullName</h1>
         <p class="admin-subtitle">Đăng ký lúc @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm") | Mã: <span style="color:var(--gold);font-weight:bold">@Model.RegistrationCode</span></p>
     </div>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 @if (TempData["Success"] != null)
@@ -71,7 +71,7 @@
 {
     <div class="admin-panel" style="margin-bottom:20px; border-left:4px solid #10b981; background:rgba(16,185,129,0.05)">
         <div class="panel-header" style="border-bottom:none; margin-bottom:10px; padding-bottom:0">
-            <h2 style="color:#10b981; display:flex; align-items:center; gap:8px">🎉 Duyệt vào tập chính thức</h2>
+            <h2 style="color:#10b981; display:flex; align-items:center; gap:8px"><icon name="party-popper" size="20" /> Duyệt vào tập chính thức</h2>
         </div>
         <p style="color:#ccc; font-size:0.9rem; margin-bottom:16px">
             Bấm nút bên dưới để hệ thống tự động tạo tài khoản Đăng nhập cho Võ sinh này (Dựa trên Email hoặc SĐT).
@@ -113,7 +113,7 @@
     <!-- Thông tin khách -->
     <div class="admin-panel">
         <div class="panel-header">
-            <h2>📋 Thông tin khách</h2>
+            <h2><icon name="clipboard-list" size="20" /> Thông tin khách</h2>
         </div>
         <ul class="info-list">
             <li><strong>Họ tên:</strong> @Model.FullName</li>
@@ -144,23 +144,23 @@
     <!-- Cập nhật trạng thái -->
     <div class="admin-panel">
         <div class="panel-header">
-            <h2>🔄 Cập nhật trạng thái</h2>
+            <h2><icon name="refresh-cw" size="20" /> Cập nhật trạng thái</h2>
         </div>
         <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
             @Html.AntiForgeryToken()
             <div class="form-group">
-                <label>Trạng thái</label>
-                <select name="status" required>
+                <label for="status">Trạng thái</label>
+                <select id="status" name="status" required>
                     @foreach (RegistrationStatus st in Enum.GetValues(typeof(RegistrationStatus)))
                     {
                         var label = st switch
                         {
-                            RegistrationStatus.New => "🆕 Mới đăng ký",
-                            RegistrationStatus.Contacting => "📞 Đang liên hệ",
-                            RegistrationStatus.Confirmed => "✅ Đã xác nhận tham gia",
-                            RegistrationStatus.Joined => "🥋 Đã vào tập",
-                            RegistrationStatus.Archived => "🗄️ Lưu trữ (đăng ký ảo / spam)",
-                            RegistrationStatus.Cancelled => "❌ Đã hủy",
+                            RegistrationStatus.New => "Mới đăng ký",
+                            RegistrationStatus.Contacting => "Đang liên hệ",
+                            RegistrationStatus.Confirmed => "Đã xác nhận tham gia",
+                            RegistrationStatus.Joined => "Đã vào tập",
+                            RegistrationStatus.Archived => "Lưu trữ (đăng ký ảo / spam)",
+                            RegistrationStatus.Cancelled => "Đã hủy",
                             _ => st.ToString()
                         };
                         if (st == Model.Status)
@@ -176,11 +176,11 @@
             </div>
 
             <div class="form-group">
-                <label>Ngày tập thử dự kiến</label>
+                <label for="trialDateInput">Ngày tập thử dự kiến</label>
                 <input type="date" name="trialDate" id="trialDateInput" value="@(Model.TrialDate?.ToString("yyyy-MM-dd"))" />
             </div>
 
-            <button type="submit" class="btn">💾 Cập nhật</button>
+            <button type="submit" class="btn"><icon name="save" size="16" /> Cập nhật</button>
         </form>
     </div>
 </div>
@@ -188,13 +188,13 @@
 <!-- Ghi chú & Lịch sử (giữ nguyên phần dưới của bạn) -->
 <div class="admin-panel" style="margin-top:20px">
     <div class="panel-header">
-        <h2>📝 Ghi chú nội bộ</h2>
+        <h2><icon name="file-text" size="20" /> Ghi chú nội bộ</h2>
     </div>
     <form asp-action="SaveNote" asp-route-id="@Model.Id" method="post">
         @Html.AntiForgeryToken()
         <div class="form-group">
             <textarea name="adminNote" rows="5" placeholder="Ghi chú về khách...">@Model.AdminNote</textarea>
         </div>
-        <button type="submit" class="btn">💾 Lưu ghi chú</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Lưu ghi chú</button>
     </form>
 </div>

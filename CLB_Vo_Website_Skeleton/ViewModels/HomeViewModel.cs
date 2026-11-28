@@ -9,7 +9,7 @@ public class HomeViewModel
     public List<Member> KickboxingMembers { get; set; } = new();
     public List<Member> Coaches { get; set; } = new();
 
-    // ⭐ Mới: Trợ giảng
+    // Mới: Trợ giảng
     public List<Member> AssistantCoaches { get; set; } = new();
 
     public List<ClubEvent> Events { get; set; } = new();

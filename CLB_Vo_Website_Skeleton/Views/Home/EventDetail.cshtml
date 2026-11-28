@@ -5,7 +5,7 @@
 
 <section class="section" style="padding-top:140px">
     <div class="container" style="max-width:820px">
-        <a href="/#events" class="back-link">← Quay lại sự kiện</a>
+        <a href="/#events" class="back-link"><icon name="arrow-left" size="16" /> Quay lại sự kiện</a>
 
         <p class="section-eyebrow" style="margin-top:30px">SỰ KIỆN</p>
         <h1 class="section-title" style="font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:16px">
@@ -35,7 +35,7 @@
 
         @if (!string.IsNullOrEmpty(Model.ImageUrl))
         {
-            <img src="@Model.ImageUrl" alt="@Model.Title"
+            <img src="@CloudinaryUrl.Optimize(Model.ImageUrl, 1200)" alt="@Model.Title"
                  style="width:100%;border-radius:12px;margin:30px 0;border:1px solid var(--border)" />
         }
 
@@ -46,6 +46,6 @@
 
         <hr style="border:none;border-top:1px solid var(--border);margin:50px 0 30px" />
 
-        <a href="/#events" class="btn btn-outline-red">← Về trang chủ</a>
+        <a href="/#events" class="btn btn-outline-red"><icon name="arrow-left" size="16" /> Về trang chủ</a>
     </div>
 </section>

@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>📅 Quản lý Thông báo & Lịch tập</h1>
+        <h1><icon name="calendar" size="24" /> Quản lý Thông báo & Lịch tập</h1>
         <p class="admin-subtitle">Buổi tập, giao lưu, giải đấu của CLB Vũ Hổ</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm sự kiện</a>
@@ -70,14 +70,14 @@
                 </td>
                 <td class="actions">
                     <a asp-action="Edit" asp-route-id="@ev.Id" class="btn-sm btn-edit">
-                        <span class="icon">✏️</span>
+                        <span class="icon"><icon name="pencil" size="16" /></span>
                         <span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@ev.Id" method="post"
                           onsubmit="return confirm('Xóa sự kiện này?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
-                            <span class="icon">🗑️</span>
+                            <span class="icon"><icon name="trash-2" size="16" /></span>
                             <span>Xóa</span>
                         </button>
                     </form>

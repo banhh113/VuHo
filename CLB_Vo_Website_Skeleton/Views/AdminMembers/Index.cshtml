@@ -7,7 +7,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>👥 Quản lý thành viên</h1>
+        <h1><icon name="users" size="24" /> Quản lý thành viên</h1>
         <p class="admin-subtitle">HLV và võ sinh của CLB Vũ Hổ</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm thành viên</a>
@@ -24,16 +24,16 @@
         Tất cả (@ViewBag.CountAll)
     </a>
     <a asp-action="Index" asp-route-category="Boxing" class="@(catFilter == "Boxing" ? "active" : "")">
-        🥊 Boxing (@ViewBag.CountBoxing)
+         Boxing (@ViewBag.CountBoxing)
     </a>
     <a asp-action="Index" asp-route-category="Kickboxing" class="@(catFilter == "Kickboxing" ? "active" : "")">
-        🦵 Kickboxing (@ViewBag.CountKickboxing)
+         Kickboxing (@ViewBag.CountKickboxing)
     </a>
     <a asp-action="Index" asp-route-category="Trợ giảng" class="@(catFilter == "Trợ giảng" ? "active" : "")">
-    📋 Trợ giảng (@ViewBag.CountAssistant)
+    <icon name="clipboard-list" size="16" /> Trợ giảng (@ViewBag.CountAssistant)
 </a>
     <a asp-action="Index" asp-route-category="HLV" class="@(catFilter == "HLV" ? "active" : "")">
-        🎓 HLV (@ViewBag.CountHLV)
+        <icon name="graduation-cap" size="16" /> HLV (@ViewBag.CountHLV)
     </a>
 </div>
 
@@ -61,10 +61,10 @@
         {
             var catIcon = m.Category switch
             {
-                "Boxing" => "🥊",
-                "Kickboxing" => "🦵",
-                "HLV" => "🎓",
-                _ => "📌"
+                "Boxing" => "swords",
+                "Kickboxing" => "footprints",
+                "HLV" => "graduation-cap",
+                _ => "pin"
             };
             var catColor = m.Category switch
             {
@@ -91,7 +91,7 @@
                 <td>
                     <span class="status-badge"
                           style="background:@(catColor)20;color:@catColor;border:1px solid @(catColor)60">
-                        @catIcon @catLabel
+                        <icon name="@catIcon" size="14" /> @catLabel
                     </span>
                 </td>
                 <td>
@@ -109,14 +109,14 @@
                 </td>
                 <td class="actions">
                     <a asp-action="Edit" asp-route-id="@m.Id" class="btn-sm btn-edit">
-                        <span class="icon">✏️</span>
+                        <span class="icon"><icon name="pencil" size="16" /></span>
                         <span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@m.Id" method="post"
                           onsubmit="return confirm('Xóa thành viên này?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
-                            <span class="icon">🗑️</span>
+                            <span class="icon"><icon name="trash-2" size="16" /></span>
                             <span>Xóa</span>
                         </button>
                     </form>

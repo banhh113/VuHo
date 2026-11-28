@@ -1,15 +1,16 @@
 @model CLBVo.Models.Registration
 @{
     ViewData["Title"] = "Kết quả tra cứu";
+    ViewData["Robots"] = "noindex, nofollow";
     
     // Map trạng thái sang tiếng Việt
     var statusText = Model.Status switch {
-        CLBVo.Models.RegistrationStatus.New => "🆕 Mới đăng ký (Đang chờ liên hệ)",
-        CLBVo.Models.RegistrationStatus.Contacting => "📞 Đang liên hệ",
-        CLBVo.Models.RegistrationStatus.Confirmed => "✅ Đã xác nhận tham gia",
-        CLBVo.Models.RegistrationStatus.Joined => "🥋 Đã vào tập",
-        CLBVo.Models.RegistrationStatus.Archived => "🗄️ Đã lưu trữ (Không có nhu cầu)",
-        CLBVo.Models.RegistrationStatus.Cancelled => "❌ Đã hủy",
+        CLBVo.Models.RegistrationStatus.New => "Mới đăng ký (Đang chờ liên hệ)",
+        CLBVo.Models.RegistrationStatus.Contacting => "Đang liên hệ",
+        CLBVo.Models.RegistrationStatus.Confirmed => "Đã xác nhận tham gia",
+        CLBVo.Models.RegistrationStatus.Joined => "Đã vào tập",
+        CLBVo.Models.RegistrationStatus.Archived => "Đã lưu trữ (Không có nhu cầu)",
+        CLBVo.Models.RegistrationStatus.Cancelled => "Đã hủy",
         _ => "Không xác định"
     };
 }
@@ -38,7 +39,7 @@
                 </div>
             }
 
-            <a href="/" class="btn btn-secondary btn-block">← Về trang chủ</a>
+            <a href="/" class="btn btn-secondary btn-block"><icon name="arrow-left" size="16" /> Về trang chủ</a>
         </div>
     </div>
 </section>

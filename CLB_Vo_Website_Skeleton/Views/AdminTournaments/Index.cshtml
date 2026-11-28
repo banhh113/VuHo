@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1>🏆 Quản lý giải đấu</h1>
+        <h1><icon name="trophy" size="24" /> Quản lý giải đấu</h1>
         <p class="admin-subtitle">Giải đấu và thành tích của CLB Vũ Hổ</p>
     </div>
     <a asp-action="Create" class="btn">+ Thêm giải đấu</a>
@@ -34,9 +34,9 @@
         }
         @foreach (var t in Model)
         {
-            var gold = t.Results.Count(r => r.Medal.Contains("vàng", StringComparison.OrdinalIgnoreCase) || r.Medal.Contains("nhất", StringComparison.OrdinalIgnoreCase) || r.Medal.Contains("🥇"));
-            var silver = t.Results.Count(r => r.Medal.Contains("bạc", StringComparison.OrdinalIgnoreCase) || r.Medal.Contains("nhì", StringComparison.OrdinalIgnoreCase) || r.Medal.Contains("🥈"));
-            var bronze = t.Results.Count(r => r.Medal.Contains("đồng", StringComparison.OrdinalIgnoreCase) || r.Medal.Contains("ba", StringComparison.OrdinalIgnoreCase) || r.Medal.Contains("🥉"));
+            var gold = t.Results.Count(r => MedalHelper.GetMedalType(r.Medal) == "gold");
+            var silver = t.Results.Count(r => MedalHelper.GetMedalType(r.Medal) == "silver");
+            var bronze = t.Results.Count(r => MedalHelper.GetMedalType(r.Medal) == "bronze");
 
             <tr>
                 <td><span class="achievement-year">@t.Year</span></td>
@@ -44,9 +44,9 @@
                 <td><small style="color:#a0a0a0">@(string.IsNullOrEmpty(t.Location) ? "—" : t.Location)</small></td>
                 <td>
                     <div class="tournament-medals" style="border-top:none;padding-top:0;margin:0">
-                        @if (gold > 0) { <span class="medal-gold">🥇 @gold</span> }
-                        @if (silver > 0) { <span class="medal-silver">🥈 @silver</span> }
-                        @if (bronze > 0) { <span class="medal-bronze">🥉 @bronze</span> }
+                        @if (gold > 0) { <span class="medal-gold"><icon name="medal" size="16" /> @gold</span> }
+                        @if (silver > 0) { <span class="medal-silver"><icon name="medal" size="16" /> @silver</span> }
+                        @if (bronze > 0) { <span class="medal-bronze"><icon name="medal" size="16" /> @bronze</span> }
                         @if (gold + silver + bronze == 0)
                         {
                             <span style="color:#666;font-size:.8rem">—</span>
@@ -55,13 +55,13 @@
                 </td>
                 <td class="actions">
                     <a asp-action="Edit" asp-route-id="@t.Id" class="btn-sm btn-edit">
-                        <span class="icon">✏️</span><span>Sửa</span>
+                        <span class="icon"><icon name="pencil" size="16" /></span><span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@t.Id" method="post" style="display:inline"
                           onsubmit="return confirm('Xóa giải đấu này và tất cả kết quả?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
-                            <span class="icon">🗑️</span><span>Xóa</span>
+                            <span class="icon"><icon name="trash-2" size="16" /></span><span>Xóa</span>
                         </button>
                     </form>
                 </td>

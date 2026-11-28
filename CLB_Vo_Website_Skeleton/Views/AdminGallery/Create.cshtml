@@ -8,7 +8,7 @@
         <h1>+ Thêm ảnh vào thư viện</h1>
         <p class="admin-subtitle">Chọn nhiều ảnh để upload cùng lúc</p>
     </div>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Create" method="post" enctype="multipart/form-data" class="admin-form">
@@ -16,15 +16,15 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Tiêu đề chung *</label>
-        <input type="text" name="title" required maxlength="255"
+        <label for="title">Tiêu đề chung *</label>
+        <input id="title" type="text" name="title" required maxlength="255"
                placeholder="VD: Giải đấu võ thuật 2026" />
         <small>Tất cả ảnh upload cùng lúc sẽ dùng chung tiêu đề này.</small>
     </div>
 
     <div class="form-group">
-        <label>Chọn ảnh *</label>
-        <input type="file" name="imageFiles" accept="image/*" multiple required />
+        <label for="imageFiles">Chọn ảnh *</label>
+        <input id="imageFiles" type="file" name="imageFiles" accept="image/*" multiple required />
         <small>
             Giữ <kbd>Ctrl</kbd> (Windows) hoặc <kbd>Cmd</kbd> (Mac) để chọn nhiều ảnh cùng lúc.
             <br />Chấp nhận jpg, png, gif, webp. Mỗi ảnh tối đa 5MB.
@@ -37,7 +37,7 @@
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn">💾 Upload ảnh</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Upload ảnh</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

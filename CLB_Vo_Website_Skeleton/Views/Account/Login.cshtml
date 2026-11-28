@@ -1,6 +1,7 @@
 @model CLBVo.ViewModels.LoginViewModel
 @{
     ViewData["Title"] = "Đăng nhập";
+    ViewData["Robots"] = "noindex, nofollow";
     Layout = null;
 }
 
@@ -28,13 +29,13 @@
                 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
                 <div class="form-group">
-                    <label>Email</label>
+                    <label asp-for="Email">Email</label>
                     <input asp-for="Email" type="email" autocomplete="off" />
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
 
                 <div class="form-group">
-                    <label>Mật khẩu</label>
+                    <label asp-for="Password">Mật khẩu</label>
                     <input asp-for="Password" type="password" autocomplete="new-password" />
                     <span asp-validation-for="Password" class="text-danger"></span>
                 </div>
@@ -47,7 +48,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
-                <a href="/" class="login-back">← Về trang chủ</a>
+                <a href="/" class="login-back"><icon name="arrow-left" size="16" /> Về trang chủ</a>
             </form>
         </div>
     </div>

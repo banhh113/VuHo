@@ -9,7 +9,7 @@
         <h1>+ Thêm sự kiện</h1>
         <p class="admin-subtitle">Tạo sự kiện, giải đấu hoặc buổi tập mới</p>
     </div>
-    <a asp-action="Index" class="btn btn-secondary">← Quay lại</a>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
 <form asp-action="Create" method="post" enctype="multipart/form-data" class="admin-form">
@@ -17,38 +17,38 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
     <div class="form-group">
-        <label>Tiêu đề sự kiện *</label>
+        <label asp-for="Title">Tiêu đề sự kiện *</label>
         <input asp-for="Title" required maxlength="255"
                placeholder="VD: Giải đấu võ thuật mở rộng 2026" />
     </div>
 
     <div class="form-group">
-        <label>Ngày diễn ra *</label>
+        <label asp-for="EventDate">Ngày diễn ra *</label>
         <input asp-for="EventDate" type="datetime-local" required
                value="@Model.EventDate.ToString("yyyy-MM-ddTHH:mm")" />
         <small>Chọn ngày và giờ sự kiện bắt đầu.</small>
     </div>
 
     <div class="form-group">
-        <label>Địa điểm *</label>
+        <label asp-for="Location">Địa điểm *</label>
         <input asp-for="Location" required maxlength="255"
                placeholder="VD: Nhà thi đấu Phú Thọ, TP.HCM" />
     </div>
 
     <div class="form-group">
-        <label>Mô tả</label>
+        <label asp-for="Description">Mô tả</label>
         <textarea asp-for="Description" rows="5"
                   placeholder="Mô tả ngắn về sự kiện, nội dung, đối tượng tham gia..."></textarea>
     </div>
 
     <div class="form-group">
-        <label>Ảnh sự kiện</label>
-        <input type="file" name="imageFile" accept="image/*" />
+        <label for="imageFile">Ảnh sự kiện</label>
+        <input id="imageFile" type="file" name="imageFile" accept="image/*" />
         <small>Chấp nhận jpg, png, gif, webp. Tối đa 5MB.</small>
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn">💾 Lưu sự kiện</button>
+        <button type="submit" class="btn"><icon name="save" size="16" /> Lưu sự kiện</button>
         <a asp-action="Index" class="btn btn-secondary">Hủy</a>
     </div>
 </form>

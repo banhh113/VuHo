@@ -3,14 +3,14 @@
     ViewData["Title"] = "Quản lý Tài khoản";
     Layout = "_AdminLayout";
     
-    // ⭐ Thêm ?? new ... để fix lỗi CS8602
+    // Thêm ?? new ... để fix lỗi CS8602
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
     var userRoles = ViewBag.UserRoles as Dictionary<string, IList<string>> ?? new Dictionary<string, IList<string>>();
 }
 
 <div class="admin-page-header">
     <div>
-        <h1>🔐 Quản lý Tài khoản</h1>
+        <h1><icon name="key-round" size="24" /> Quản lý Tài khoản</h1>
         <p class="admin-subtitle">Phân quyền, cấp lại mật khẩu cho người dùng hệ thống</p>
     </div>
 </div>
@@ -31,7 +31,7 @@
     <tbody>
         @foreach (var user in Model)
         {
-            // ⭐ Lấy quyền an toàn, nếu không có thì trả về list rỗng
+            // Lấy quyền an toàn, nếu không có thì trả về list rỗng
             var currentRoles = userRoles.ContainsKey(user.Id) && userRoles[user.Id] != null 
                 ? userRoles[user.Id] 
                 : new List<string>();

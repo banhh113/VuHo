@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.HttpOverrides; // Thêm namespace cho ForwardedHeaders
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,11 +27,11 @@ if (!builder.Environment.IsDevelopment())
         throw new InvalidOperationException("LỖI BẢO MẬT: Chưa cấu hình CloudinarySettings__CloudName trong biến môi trường.");
 }
 
-// Cấu hình ForwardedHeaders
+// Cấu hình ForwardedHeaders để lấy đúng IP khi chạy sau proxy (Render, Nginx, v.v.)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownIPNetworks.Clear(); // ⭐ Sửa từ KnownNetworks thành KnownIPNetworks
+    options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
 
@@ -41,8 +41,9 @@ builder.Services.AddControllersWithViews(options =>
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
 
-// ⭐ SESSION — dùng cho CAPTCHA
+// SESSION — dùng cho CAPTCHA
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(30);
@@ -51,7 +52,7 @@ builder.Services.AddSession(options =>
     options.Cookie.Name = ".CLBVo.Session";
 });
 
-// ⭐ RATE LIMITING (Phân vùng theo IP)
+// RATE LIMITING (Phân vùng theo IP)
 builder.Services.AddRateLimiter(options =>
 {
     options.AddPolicy("RegistrationPolicy", context =>
@@ -90,7 +91,7 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     options.Password.RequireLowercase = true;
     options.SignIn.RequireConfirmedAccount = false;
 
-    // ⭐ LOCKOUT: Sai 5 lần khóa 10 phút
+    // LOCKOUT: Sai 5 lần khóa 10 phút
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.AllowedForNewUsers = true;
@@ -107,7 +108,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 var app = builder.Build();
 
-// ⭐ Gọi UseForwardedHeaders NGAY ĐẦU pipeline
+// Gọi UseForwardedHeaders NGAY ĐẦU pipeline
 app.UseForwardedHeaders();
 
 app.Use(async (ctx, next) =>
@@ -132,7 +133,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
-app.UseRateLimiter();
+app.UseRateLimiter(); // Kích hoạt Rate Limiter
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
