@@ -1,0 +1,79 @@
+@model List<CLBVo.Models.ProgressNote>
+@{
+    ViewData["Title"] = "Ghi nhận xét";
+    Layout = "_AdminLayout";
+    var member = ViewBag.Member as CLBVo.Models.Member;
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="user" size="24" /> @member?.FullName</h1>
+        <p class="admin-subtitle">Trình độ hiện tại: <strong style="color:var(--gold)">@(string.IsNullOrEmpty(member?.Level) ? "Chưa xếp loại" : member.Level)</strong></p>
+    </div>
+    <a asp-action="Progress" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Chọn võ sinh khác</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
+
+<div class="admin-two-col">
+    <!-- Cột trái: Lịch sử nhận xét -->
+    <div class="admin-panel">
+        <div class="panel-header">
+            <h2>Lịch sử nhận xét (@Model.Count)</h2>
+        </div>
+        
+        @if (!Model.Any())
+        {
+            <p class="text-muted text-center py-4">Chưa có nhận xét nào.</p>
+        }
+        else
+        {
+            <div style="position:relative;padding-left:20px;border-left:2px solid var(--border)">
+                @foreach (var n in Model)
+                {
+                    <div style="position:relative;margin-bottom:20px">
+                        <div style="position:absolute;left:-29px;top:4px;width:16px;height:16px;border-radius:50%;background:var(--gold);border:3px solid #161616"></div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <strong style="color:var(--gold)">@n.CoachName</strong>
+                            <small class="text-muted">@n.Date.ToString("dd/MM/yyyy")</small>
+                        </div>
+                        <p class="mb-0" style="color:#ccc;white-space:pre-line">@n.Note</p>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Cột phải: Form thêm nhận xét mới -->
+    <div class="admin-panel">
+        <div class="panel-header">
+            <h2>Thêm nhận xét mới</h2>
+        </div>
+        
+        <form asp-action="AddProgress" asp-route-memberId="@member?.Id" method="post">
+            @Html.AntiForgeryToken()
+            
+            <div class="form-group mb-3">
+                <label class="form-label text-warning">Nội dung nhận xét *</label>
+                <textarea name="note" rows="5" class="form-control" required 
+                          placeholder="VD: Hôm nay em đã tiến bộ rất nhiều ở kỹ thuật né đòn, cần cải thiện thêm sức bền..."></textarea>
+            </div>
+
+            <div class="form-group mb-4">
+                <label class="form-label text-warning">Cập nhật trình độ mới (Tùy chọn)</label>
+                <select name="newLevel" class="form-select">
+                    <option value="">-- Giữ nguyên --</option>
+                    <option value="Cơ bản">Cơ bản</option>
+                    <option value="Trung cấp">Trung cấp</option>
+                    <option value="Nâng cao">Nâng cao</option>
+                    <option value="VĐV tuyển">VĐV tuyển</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">
+                <icon name="save" size="16" /> Lưu nhận xét
+            </button>
+        </form>
+    </div>
+</div>

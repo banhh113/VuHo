@@ -1,0 +1,150 @@
+@model List<CLBVo.Models.ProgressNote>
+@{
+    ViewData["Title"] = "Tiến bộ & Đánh giá";
+    var member = ViewBag.Member as CLBVo.Models.Member;
+    var feedbacks = ViewBag.Feedbacks as List<CLBVo.Models.Feedback> ?? new();
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:900px">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="section-title">Tiến bộ của bạn</h1>
+                <p class="text-muted">Theo dõi quá trình luyện tập và gửi đánh giá cho CLB</p>
+            </div>
+            <a href="/portal" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Về trang cá nhân</a>
+        </div>
+
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
+
+        <!-- Trình độ hiện tại (Thay cho Cấp đai) -->
+        <div class="admin-panel mb-4" style="background:linear-gradient(135deg, rgba(245,197,24,0.1), transparent); border-left:4px solid var(--gold)">
+            <div class="d-flex align-items-center gap-3">
+                <div style="width:60px;height:60px;background:var(--gold);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#000">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                </div>
+                <div>
+                    <p class="mb-0 text-muted" style="font-size:0.85rem;text-transform:uppercase;letter-spacing:1px">Trình độ hiện tại</p>
+<h2 class="mb-0" style="color:var(--gold);font-size:1.8rem">Chưa cập nhật</h2>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="progress-tab" data-bs-toggle="tab" data-bs-target="#progress" type="button" role="tab">Nhận xét của HLV (@Model.Count)</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="review-tab" data-bs-toggle="tab" data-bs-target="#review" type="button" role="tab">Đánh giá của tôi (@feedbacks.Count)</button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="myTabContent">
+            <!-- TAB 1: TIẾN BỘ (TIMELINE) -->
+            <div class="tab-pane fade show active" id="progress" role="tabpanel">
+                @if (!Model.Any())
+                {
+                    <div class="admin-panel text-center py-5">
+                        <p class="text-muted">HLV chưa có nhận xét nào cho bạn.</p>
+                    </div>
+                }
+                else
+                {
+                    <div style="position:relative;padding-left:30px;border-left:2px solid var(--border)">
+                        @foreach (var note in Model)
+                        {
+                            <div style="position:relative;margin-bottom:30px">
+                                <div style="position:absolute;left:-39px;top:0;width:16px;height:16px;border-radius:50%;background:var(--gold);border:3px solid #161616"></div>
+                                <div class="admin-panel">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <strong style="color:var(--gold)">@note.CoachName</strong>
+                                        <small class="text-muted">@note.Date.ToString("dd/MM/yyyy")</small>
+                                    </div>
+                                    <p class="mb-0" style="color:#ddd;white-space:pre-line">@note.Note</p>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- TAB 2: ĐÁNH GIÁ CỦA TÔI -->
+            <div class="tab-pane fade" id="review" role="tabpanel">
+                <!-- Form gửi đánh giá -->
+                <div class="admin-panel mb-4">
+                    <h3 style="color:var(--gold);font-size:1.1rem;margin-bottom:16px">Gửi đánh giá mới</h3>
+                    <form asp-action="Send" method="post">
+                        @Html.AntiForgeryToken()
+                        
+                        <div class="mb-3">
+                            <label class="form-label text-warning">Đánh giá của bạn (số sao) *</label>
+                            <div class="d-flex gap-2">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    <label style="cursor:pointer;font-size:2rem;color:var(--gold)">
+                                        <input type="radio" name="rating" value="@i" required style="display:none" onchange="updateStars(@i)" />
+                                        <span id="star-@i" onclick="selectStar(@i)">★</span>
+                                    </label>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-warning">Đánh giá cho HLV nào? (Tùy chọn)</label>
+                            <input type="text" name="coachName" class="form-control" placeholder="VD: Thầy Vinh, Thầy Huấn..." />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-warning">Nhận xét của bạn</label>
+                            <textarea name="comment" rows="3" class="form-control" placeholder="Cảm nhận của bạn về buổi tập, HLV, cơ sở vật chất..."></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary"><icon name="send" size="16" /> Gửi đánh giá</button>
+                    </form>
+                </div>
+
+                <!-- Danh sách đánh giá đã gửi -->
+                @foreach (var fb in feedbacks)
+                {
+                    <div class="admin-panel mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                @for (int i = 0; i < fb.Rating; i++) { <span style="color:var(--gold);font-size:1.2rem">★</span> }
+                                @for (int i = fb.Rating; i < 5; i++) { <span style="color:#444;font-size:1.2rem">★</span> }
+                            </div>
+                            <small class="text-muted">@fb.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                        </div>
+                        @if (!string.IsNullOrEmpty(fb.CoachName)) { <p class="mb-1"><strong>HLV:</strong> @fb.CoachName</p> }
+                        <p class="mb-2" style="color:#ddd">@fb.Comment</p>
+                        
+                        @if (!string.IsNullOrEmpty(fb.Reply))
+                        {
+                            <div style="background:rgba(245,197,24,0.05);border-left:3px solid var(--gold);padding:12px;border-radius:6px;margin-top:12px">
+                                <small style="color:var(--gold);font-weight:700">Phản hồi từ @fb.RepliedBy:</small>
+                                <p class="mb-0" style="color:#ccc;margin-top:4px">@fb.Reply</p>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        function selectStar(val) {
+            document.querySelectorAll('input[name="rating"]').forEach((r, i) => {
+                if (i + 1 === val) r.checked = true;
+            });
+            updateStars(val);
+        }
+        function updateStars(val) {
+            for (let i = 1; i <= 5; i++) {
+                document.getElementById('star-' + i).style.color = i <= val ? 'var(--gold)' : '#444';
+            }
+        }
+        updateStars(0);
+    </script>
+}

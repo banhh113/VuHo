@@ -5,6 +5,8 @@ using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
+using CLBVo.Hubs;
 
 namespace CLBVo.Controllers;
 
@@ -12,8 +14,13 @@ namespace CLBVo.Controllers;
 public class RegistrationController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly IHubContext<NotificationHub> _hubContext;
 
-    public RegistrationController(AppDbContext db) => _db = db;
+    public RegistrationController(AppDbContext db, IHubContext<NotificationHub> hubContext)
+    {
+        _db = db;
+        _hubContext = hubContext;
+    }
 
     private const string CaptchaAnswerKey = "RegCaptchaAnswer";
     private const string CaptchaTimeKey = "RegCaptchaTime";
@@ -86,6 +93,31 @@ public class RegistrationController : Controller
         _db.Registrations.Add(reg);
         await _db.SaveChangesAsync();
 
+        // === GỬI THÔNG BÁO CHO ADMIN/STAFF QUA SIGNALR ===
+        try
+        {
+            var notif = new Notification
+            {
+                UserId = null, // Gửi cho toàn bộ nhóm Admin/Staff
+                Title = "Đăng ký tập thử mới!",
+                Body = $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu đăng ký tập thử.",
+                Url = "/admin/registrations",
+                CreatedAt = TimeHelper.NowVN()
+            };
+            _db.Notifications.Add(notif);
+            await _db.SaveChangesAsync();
+
+            await _hubContext.Clients.Group("Admins").SendAsync("ReceiveNotification", 
+                "Đăng ký tập thử mới!", 
+                $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu đăng ký tập thử.", 
+                "/admin/registrations");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[WARN] Không thể gửi thông báo SignalR: {ex.Message}");
+        }
+        // =================================================
+
         HttpContext.Session.Remove(CaptchaAnswerKey);
         HttpContext.Session.Remove(CaptchaTimeKey);
 
@@ -126,7 +158,6 @@ public class RegistrationController : Controller
         var cleanPhone = phone.Trim().Replace(" ", "");
         var cleanCode = code.Trim().ToUpper();
 
-        // So khớp với r.Phone.Replace(" ", "") để tra được cả dữ liệu cũ có khoảng trắng
         var reg = await _db.Registrations
             .FirstOrDefaultAsync(r => r.Phone.Replace(" ", "") == cleanPhone && r.RegistrationCode == cleanCode);
 
@@ -162,7 +193,7 @@ public class RegistrationController : Controller
         }
 
         HttpContext.Session.SetString(CaptchaAnswerKey, answer.ToString());
-        HttpContext.Session.SetString(CaptchaTimeKey, DateTime.UtcNow.ToString("o")); // Giữ nguyên UtcNow cho captcha
+        HttpContext.Session.SetString(CaptchaTimeKey, DateTime.UtcNow.ToString("o"));
         ViewBag.CaptchaExpression = expr;
     }
 

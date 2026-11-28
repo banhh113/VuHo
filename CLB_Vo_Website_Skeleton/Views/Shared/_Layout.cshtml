@@ -6,7 +6,7 @@
     var description = ViewData["Description"]?.ToString()
         ?? "CLB võ thuật Vũ Hổ — Boxing, Kickboxing cho mọi lứa tuổi. Đội ngũ HLV giàu kinh nghiệm, lịch tập linh hoạt, đăng ký tập thử dễ dàng.";
     var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
-    var canonicalUrl = baseUrl + requestPath;   // bỏ query string để tránh trùng nội dung
+    var canonicalUrl = baseUrl + requestPath;
     var ogImageRaw = ViewData["OgImage"]?.ToString() ?? Url.Content("~/images/logo.png");
     var ogImage = ogImageRaw.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? ogImageRaw : baseUrl + ogImageRaw;
     var robots = ViewData["Robots"]?.ToString();
@@ -36,6 +36,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
+    <!-- Nạp Bootstrap 5.3 (Pin version) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    
+    <!-- CSS của dự án (sẽ đè lên Bootstrap) -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
@@ -60,6 +64,7 @@
                 <a href="/" class="nav-link">Trang chủ</a>
                 <a href="/#about" class="nav-link">Giới thiệu</a>
                 <a href="/#schedule" class="nav-link">Lịch tập</a>
+                <a href="/goi-tap" class="nav-link">Gói tập</a>
                 <a href="/#coaches" class="nav-link">Đội ngũ HLV</a>
                 <a href="/#news" class="nav-link">Tin tức</a>
                 <a href="/thanh-tich" class="nav-link">Thành tích</a>
@@ -67,6 +72,29 @@
             </nav>
 
             <div class="header-actions">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <!-- Nút Chuông thông báo -->
+                    <a href="/notifications" class="position-relative me-3" style="color:#fff;text-decoration:none;display:flex;align-items:center;" title="Thông báo">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem;padding:4px 6px">0</span>
+                    </a>
+                    
+                    <!-- Link Trang cá nhân (MỚI) -->
+                    <a href="/portal" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        Trang cá nhân
+                    </a>
+                }
+                else
+                {
+                    <!-- Nút Đăng nhập (Desktop) -->
+                    <a asp-controller="Account" asp-action="Login" class="btn-login-header">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                        Đăng nhập
+                    </a>
+                }
+
                 <a class="btn-cta" asp-controller="Registration" asp-action="Index">
                     <svg class="ico ico-sm" viewBox="0 0 24 24">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
@@ -86,10 +114,22 @@
                 <a href="/">Trang chủ</a>
                 <a href="/#about">Giới thiệu</a>
                 <a href="/#schedule">Lịch tập</a>
+                <a href="/goi-tap">Gói tập</a>
                 <a href="/#coaches">Đội ngũ HLV</a>
                 <a href="/#news">Tin tức</a>
                 <a href="/thanh-tich">Thành tích</a>
                 <a href="/#contact">Liên hệ</a>
+                
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a href="/notifications">Thông báo <span id="notifBadgeMobile" class="badge bg-danger" style="display:none">0</span></a>
+                    <a href="/portal">Trang cá nhân</a>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                }
+
                 <a asp-controller="Registration" asp-action="Index" class="mobile-cta">
                     <svg class="ico ico-sm" viewBox="0 0 24 24">
                         <line x1="22" y1="2" x2="11" y2="13"/>
@@ -162,7 +202,76 @@
     <script src="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js"></script>
     <script src="~/js/3d-effects.js" asp-append-version="true"></script>
     <script src="~/js/chat.js" asp-append-version="true"></script>
+    
+    <!-- Nạp Bootstrap JS (Popper, Dropdown, Modal) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+    
+    <!-- SIGNALR CLIENT -->
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            if (!@(User.Identity?.IsAuthenticated.ToString().ToLower() ?? "false")) return;
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl("/notificationHub")
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on("ReceiveNotification", function (title, message, url) {
+                const badge = document.getElementById('notifBadge');
+                if (badge) {
+                    let count = parseInt(badge.textContent) || 0;
+                    badge.textContent = count + 1;
+                    badge.style.display = 'inline-block';
+                }
+                const badgeMobile = document.getElementById('notifBadgeMobile');
+                if (badgeMobile) {
+                    let count = parseInt(badgeMobile.textContent) || 0;
+                    badgeMobile.textContent = count + 1;
+                    badgeMobile.style.display = 'inline-block';
+                }
+
+                showToast(title, message, url);
+            });
+
+            connection.start().catch(function (err) {
+                return console.error(err.toString());
+            });
+
+            function showToast(title, message, url) {
+                const toast = document.createElement('div');
+                toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#161616;border:1px solid var(--gold);padding:16px;border-radius:8px;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.8);max-width:350px;animation:slideUp 0.3s ease';
+                toast.innerHTML = `
+                    <h4 style="color:var(--gold);margin:0 0 8px 0;font-size:1rem">${title}</h4>
+                    <p style="color:#ccc;margin:0;font-size:0.9rem">${message}</p>
+                    ${url ? `<a href="${url}" style="display:inline-block;margin-top:12px;color:#fff;background:var(--red);padding:6px 12px;border-radius:4px;text-decoration:none;font-size:0.85rem">Xem chi tiết</a>` : ''}
+                    <button onclick="this.parentElement.remove()" style="position:absolute;top:8px;right:8px;background:none;border:none;color:#888;cursor:pointer;font-size:1.2rem">&times;</button>
+                `;
+                document.body.appendChild(toast);
+                setTimeout(() => { if (toast.parentElement) toast.remove(); }, 5000);
+            }
+
+            fetch('/notifications/unread-count')
+                .then(res => res.json())
+                .then(count => {
+                    if (count > 0) {
+                        const badge = document.getElementById('notifBadge');
+                        if (badge) {
+                            badge.textContent = count;
+                            badge.style.display = 'inline-block';
+                        }
+                        const badgeMobile = document.getElementById('notifBadgeMobile');
+                        if (badgeMobile) {
+                            badgeMobile.textContent = count;
+                            badgeMobile.style.display = 'inline-block';
+                        }
+                    }
+                });
+        });
+    </script>
+
     @await RenderSectionAsync("Scripts", required: false)
+    @await Html.PartialAsync("_ValidationScriptsPartial")
     
     <partial name="_ChatWidget" />
 </body>

@@ -1,0 +1,50 @@
+@model List<CLBVo.Models.TrainingPackage>
+@{
+    ViewData["Title"] = "Quản lý Gói tập";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="package" size="24" /> Quản lý Gói tập</h1>
+        <p class="admin-subtitle">Các gói học phí (Boxing / Kickboxing)</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">+ Thêm gói tập</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+
+<table class="table table-dark table-hover align-middle">
+    <thead>
+        <tr>
+            <th style="width:60px">STT</th>
+            <th>Tên gói</th>
+            <th>Thời gian</th>
+            <th>Học phí</th>
+            <th>Trạng thái</th>
+            <th style="width:150px">Hành động</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.SortOrder</td>
+                <td><strong>@p.Name</strong></td>
+                <td>@p.SessionsPerWeek</td>
+                <td style="color:var(--gold);font-weight:700">@p.PricePerMonth.ToString("N0") đ</td>
+                <td>
+                    @if (p.IsActive) { <span class="badge bg-success">Hiển thị</span> }
+                    else { <span class="badge bg-secondary">Đang ẩn</span> }
+                </td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-warning">Sửa</a>
+                    <form asp-action="Delete" asp-route-id="@p.Id" method="post" style="display:inline" onsubmit="return confirm('Xóa gói này?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

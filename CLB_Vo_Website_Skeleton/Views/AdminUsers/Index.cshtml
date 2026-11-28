@@ -3,7 +3,6 @@
     ViewData["Title"] = "Quản lý Tài khoản";
     Layout = "_AdminLayout";
     
-    // Thêm ?? new ... để fix lỗi CS8602
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
     var userRoles = ViewBag.UserRoles as Dictionary<string, IList<string>> ?? new Dictionary<string, IList<string>>();
 }
@@ -11,70 +10,91 @@
 <div class="admin-page-header">
     <div>
         <h1><icon name="key-round" size="24" /> Quản lý Tài khoản</h1>
-        <p class="admin-subtitle">Phân quyền, cấp lại mật khẩu cho người dùng hệ thống</p>
+        <p class="admin-subtitle">Phân quyền, khóa, cấp lại mật khẩu cho người dùng</p>
     </div>
+    <a asp-action="Create" class="btn btn-primary"><icon name="user-plus" size="16" /> Tạo tài khoản</a>
 </div>
 
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
 @if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
 
-<table class="admin-table">
-    <thead>
-        <tr>
-            <th>Email / Tài khoản</th>
-            <th>Trạng thái</th>
-            <th>Quyền hiện tại</th>
-            <th style="width:200px">Phân quyền</th>
-            <th>Hành động</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var user in Model)
-        {
-            // Lấy quyền an toàn, nếu không có thì trả về list rỗng
-            var currentRoles = userRoles.ContainsKey(user.Id) && userRoles[user.Id] != null 
-                ? userRoles[user.Id] 
-                : new List<string>();
-                
-            var roleStr = currentRoles.Any() ? string.Join(", ", currentRoles) : "Chưa có quyền";
-
+<div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+        <thead>
             <tr>
-                <td><strong>@user.Email</strong></td>
-                <td>
-                    @if (user.LockoutEnd != null && user.LockoutEnd > DateTimeOffset.Now)
-                    {
-                        <span class="status-badge status-cancelled">Đang khóa</span>
-                    }
-                    else
-                    {
-                        <span class="status-badge status-confirmed">Hoạt động</span>
-                    }
-                </td>
-                <td>
-                    <span class="status-badge @(roleStr.Contains("Admin") ? "status-archived" : (roleStr.Contains("HLV") ? "status-new" : "status-contacted"))" style="font-size:0.85rem">
-                        @roleStr
-                    </span>
-                </td>
-                <td>
-                    <form asp-action="ChangeRole" method="post" style="display:flex; gap:5px;">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="userId" value="@user.Id" />
-                        <select name="newRole" class="form-control" style="padding:5px; font-size:0.85rem">
-                            @foreach (var r in roles)
-                            {
-                                <option value="@r" selected="@(currentRoles.Contains(r) ? "selected" : null)">@r</option>
-                            }
-                        </select>
-                        <button type="submit" class="btn-sm btn-edit">Lưu</button>
-                    </form>
-                </td>
-                <td class="actions">
-                    <form asp-action="ResetPassword" asp-route-id="@user.Id" method="post" onsubmit="return confirm('Reset mật khẩu về mặc định?');">
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="btn-sm btn-delete">Reset Pass</button>
-                    </form>
-                </td>
+                <th>Email / Tài khoản</th>
+                <th>Trạng thái</th>
+                <th>Quyền hiện tại</th>
+                <th style="width:220px">Phân quyền</th>
+                <th style="width:150px">Hành động</th>
             </tr>
-        }
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            @foreach (var user in Model)
+            {
+                var currentRoles = userRoles.ContainsKey(user.Id) && userRoles[user.Id] != null ? userRoles[user.Id] : new List<string>();
+                var primaryRole = currentRoles.FirstOrDefault() ?? "Chưa có";
+                var roleStr = string.Join(", ", currentRoles.Select(r => CLBVo.Helpers.RoleLabels.Get(r)));
+
+                <tr>
+                    <td><strong>@user.Email</strong></td>
+                    <td>
+                        @if (user.LockoutEnd != null && user.LockoutEnd > DateTimeOffset.Now)
+                        {
+                            <span class="badge bg-danger">Đang khóa</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Hoạt động</span>
+                        }
+                    </td>
+                    <td>
+                        <span class="badge @CLBVo.Helpers.RoleLabels.GetCssClass(primaryRole)" style="font-size:0.85rem">
+                            @roleStr
+                        </span>
+                    </td>
+                    <td>
+                        <form asp-action="ChangeRole" method="post" class="d-flex gap-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="userId" value="@user.Id" />
+                            <select name="newRole" class="form-select form-select-sm" style="width:130px">
+                                @foreach (var r in roles)
+                                {
+                                    <option value="@r" selected="@(currentRoles.Contains(r) ? "selected" : null)">
+                                        @CLBVo.Helpers.RoleLabels.Get(r)
+                                    </option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-outline-warning">Lưu</button>
+                        </form>
+                    </td>
+                    <td>
+                        <div class="d-flex gap-2">
+                            <form asp-action="ToggleLock" asp-route-id="@user.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                @if (user.LockoutEnd != null && user.LockoutEnd > DateTimeOffset.Now)
+                                {
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Mở khóa">
+                                        <icon name="unlock" size="14" /> Mở
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Khóa" onclick="return confirm('Khóa tài khoản này?');">
+                                        <icon name="lock" size="14" /> Khóa
+                                    </button>
+                                }
+                            </form>
+                            <form asp-action="ResetPassword" asp-route-id="@user.Id" method="post" onsubmit="return confirm('Reset mật khẩu?');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-info" title="Reset Pass">
+                                    <icon name="key-round" size="14" />
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

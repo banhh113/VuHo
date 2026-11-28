@@ -22,6 +22,27 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<TournamentResult> TournamentResults => Set<TournamentResult>();
     public DbSet<SocialLink> SocialLinks => Set<SocialLink>();
 
+    // CỬA HÀNG
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    // GÓI TẬP
+    public DbSet<TrainingPackage> TrainingPackages => Set<TrainingPackage>();
+
+    // THÔNG BÁO
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    // ĐẶT CHỖ & ĐIỂM DANH
+    public DbSet<ClassSchedule> ClassSchedules => Set<ClassSchedule>();
+    public DbSet<ClassBooking> ClassBookings => Set<ClassBooking>();
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+
+    // ĐÁNH GIÁ & TIẾN BỘ (MỚI)
+    public DbSet<Feedback> Feedbacks => Set<Feedback>();
+    public DbSet<ProgressNote> ProgressNotes => Set<ProgressNote>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -37,5 +58,30 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
             .WithMany()
             .HasForeignKey(r => r.MemberId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // CẤU HÌNH CỬA HÀNG
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Category)
+            .WithMany(c => c.Products)
+            .HasForeignKey(p => p.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Order>()
+            .HasOne(o => o.Member)
+            .WithMany()
+            .HasForeignKey(o => o.MemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<OrderItem>()
+            .HasOne(oi => oi.Order)
+            .WithMany(o => o.Items)
+            .HasForeignKey(oi => oi.OrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<OrderItem>()
+            .HasOne(oi => oi.Product)
+            .WithMany()
+            .HasForeignKey(oi => oi.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

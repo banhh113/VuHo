@@ -1,0 +1,38 @@
+@model List<CLBVo.Models.Notification>
+@{
+    ViewData["Title"] = "Thông báo";
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:800px">
+        <h1 class="section-title">Thông báo của bạn</h1>
+
+        @if (!Model.Any())
+        {
+            <div class="admin-panel text-center py-5">
+                <p style="color:var(--gray)">Bạn không có thông báo nào.</p>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var n in Model)
+                {
+                    <div class="admin-panel" style="@(n.IsRead ? "opacity:0.6;border-left:3px solid #555" : "border-left:3px solid var(--gold)")">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h3 style="color:#fff;font-size:1.1rem;margin-bottom:4px">@n.Title</h3>
+                                <p style="color:#ccc;margin-bottom:8px">@n.Body</p>
+                                @if (!string.IsNullOrEmpty(n.Url))
+                                {
+                                    <a href="@n.Url" class="btn btn-sm btn-outline-warning">Xem chi tiết</a>
+                                }
+                            </div>
+                            <small style="color:#888;white-space:nowrap">@n.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>

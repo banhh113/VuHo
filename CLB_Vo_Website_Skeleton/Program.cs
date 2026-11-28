@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.HttpOverrides; // Thêm namespace cho ForwardedHeaders
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,6 +42,13 @@ builder.Services.AddControllersWithViews(options =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<AiChatService>();
+
+// SIGNALR
+builder.Services.AddSignalR();
+
+// BACKGROUND SERVICE
+builder.Services.AddHostedService<NotificationBackgroundService>();
 
 // SESSION — dùng cho CAPTCHA
 builder.Services.AddSession(options =>
@@ -78,12 +85,14 @@ builder.Services.Configure<CloudinarySettings>(
     builder.Configuration.GetSection("CloudinarySettings"));
 builder.Services.AddScoped<CloudinaryService>();
 builder.Services.AddScoped<FileUploadService>();
+builder.Services.AddScoped<CartService>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
 {
+    options.User.RequireUniqueEmail = true; // Cần cho SignalR định danh User
     options.Password.RequireDigit = true;
     options.Password.RequiredLength = 6;
     options.Password.RequireNonAlphanumeric = true;
@@ -103,7 +112,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/account/login";
     options.LogoutPath = "/account/logout";
-    options.AccessDeniedPath = "/account/login";
+    options.AccessDeniedPath = "/account/access-denied";
 });
 
 var app = builder.Build();
@@ -133,10 +142,13 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
-app.UseRateLimiter(); // Kích hoạt Rate Limiter
+app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// MAP SIGNALR HUB
+app.MapHub<CLBVo.Hubs.NotificationHub>("/notificationHub");
 
 app.MapControllerRoute(
     name: "default",
@@ -157,7 +169,6 @@ try
                 await roleManager.CreateAsync(new IdentityRole(roleName));
         }
 
-        // 2. Tạo tài khoản Admin mặc định
         var adminEmail = "admin@vuhoclb.vn";
         var admin = await userManager.FindByEmailAsync(adminEmail);
         if (admin == null)
@@ -186,7 +197,6 @@ try
                 await userManager.AddToRoleAsync(admin, "Admin");
         }
 
-        // 3. Tạo tài khoản Staff mẫu
         var staffEmail = "staff@vuhoclb.vn";
         var staff = await userManager.FindByEmailAsync(staffEmail);
         if (staff == null)
@@ -216,23 +226,42 @@ catch (Exception ex)
     Console.WriteLine($"[WARN] Lỗi khởi tạo Roles/Admin: {ex.Message}");
 }
 
-// SEED SOCIAL LINKS ...
+// SEED TRAINING PACKAGES (Từ hình ảnh Poster)
 try
 {
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        if (!db.SocialLinks.Any())
+        if (!db.TrainingPackages.Any())
         {
-            db.SocialLinks.AddRange(
-                new SocialLink { Platform = "facebook", Url = "https://facebook.com", DisplayName = "Facebook CLB Vũ Hổ", SortOrder = 1, IsActive = true },
-                new SocialLink { Platform = "zalo", Url = "https://zalo.me/0948660111", DisplayName = "Zalo CLB Vũ Hổ", SortOrder = 2, IsActive = true },
-                new SocialLink { Platform = "tiktok", Url = "https://tiktok.com", DisplayName = "TikTok CLB Vũ Hổ", SortOrder = 3, IsActive = true }
+            db.TrainingPackages.AddRange(
+                new TrainingPackage
+                {
+                    Name = "Gói Cơ Bản",
+                    SessionsPerWeek = "3 buổi/tuần",
+                    PricePerMonth = 399000,
+                    Benefits = "Tập luyện bài bản\nHướng dẫn kỹ thuật cơ bản\nCải thiện thể lực, sức khỏe",
+                    Bonus3Months = "Bộ đồng phục CLB (trị giá 180K)",
+                    Bonus6Months = "Tặng găng tập (trị giá 320K)",
+                    Bonus12Months = "Đồng phục + găng tập (trị giá 500K)",
+                    SortOrder = 1
+                },
+                new TrainingPackage
+                {
+                    Name = "Gói Nâng Cao",
+                    SessionsPerWeek = "4 buổi/tuần",
+                    PricePerMonth = 499000,
+                    Benefits = "Tập luyện bài bản\nHướng dẫn kỹ thuật cao\nCải thiện thể lực, sức khỏe",
+                    Bonus3Months = "Bộ đồng phục CLB (trị giá 180K)",
+                    Bonus6Months = "Tặng găng tập (trị giá 320K)",
+                    Bonus12Months = "Đồng phục + găng tập (trị giá 500K)",
+                    SortOrder = 2
+                }
             );
             db.SaveChanges();
         }
     }
 }
 catch { }
-
+await CLBVo.Services.DbSeeder.SeedAsync(app.Services);
 app.Run();

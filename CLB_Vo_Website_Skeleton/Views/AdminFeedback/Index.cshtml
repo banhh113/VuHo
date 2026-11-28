@@ -1,0 +1,68 @@
+@model List<CLBVo.Models.Feedback>
+@{
+    ViewData["Title"] = "Quản lý Đánh giá";
+    Layout = "_AdminLayout";
+    var ratingFilter = ViewBag.RatingFilter as int?;
+    var unreadFilter = ViewBag.UnreadFilter as bool?;
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="star" size="24" /> Đánh giá của Võ sinh</h1>
+        <p class="admin-subtitle">Tổng: @ViewBag.TotalReviews đánh giá | Trung bình: @ViewBag.AverageRating.ToString("0.0") / 5 sao</p>
+    </div>
+    <a asp-action="Progress" class="btn btn-primary"><icon name="trending-up" size="16" /> Ghi nhận tiến bộ</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+
+<!-- Bộ lọc -->
+<div class="filter-tabs mb-4">
+    <a asp-action="Index" class="@(ratingFilter == null && unreadFilter == null ? "active" : "")">Tất cả</a>
+    <a asp-action="Index" asp-route-unread="true" class="@(unreadFilter == true ? "active" : "")">
+        Chưa phản hồi (@ViewBag.UnrepliedCount)
+    </a>
+</div>
+
+<div class="d-flex flex-column gap-3">
+    @if (!Model.Any())
+    {
+        <div class="admin-panel text-center py-5">
+            <p class="text-muted">Chưa có đánh giá nào.</p>
+        </div>
+    }
+    @foreach (var fb in Model)
+    {
+        <div class="admin-panel" style="@(string.IsNullOrEmpty(fb.Reply) ? "border-left:4px solid var(--red)" : "border-left:4px solid #10b981")">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <strong style="color:#fff">@fb.Member?.FullName</strong>
+                    @if (!string.IsNullOrEmpty(fb.CoachName)) { <span class="text-muted ms-2">(HLV: @fb.CoachName)</span> }
+                    <div class="mt-1">
+                        @for (int i = 0; i < fb.Rating; i++) { <span style="color:var(--gold);font-size:1.2rem">★</span> }
+                        @for (int i = fb.Rating; i < 5; i++) { <span style="color:#444;font-size:1.2rem">★</span> }
+                    </div>
+                </div>
+                <small class="text-muted">@fb.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+            </div>
+            
+            <p style="color:#ddd;margin-bottom:16px">@fb.Comment</p>
+
+            @if (!string.IsNullOrEmpty(fb.Reply))
+            {
+                <div style="background:rgba(16,185,129,0.05);border-left:3px solid #10b981;padding:12px;border-radius:6px;margin-bottom:16px">
+                    <small style="color:#10b981;font-weight:700">Phản hồi từ @fb.RepliedBy:</small>
+                    <p class="mb-0" style="color:#ccc;margin-top:4px">@fb.Reply</p>
+                </div>
+            }
+            else
+            {
+                <form asp-action="Reply" asp-route-id="@fb.Id" method="post" class="d-flex gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="text" name="reply" class="form-control" placeholder="Nhập phản hồi..." required />
+                    <button type="submit" class="btn btn-primary"><icon name="send" size="16" /> Gửi</button>
+                </form>
+            }
+        </div>
+    }
+</div>

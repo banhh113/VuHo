@@ -51,6 +51,7 @@ public class AdminPostsController : Controller
             post.ImageUrl = await _cloudinary.UploadAsync(imageFile, "clb-vo/posts");
             _db.Posts.Add(post);
             await _db.SaveChangesAsync();
+            TempData["Success"] = "Đã thêm bài viết.";
             return RedirectToAction(nameof(Index));
         }
         catch (Exception ex)
@@ -82,7 +83,10 @@ public class AdminPostsController : Controller
         {
             existing.Title = post.Title ?? "";
             existing.Content = post.Content ?? "";
-            existing.CreatedAt = post.CreatedAt;
+
+            // Nếu admin để trống CreatedAt → giữ nguyên ngày cũ, KHÔNG ghi đè MinValue
+            if (post.CreatedAt != default(DateTime))
+                existing.CreatedAt = post.CreatedAt;
 
             if (imageFile != null && imageFile.Length > 0)
             {
@@ -93,6 +97,7 @@ public class AdminPostsController : Controller
             }
 
             await _db.SaveChangesAsync();
+            TempData["Success"] = "Đã cập nhật bài viết.";
             return RedirectToAction(nameof(Index));
         }
         catch (Exception ex)
@@ -112,6 +117,7 @@ public class AdminPostsController : Controller
         await _cloudinary.DeleteAsync(post.ImageUrl);
         _db.Posts.Remove(post);
         await _db.SaveChangesAsync();
+        TempData["Success"] = "Đã xóa bài viết.";
         return RedirectToAction(nameof(Index));
     }
 }

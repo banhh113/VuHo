@@ -1,0 +1,64 @@
+@model CLBVo.Models.Product
+@{
+    ViewData["Title"] = "Thêm Sản phẩm";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <h1>+ Thêm Sản phẩm</h1>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+<div class="admin-form">
+    <form asp-action="Create" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+
+        <div class="form-group mb-3">
+            <label class="form-label text-warning">Tên sản phẩm *</label>
+            <input asp-for="Name" class="form-control" required />
+        </div>
+
+        <div class="form-group mb-3">
+            <label class="form-label text-warning">Danh mục *</label>
+            <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select" required>
+                <option value="">-- Chọn danh mục --</option>
+            </select>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label class="form-label text-warning">Giá bán (VNĐ) *</label>
+                    <input asp-for="Price" type="number" class="form-control" required min="0" />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label class="form-label text-warning">Số lượng tồn kho *</label>
+                    <input asp-for="Stock" type="number" class="form-control" required min="0" />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group mb-3">
+            <label class="form-label text-warning">Mô tả</label>
+            <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+        </div>
+
+        <div class="form-group mb-3">
+            <label class="form-label text-warning">Hình ảnh</label>
+            <input type="file" name="imageFile" class="form-control" accept="image/*" />
+        </div>
+
+        <div class="form-group mb-4">
+            <label class="checkbox-label">
+                <input asp-for="IsActive" type="checkbox" checked /> Hiển thị bán trên cửa hàng
+            </label>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu</button>
+        </div>
+    </form>
+</div>

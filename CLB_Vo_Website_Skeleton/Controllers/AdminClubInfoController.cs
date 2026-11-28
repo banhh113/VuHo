@@ -48,7 +48,7 @@ public class AdminClubInfoController : Controller
         info.Email = model.Email ?? "";
         info.OpeningHours = model.OpeningHours ?? "";
 
-        // KHÔNG đụng info.Address — giữ giá trị cũ trong DB
+        // KHÔNG đụng Address / MapUrl1 / MapUrl2 — giữ giá trị cũ trong DB
         // (Địa chỉ giờ quản lý ở AdminLocations)
 
         if (imageFile != null && imageFile.Length > 0)

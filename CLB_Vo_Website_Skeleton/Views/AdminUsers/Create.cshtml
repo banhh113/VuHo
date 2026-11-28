@@ -1,0 +1,48 @@
+@{
+    ViewData["Title"] = "Tạo tài khoản nội bộ";
+    Layout = "_AdminLayout";
+    var roles = ViewBag.Roles as List<string> ?? new List<string>();
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="user-plus" size="24" /> Tạo tài khoản nội bộ</h1>
+        <p class="admin-subtitle">Cấp tài khoản cho Quản lý hoặc Huấn luyện viên</p>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+<div class="admin-form">
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+
+        <div class="form-group mb-3">
+            <label for="email" class="form-label text-warning">Email đăng nhập *</label>
+            <input type="email" id="email" name="email" class="form-control" required placeholder="VD: quanly@gmail.com" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label for="password" class="form-label text-warning">Mật khẩu khởi tạo *</label>
+            <input type="text" id="password" name="password" class="form-control" required 
+                   value="@CLBVo.Helpers.PasswordHelper.GenerateRandomPassword()" />
+            <small class="text-muted">Mật khẩu đã được sinh tự động. Bạn có thể sửa lại nếu muốn.</small>
+        </div>
+
+        <div class="form-group mb-4">
+            <label for="role" class="form-label text-warning">Phân quyền *</label>
+            <select id="role" name="role" class="form-select" required>
+                <option value="">-- Chọn quyền --</option>
+                @foreach (var r in roles)
+                {
+                    <option value="@r">@CLBVo.Helpers.RoleLabels.Get(r)</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Tạo tài khoản</button>
+            <a asp-action="Index" class="btn btn-secondary">Hủy</a>
+        </div>
+    </form>
+</div>

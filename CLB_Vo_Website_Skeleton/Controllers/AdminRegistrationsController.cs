@@ -74,46 +74,53 @@ public class AdminRegistrationsController : Controller
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
 
-        string email = string.IsNullOrWhiteSpace(reg.Email) ? $"{reg.Phone}@vuhoclb.vn" : reg.Email.Trim();
-        // Sử dụng helper sinh mật khẩu ngẫu nhiên
-        string defaultPassword = PasswordHelper.GenerateRandomPassword();
-
-        var existingUser = await _userManager.FindByEmailAsync(email);
-        if (existingUser != null)
+        // Chuẩn hóa email
+        var rawEmail = reg.Email?.Trim();
+        string email;
+        if (!string.IsNullOrEmpty(rawEmail) && rawEmail.Contains('@'))
+            email = rawEmail;
+        else
         {
-            TempData["Error"] = $"Tài khoản với email/sđt {email} đã tồn tại trên hệ thống!";
-            return RedirectToAction(nameof(Detail), new { id });
+            var safePhone = (reg.Phone ?? "").Replace(" ", "").Replace(".", "").Replace("-", "");
+            email = $"{safePhone}@vuhoclb.vn";
         }
+
+        string defaultPassword = PasswordHelper.GenerateRandomPassword();
 
         var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
         var result = await _userManager.CreateAsync(user, defaultPassword);
 
-        if (result.Succeeded)
+        if (!result.Succeeded)
         {
-            await _userManager.AddToRoleAsync(user, "Member");
-
-            var newMember = new Member
-            {
-                FullName = reg.FullName,
-                UserId = user.Id,
-                Category = "Boxing",
-                Role = "Võ sinh",
-                Description = $"Kinh nghiệm: {reg.Experience ?? "Chưa có"}. Lời nhắn: {reg.Message}"
-            };
-            _db.Members.Add(newMember);
-
-            reg.Status = RegistrationStatus.Joined;
-            reg.UpdatedAt = TimeHelper.NowVN();
-            // Đã bỏ mật khẩu khỏi AdminNote
-            reg.AdminNote += $"\n[{TimeHelper.NowVN():dd/MM/yyyy}] Đã tạo tài khoản: {email}";
-            
-            await _db.SaveChangesAsync();
-            TempData["Success"] = $"Thành công! Tài khoản: {email} | Mật khẩu: {defaultPassword}";
+            // Bắt lỗi trùng email từ Identity thay vì check trước (tránh race condition)
+            var dup = result.Errors.Any(e => e.Code == "DuplicateEmail" || e.Code == "DuplicateUserName");
+            TempData["Error"] = dup
+                ? $"Tài khoản với email/sđt {email} đã tồn tại trên hệ thống!"
+                : "Lỗi tạo tài khoản: " + string.Join(", ", result.Errors.Select(e => e.Description));
+            return RedirectToAction(nameof(Detail), new { id });
         }
-        else
+
+        await _userManager.AddToRoleAsync(user, "Member");
+
+        var newMember = new Member
         {
-            TempData["Error"] = "Lỗi tạo tài khoản: " + string.Join(", ", result.Errors.Select(e => e.Description));
-        }
+            FullName = reg.FullName,
+            UserId = user.Id,
+            Category = "Boxing",
+            Role = "Võ sinh",
+            Description = $"Kinh nghiệm: {reg.Experience ?? "Chưa có"}. Lời nhắn: {reg.Message}"
+        };
+        _db.Members.Add(newMember);
+
+        reg.Status = RegistrationStatus.Joined;
+        reg.UpdatedAt = TimeHelper.NowVN();
+        reg.AdminNote += $"\n[{TimeHelper.NowVN():dd/MM/yyyy}] Đã tạo tài khoản: {email}";
+
+        await _db.SaveChangesAsync();
+
+        // Ghi mật khẩu vào log server, KHÔNG đưa vào TempData
+        Console.WriteLine($"[INFO] ApproveMember: {email} | Pass: {defaultPassword}");
+        TempData["Success"] = $"Thành công! Tài khoản: {email}. Mật khẩu đã ghi vào log server (xem console).";
 
         return RedirectToAction(nameof(Detail), new { id });
     }

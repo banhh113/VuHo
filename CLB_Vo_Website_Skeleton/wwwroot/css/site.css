@@ -6624,3 +6624,77 @@ header.site-header nav.main-nav a.nav-link:active {
 .admin-nav-sub { display: flex; flex-direction: column; gap: 4px; padding-left: 20px; margin-top: 4px; border-left: 1px solid rgba(255,255,255,0.1); margin-left: 24px; }
 .admin-nav-sub .admin-nav-item { padding: 8px 12px; font-size: 0.85rem; color: var(--gray); }
 .admin-nav-sub .admin-nav-item:hover { color: var(--gold); background: transparent; transform: translateX(4px); }
+/* --- SỬA LỖI NÚT ĐĂNG NHẬP & ĐĂNG KÝ TRÊN HEADER --- */
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 15px; /* Khoảng cách giữa các nút */
+    flex-shrink: 0; /* Không cho co lại */
+}
+
+.btn-login-header {
+    color: #fff !important;
+    text-decoration: none !important;
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: color 0.2s;
+}
+
+.btn-login-header:hover {
+    color: var(--gold, #f5c518) !important;
+}
+
+/* Đảm bảo nút đăng ký không bị bóp méo */
+.header-actions .btn-cta {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Ẩn nút đăng nhập chữ trên điện thoại (vì đã có trong menu xổ xuống) */
+@media (max-width: 991px) {
+    .btn-login-header {
+        display: none !important;
+    }
+}
+
+/* Menu xổ xuống trên điện thoại */
+.mobile-menu {
+    display: none;
+    flex-direction: column;
+    background: var(--bg-dark, #0b0b0c);
+    padding: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mobile-menu.open {
+    display: flex;
+}
+
+.mobile-menu a {
+    color: #fff;
+    text-decoration: none;
+    padding: 12px 0;
+    font-weight: 500;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.mobile-menu .mobile-cta {
+    background: var(--red, #e63946);
+    color: #fff;
+    text-align: center;
+    justify-content: center;
+    border-radius: 8px;
+    margin-top: 15px;
+    border: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px;
+    font-weight: 700;
+}

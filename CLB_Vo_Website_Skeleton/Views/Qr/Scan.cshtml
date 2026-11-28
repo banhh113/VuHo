@@ -1,0 +1,91 @@
+@{
+    ViewData["Title"] = "Quét mã QR Điểm danh";
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:600px">
+        <h1 class="section-title text-center">Điểm danh bằng QR</h1>
+        <p class="text-center text-muted mb-4">Đưa camera vào mã QR trên điện thoại của Võ sinh.</p>
+
+        <div class="admin-panel" style="padding:20px">
+            <div id="reader" style="width:100%; border-radius:12px; overflow:hidden"></div>
+            
+            <div id="resultBox" style="display:none; margin-top:20px; padding:16px; border-radius:8px; text-align:center">
+                <h3 id="resultTitle" style="margin:0"></h3>
+                <p id="resultMessage" style="margin:8px 0 0 0; font-size:1.1rem"></p>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <!-- Nạp thư viện html5-qrcode -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script>
+        const resultBox = document.getElementById('resultBox');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultMessage = document.getElementById('resultMessage');
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // Dừng quét để tránh gửi nhiều lần
+            html5QrcodeScanner.clear();
+            
+            // Gửi token lên server để xác thực
+            fetch('/qr/process', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                },
+                body: JSON.stringify(decodedText)
+            })
+            .then(res => res.json())
+            .then(data => {
+                resultBox.style.display = 'block';
+                if (data.success) {
+                    resultBox.style.background = 'rgba(16,185,129,0.15)';
+                    resultBox.style.border = '1px solid #10b981';
+                    resultTitle.style.color = '#10b981';
+                    resultTitle.innerHTML = '<icon name="check-circle" size="24" /> THÀNH CÔNG';
+                } else {
+                    resultBox.style.background = 'rgba(230,57,70,0.15)';
+                    resultBox.style.border = '1px solid var(--red)';
+                    resultTitle.style.color = 'var(--red)';
+                    resultTitle.innerHTML = '<icon name="x-circle" size="24" /> THẤT BẠI';
+                }
+                resultMessage.textContent = data.message;
+
+                // Cho phép quét lại sau 3 giây
+                setTimeout(() => {
+                    resultBox.style.display = 'none';
+                    startScanner();
+                }, 3000);
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Lỗi kết nối server.');
+            });
+        }
+
+        function onScanFailure(error) {
+            // Bỏ qua lỗi nhỏ (không tìm thấy mã trong khung hình)
+        }
+
+        let html5QrcodeScanner;
+
+        function startScanner() {
+            html5QrcodeScanner = new Html5QrcodeScanner(
+                "reader", 
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                /* verbose= */ false
+            );
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            startScanner();
+        });
+    </script>
+    
+    @Html.AntiForgeryToken()
+}

@@ -15,79 +15,90 @@ public class HomeController : Controller
     public HomeController(AppDbContext db) => _db = db;
 
     public async Task<IActionResult> Index()
+{
+    // Filter ở DB thay vì load toàn bộ rồi filter trong memory
+    var boxingMembers = await _db.Members.AsNoTracking()
+        .Where(m => m.Category == "Boxing")
+        .OrderBy(m => m.Id)
+        .ToListAsync();
+
+    var kickboxingMembers = await _db.Members.AsNoTracking()
+        .Where(m => m.Category == "Kickboxing")
+        .OrderBy(m => m.Id)
+        .ToListAsync();
+
+    var coaches = await _db.Members.AsNoTracking()
+        .Where(m => m.Category == "HLV")
+        .OrderBy(m => m.Id)
+        .ToListAsync();
+
+    var assistantCoaches = await _db.Members.AsNoTracking()
+        .Where(m => m.Category == "Trợ giảng")
+        .OrderBy(m => m.Id)
+        .ToListAsync();
+
+    // Chỉ lấy cột Medal để đếm (không tải cả bảng)
+    var resultMedals = await _db.TournamentResults.AsNoTracking().Select(r => r.Medal).ToListAsync();
+
+    var goldCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
+    var silverCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
+    var bronzeCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "bronze");
+
+    if (!resultMedals.Any())
     {
-        var allMembers = await _db.Members.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
-
-        var boxingMembers = allMembers.Where(m => m.Category == "Boxing").ToList();
-        var kickboxingMembers = allMembers.Where(m => m.Category == "Kickboxing").ToList();
-        var coaches = allMembers.Where(m => m.Category == "HLV").ToList();
-        var assistantCoaches = allMembers.Where(m => m.Category == "Trợ giảng").ToList();
-
-        // Chỉ lấy cột Medal để đếm (không tải cả bảng)
-        var resultMedals = await _db.TournamentResults.AsNoTracking().Select(r => r.Medal).ToListAsync();
-
-        var goldCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
-        var silverCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
-        var bronzeCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "bronze");
-
-        if (!resultMedals.Any())
-        {
-            var legacyMedals = await _db.Achievements.AsNoTracking().Select(a => a.Medal).ToListAsync();
-            goldCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
-            silverCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
-            bronzeCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "bronze");
-        }
-
-        var tournamentCount = await _db.Tournaments.AsNoTracking().CountAsync();
-
-        var topAchievements = await _db.TournamentResults
-            .AsNoTracking()
-            .Include(r => r.Tournament)
-            .Where(r => !string.IsNullOrEmpty(r.Medal))
-            .OrderByDescending(r => r.Tournament!.Year)
-            .ThenByDescending(r => r.Id)
-            .Take(6)
-            .ToListAsync();
-
-        var vm = new HomeViewModel
-        {
-            // Trang chủ chỉ hiển thị 6 bài mới nhất
-            Posts = await _db.Posts.AsNoTracking().OrderByDescending(p => p.CreatedAt).Take(6).ToListAsync(),
-            BoxingMembers = boxingMembers,
-            KickboxingMembers = kickboxingMembers,
-            Coaches = coaches,
-            AssistantCoaches = assistantCoaches,
-            // Trang chủ chỉ hiển thị 5 sự kiện sắp tới
-            Events = await _db.Events.AsNoTracking().Where(e => e.EventDate >= TimeHelper.NowVN()).OrderBy(e => e.EventDate).Take(5).ToListAsync(),
-            Gallery = await _db.GalleryImages.AsNoTracking().OrderByDescending(g => g.CreatedAt).ToListAsync(),
-
-            GoldCount = goldCount,
-            SilverCount = silverCount,
-            BronzeCount = bronzeCount,
-            TournamentCount = tournamentCount,
-
-            TopAchievements = topAchievements,
-
-            ClubInfo = await _db.ClubInfos.AsNoTracking().FirstOrDefaultAsync(),
-
-            TimeSlots = await _db.TimeSlots
-                .AsNoTracking()
-                .Where(t => t.IsActive)
-                .OrderBy(t => t.SortOrder)
-                .ThenBy(t => t.Id)
-                .ToListAsync(),
-
-            ClubLocations = await _db.ClubLocations
-                .AsNoTracking()
-                .Where(l => l.IsActive)
-                .OrderBy(l => l.SortOrder)
-                .ThenBy(l => l.Id)
-                .ToListAsync()
-        };
-
-        return View(vm);
+        var legacyMedals = await _db.Achievements.AsNoTracking().Select(a => a.Medal).ToListAsync();
+        goldCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
+        silverCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
+        bronzeCount = legacyMedals.Count(m => MedalHelper.GetMedalType(m) == "bronze");
     }
 
+    var tournamentCount = await _db.Tournaments.AsNoTracking().CountAsync();
+
+    var topAchievements = await _db.TournamentResults
+        .AsNoTracking()
+        .Include(r => r.Tournament)
+        .Where(r => !string.IsNullOrEmpty(r.Medal))
+        .OrderByDescending(r => r.Tournament!.Year)
+        .ThenByDescending(r => r.Id)
+        .Take(6)
+        .ToListAsync();
+
+    var vm = new HomeViewModel
+    {
+        Posts = await _db.Posts.AsNoTracking().OrderByDescending(p => p.CreatedAt).Take(6).ToListAsync(),
+        BoxingMembers = boxingMembers,
+        KickboxingMembers = kickboxingMembers,
+        Coaches = coaches,
+        AssistantCoaches = assistantCoaches,
+        Events = await _db.Events.AsNoTracking().Where(e => e.EventDate >= TimeHelper.NowVN()).OrderBy(e => e.EventDate).Take(5).ToListAsync(),
+        Gallery = await _db.GalleryImages.AsNoTracking().OrderByDescending(g => g.CreatedAt).ToListAsync(),
+
+        GoldCount = goldCount,
+        SilverCount = silverCount,
+        BronzeCount = bronzeCount,
+        TournamentCount = tournamentCount,
+
+        TopAchievements = topAchievements,
+
+        ClubInfo = await _db.ClubInfos.AsNoTracking().FirstOrDefaultAsync(),
+
+        TimeSlots = await _db.TimeSlots
+            .AsNoTracking()
+            .Where(t => t.IsActive)
+            .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.Id)
+            .ToListAsync(),
+
+        ClubLocations = await _db.ClubLocations
+            .AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => l.Id)
+            .ToListAsync()
+    };
+
+    return View(vm);
+}
     // ==================== API: MEMBER DATA (cho modal) ====================
     [HttpGet("/members/{id:int}/data")]
     public async Task<IActionResult> MemberData(int id)

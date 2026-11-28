@@ -1,0 +1,91 @@
+@model List<CLBVo.Models.Product>
+@{
+    ViewData["Title"] = "Quản lý Sản phẩm";
+    Layout = "_AdminLayout";
+    var categories = ViewBag.Categories as List<CLBVo.Models.ProductCategory> ?? new();
+    var currentCatId = ViewBag.CategoryId as int?;
+    var keyword = ViewBag.Keyword as string;
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="shopping-bag" size="24" /> Quản lý Sản phẩm</h1>
+        <p class="admin-subtitle">Đồ tập, găng tay, phụ kiện...</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">+ Thêm sản phẩm</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
+
+<div class="admin-panel mb-4" style="padding:16px">
+    <form method="get" class="d-flex gap-3 flex-wrap align-items-end">
+        <div style="flex:1;min-width:200px">
+            <label class="form-label text-warning" style="font-size:.8rem">TÌM KIẾM</label>
+            <input type="text" name="keyword" value="@keyword" class="form-control" placeholder="Tên sản phẩm..." />
+        </div>
+        <div style="min-width:200px">
+            <label class="form-label text-warning" style="font-size:.8rem">DANH MỤC</label>
+            <select name="categoryId" class="form-select">
+                <option value="">-- Tất cả --</option>
+                @foreach (var c in categories)
+                {
+                    if (currentCatId == c.Id) { <option value="@c.Id" selected>@c.Name</option> }
+                    else { <option value="@c.Id">@c.Name</option> }
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary"><icon name="search" size="16" /> Lọc</button>
+        <a href="/admin/products" class="btn btn-secondary">Xóa lọc</a>
+    </form>
+</div>
+
+<table class="table table-dark table-hover align-middle">
+    <thead>
+        <tr>
+            <th style="width:80px">Ảnh</th>
+            <th>Tên sản phẩm</th>
+            <th>Danh mục</th>
+            <th>Giá bán</th>
+            <th>Tồn kho</th>
+            <th>Trạng thái</th>
+            <th style="width:150px">Hành động</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>
+                    @if (!string.IsNullOrEmpty(p.ImageUrl))
+                    {
+                        <img src="@p.ImageUrl" class="thumb" style="width:50px;height:50px;object-fit:cover;border-radius:6px" />
+                    }
+                    else
+                    {
+                        <div class="thumb-empty" style="width:50px;height:50px;border-radius:6px;background:#222;display:flex;align-items:center;justify-content:center">—</div>
+                    }
+                </td>
+                <td><strong>@p.Name</strong></td>
+                <td>@p.Category?.Name</td>
+                <td style="color:var(--gold);font-weight:700">@p.Price.ToString("N0") đ</td>
+                <td>
+                    @if (p.Stock <= 0) { <span class="badge bg-danger">Hết hàng</span> }
+                    else if (p.Stock <= 5) { <span class="badge bg-warning text-dark">Sắp hết (@p.Stock)</span> }
+                    else { <span class="badge bg-success">@p.Stock</span> }
+                </td>
+                <td>
+                    @if (p.IsActive) { <span class="badge bg-success">Đang bán</span> }
+                    else { <span class="badge bg-secondary">Ngừng bán</span> }
+                </td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-warning">Sửa</a>
+                    <form asp-action="Delete" asp-route-id="@p.Id" method="post" style="display:inline" onsubmit="return confirm('Xóa sản phẩm này?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

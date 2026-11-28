@@ -1,0 +1,67 @@
+@{
+    ViewData["Title"] = "Thanh toán Gói tập";
+    var package = ViewBag.Package as CLBVo.Models.TrainingPackage;
+    var qrUrl = ViewBag.QrUrl as string;
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:800px">
+        <div class="text-center mb-4">
+            <h1 class="section-title">Thanh toán Gói tập</h1>
+            <p class="text-muted">Quét mã QR bằng ứng dụng ngân hàng để thanh toán</p>
+        </div>
+
+        <div class="admin-two-col">
+            <!-- Cột trái: Thông tin gói -->
+            <div class="admin-panel">
+                <h3 style="color:var(--gold);border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:16px">
+                    Thông tin đơn hàng
+                </h3>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Gói tập:</span>
+                    <strong>@package?.Name</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Thời gian:</span>
+                    <strong>@package?.SessionsPerWeek</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2" style="border-top:1px dashed #444;padding-top:10px;margin-top:10px">
+                    <span>Số tiền:</span>
+                    <strong style="color:var(--gold);font-size:1.4rem">@package?.PricePerMonth.ToString("N0") đ</strong>
+                </div>
+
+                <div style="margin-top:24px">
+                    <h4 style="color:var(--gold);font-size:1rem;margin-bottom:12px">Thông tin chuyển khoản</h4>
+                    <ul class="info-list">
+                        <li><strong>Ngân hàng:</strong> @ViewBag.BankId</li>
+                        <li><strong>Số TK:</strong> <span style="color:var(--gold);font-weight:bold">@ViewBag.AccountNo</span></li>
+                        <li><strong>Chủ TK:</strong> @ViewBag.AccountName</li>
+                        <li><strong>Nội dung:</strong> <span style="color:var(--gold);font-weight:bold">@ViewBag.Description</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Cột phải: Mã QR -->
+            <div class="admin-panel text-center" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+                <h3 style="color:var(--gold);margin-bottom:16px">Quét mã để thanh toán</h3>
+                
+                @if (!string.IsNullOrEmpty(qrUrl))
+                {
+                    <div style="background:#fff;padding:16px;border-radius:12px;margin-bottom:16px">
+                        <img src="@qrUrl" alt="Mã QR Thanh Toán" style="width:100%;max-width:300px;display:block" />
+                    </div>
+                    <p class="text-muted" style="font-size:0.85rem">
+                        Sử dụng app ngân hàng bất kỳ để quét mã.<br/>
+                        Số tiền và nội dung sẽ tự động điền.
+                    </p>
+                }
+                else
+                {
+                    <p class="text-danger">Không thể tạo mã QR. Vui lòng liên hệ hotline.</p>
+                }
+
+                <a href="/goi-tap" class="btn btn-secondary mt-3">Quay lại danh sách gói</a>
+            </div>
+        </div>
+    </div>
+</section>

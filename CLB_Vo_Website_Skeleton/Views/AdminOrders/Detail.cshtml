@@ -1,0 +1,94 @@
+@model CLBVo.Models.Order
+@{
+    ViewData["Title"] = $"Chi tiết đơn hàng #{Model.Id}";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="file-text" size="24" /> Đơn hàng #@Model.Id</h1>
+        <p class="admin-subtitle">Tạo lúc @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</p>
+    </div>
+    <div>
+        <a asp-action="PrintBill" asp-route-id="@Model.Id" target="_blank" class="btn btn-primary">
+            <icon name="printer" size="16" /> In hóa đơn
+        </a>
+        <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+
+<div class="admin-two-col">
+    <!-- Cột trái: Chi tiết món hàng -->
+    <div class="admin-panel">
+        <div class="panel-header">
+            <h2>Sản phẩm đã mua</h2>
+        </div>
+        <table class="table table-dark table-sm">
+            <thead>
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th class="text-right">Đơn giá</th>
+                    <th class="text-center">SL</th>
+                    <th class="text-right">Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td>@item.ProductName</td>
+                        <td class="text-right">@item.UnitPrice.ToString("N0") đ</td>
+                        <td class="text-center">@item.Quantity</td>
+                        <td class="text-right" style="color:var(--gold)">@((item.UnitPrice * item.Quantity).ToString("N0")) đ</td>
+                    </tr>
+                }
+                <tr style="border-top:2px solid var(--gold)">
+                    <td colspan="3" class="text-right fw-bold">TỔNG CỘNG:</td>
+                    <td class="text-right fw-bold" style="color:var(--gold); font-size:1.2rem">@Model.TotalAmount.ToString("N0") đ</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Cột phải: Thông tin & Trạng thái -->
+    <div class="admin-panel">
+        <div class="panel-header">
+            <h2>Thông tin đơn hàng</h2>
+        </div>
+        <ul class="info-list mb-4">
+            <li><strong>Khách hàng:</strong> @(Model.Member != null ? Model.Member.FullName : "Khách lẻ (Vãng lai)")</li>
+            <li><strong>Phương thức:</strong> @(Model.PaymentMethod == "Cash" ? "Tiền mặt" : "Chuyển khoản")</li>
+            @if (!string.IsNullOrEmpty(Model.Note))
+            {
+                <li><strong>Ghi chú:</strong> @Model.Note</li>
+            }
+        </ul>
+
+        <div class="panel-header mt-4">
+            <h2>Cập nhật trạng thái</h2>
+        </div>
+        <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+            <div class="form-group mb-3">
+                <select name="status" class="form-select">
+                    @foreach (CLBVo.Models.OrderStatus st in Enum.GetValues(typeof(CLBVo.Models.OrderStatus)))
+                    {
+                        var label = st switch
+                        {
+                            CLBVo.Models.OrderStatus.Pending => "Chờ xử lý (Pending)",
+                            CLBVo.Models.OrderStatus.Paid => "Đã thanh toán (Paid)",
+                            CLBVo.Models.OrderStatus.Completed => "Hoàn thành (Completed)",
+                            CLBVo.Models.OrderStatus.Cancelled => "Đã hủy (Cancelled)",
+                            _ => st.ToString()
+                        };
+                        if (st == Model.Status) { <option value="@st" selected>@label</option> }
+                        else { <option value="@st">@label</option> }
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Cập nhật trạng thái</button>
+        </form>
+    </div>
+</div>

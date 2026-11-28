@@ -30,7 +30,6 @@ public class AccountController : Controller
         ViewData["ReturnUrl"] = returnUrl;
         if (!ModelState.IsValid) return View(model);
 
-        // Bật lockoutOnFailure: true
         var result = await _signIn.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: true);
         
         if (result.Succeeded)
@@ -66,6 +65,13 @@ public class AccountController : Controller
     {
         await _signIn.SignOutAsync();
         return RedirectToAction("Index", "Home");
+    }
+
+    // TRANG BÁO LỖI 403
+    [HttpGet("/account/access-denied")]
+    public IActionResult AccessDenied()
+    {
+        return View();
     }
 
     [HttpGet("/account/change-password")]

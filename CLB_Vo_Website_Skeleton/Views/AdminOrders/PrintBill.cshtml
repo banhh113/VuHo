@@ -1,0 +1,100 @@
+@model CLBVo.Models.Order
+@{
+    ViewData["Title"] = "In hóa đơn";
+    Layout = null; // Không dùng layout admin để in cho đẹp
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <title>Hóa đơn #@Model.Id</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background: #f4f4f4; padding: 20px; }
+        .invoice-box { max-width: 400px; margin: 0 auto; background: #fff; padding: 30px; box-shadow: 0 0 10px rgba(0,0,0,0.15); font-size: 14px; color: #000; }
+        .header { text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #ccc; padding-bottom: 10px; }
+        .header h2 { margin: 0; text-transform: uppercase; }
+        .header p { margin: 4px 0; font-size: 12px; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 13px; }
+        th, td { padding: 8px 0; text-align: left; border-bottom: 1px dashed #ddd; }
+        th { font-weight: bold; }
+        .text-right { text-align: right; }
+        .total-row { font-size: 16px; font-weight: bold; border-top: 2px solid #000; border-bottom: none; padding-top: 10px; }
+        .footer { text-align: center; margin-top: 30px; font-size: 12px; font-style: italic; }
+        
+        /* Ẩn nút bấm khi in - Dùng @@ để Razor không hiểu nhầm */
+        @@media print {
+            .no-print { display: none; }
+            body { background: #fff; padding: 0; }
+            .invoice-box { box-shadow: none; padding: 0; max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="invoice-box">
+        <div class="header">
+            <h2>CLB VÕ THUẬT VŨ HỔ</h2>
+            <p>Địa chỉ: 40 Nguyễn Hoàng, KP. Long Đức, Tam Phước, TP. Biên Hòa</p>
+            <p>Hotline: 0948 660 111</p>
+        </div>
+
+        <div style="text-align:center; font-size:16px; font-weight:bold; margin-bottom:15px">
+            HÓA ĐƠN THANH TOÁN
+        </div>
+
+        <div class="info-row">
+            <span>Mã đơn: #@Model.Id</span>
+            <span>Ngày: @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+        </div>
+        <div class="info-row">
+            <span>Khách hàng: @(Model.Member != null ? Model.Member.FullName : "Khách lẻ")</span>
+        </div>
+        <div class="info-row">
+            <span>Thu ngân: @(User.Identity?.Name?.Split('@')[0] ?? "Admin")</span>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th class="text-right">SL</th>
+                    <th class="text-right">Đơn giá</th>
+                    <th class="text-right">T.Tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td>@item.ProductName</td>
+                        <td class="text-right">@item.Quantity</td>
+                        <td class="text-right">@item.UnitPrice.ToString("N0")</td>
+                        <td class="text-right">@((item.UnitPrice * item.Quantity).ToString("N0"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="info-row total-row">
+            <span>TỔNG CỘNG:</span>
+            <span>@Model.TotalAmount.ToString("N0") đ</span>
+        </div>
+
+        <div class="info-row" style="margin-top:8px">
+            <span>Phương thức:</span>
+            <span>@(Model.PaymentMethod == "Cash" ? "Tiền mặt" : "Chuyển khoản")</span>
+        </div>
+
+        <div class="footer">
+            Cảm ơn Quý khách đã mua hàng!<br/>
+            Hẹn gặp lại tại CLB Vũ Hổ.
+        </div>
+
+        <div class="no-print" style="margin-top:30px; text-align:center">
+            <button onclick="window.print()" style="padding:10px 20px; background:#e63946; color:#fff; border:none; border-radius:5px; cursor:pointer; font-weight:bold">IN HÓA ĐƠN</button>
+            <a href="/admin/orders/pos" style="margin-left:10px; padding:10px 20px; background:#333; color:#fff; text-decoration:none; border-radius:5px; font-weight:bold">BÁN TIẾP</a>
+        </div>
+    </div>
+</body>
+</html>

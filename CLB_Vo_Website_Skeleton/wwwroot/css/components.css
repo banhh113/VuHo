@@ -64,3 +64,67 @@ summary:focus-visible,
         scroll-behavior: auto !important;
     }
 }
+/* ============================================================
+   BOOTSTRAP OVERRIDES (Giữ nhận diện CLB)
+   ============================================================ */
+
+/* Nút bấm */
+.btn-primary {
+    background-color: var(--red) !important;
+    border-color: var(--red) !important;
+    color: #fff !important;
+}
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+    background-color: var(--red-dark) !important;
+    border-color: var(--red-dark) !important;
+}
+.btn-secondary {
+    background-color: transparent !important;
+    border-color: var(--border) !important;
+    color: var(--gray) !important;
+}
+.btn-secondary:hover {
+    border-color: var(--gold) !important;
+    color: var(--gold) !important;
+}
+
+/* Form input */
+.form-control, .form-select {
+    background-color: #0e0e0e !important;
+    border: 1px solid var(--border) !important;
+    color: var(--white) !important;
+}
+.form-control:focus, .form-select:focus {
+    border-color: var(--gold) !important;
+    box-shadow: 0 0 0 0.25rem rgba(245, 197, 24, 0.25) !important;
+}
+.form-control::placeholder {
+    color: var(--gray-dark) !important;
+}
+
+/* Bảng */
+.table {
+    color: #ddd !important;
+    border-color: var(--border) !important;
+}
+.table thead th {
+    background-color: #0e0e0e !important;
+    color: var(--gold) !important;
+    border-bottom-color: var(--red) !important;
+}
+.table tbody tr:hover {
+    background-color: rgba(230, 57, 70, 0.06) !important;
+}
+
+/* Modal */
+.modal-content {
+    background-color: var(--black-card) !important;
+    border: 1px solid var(--border) !important;
+    color: #ddd !important;
+}
+.modal-header, .modal-footer {
+    border-color: var(--border) !important;
+}
+.btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}

@@ -1,0 +1,37 @@
+@model List<CLBVo.Models.Member>
+@{
+    ViewData["Title"] = "Ghi nhận tiến bộ";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="trending-up" size="24" /> Ghi nhận tiến bộ</h1>
+        <p class="admin-subtitle">Chọn võ sinh để thêm nhận xét</p>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+<div class="row g-3">
+    @foreach (var m in Model)
+    {
+        <div class="col-md-4">
+            <a asp-action="ProgressDetail" asp-route-memberId="@m.Id" class="text-decoration-none">
+                <div class="admin-panel d-flex align-items-center gap-3" style="transition:all 0.2s" onmouseover="this.style.borderColor='var(--gold)'" onmouseout="this.style.borderColor='var(--border)'">
+                    @if (!string.IsNullOrEmpty(m.AvatarUrl))
+                    {
+                        <img src="@m.AvatarUrl" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)" />
+                    }
+                    else
+                    {
+                        <div style="width:50px;height:50px;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center;color:#666">ẢNH</div>
+                    }
+                    <div>
+                        <h4 style="color:#fff;margin:0;font-size:1rem">@m.FullName</h4>
+                        <small style="color:var(--gold)">@(string.IsNullOrEmpty(m.Level) ? "Chưa xếp loại" : m.Level)</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+    }
+</div>

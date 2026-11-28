@@ -1,0 +1,34 @@
+@{
+    ViewData["Title"] = "Từ chối truy cập";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Từ chối truy cập - CLB Vũ Hổ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        body { background-color: #0a0a0a; color: #fff; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; font-family: 'Be Vietnam Pro', sans-serif; text-align: center; }
+        .denied-box { background: #161616; border: 1px solid rgba(230,57,70,0.3); border-top: 4px solid #e63946; padding: 50px 40px; border-radius: 16px; max-width: 500px; width: 90%; }
+        .icon { width: 80px; height: 80px; margin: 0 auto 20px; color: #e63946; background: rgba(230,57,70,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        h1 { font-size: 1.8rem; margin-bottom: 12px; color: #fff; }
+        p { color: #a0a0a0; line-height: 1.6; margin-bottom: 24px; }
+        .btn { display: inline-block; padding: 12px 24px; background: #e63946; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; transition: 0.2s; }
+        .btn:hover { background: #b3212d; transform: translateY(-2px); }
+    </style>
+</head>
+<body>
+    <div class="denied-box">
+        <div class="icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h1>Truy cập bị từ chối</h1>
+        <p>Bạn không có quyền truy cập vào trang này. Vui lòng kiểm tra lại tài khoản hoặc liên hệ Quản trị viên.</p>
+        <a href="/" class="btn">Về trang chủ</a>
+    </div>
+</body>
+</html>

@@ -6,8 +6,7 @@ public class Member
 {
     public int Id { get; set; }
 
-    // THÊM DÒNG NÀY ĐỂ LIÊN KẾT VỚI TÀI KHOẢN ĐĂNG NHẬP
-    public string? UserId { get; set; } 
+    public string? UserId { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập họ tên")]
     [MaxLength(150)]
@@ -23,4 +22,7 @@ public class Member
     public string? AvatarUrl { get; set; }
 
     public string? Description { get; set; } = "";
+
+    [MaxLength(50)]
+    public string? Level { get; set; }
 }

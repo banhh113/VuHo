@@ -24,7 +24,6 @@ public class MemberPortalController : Controller
     {
         var user = await _userManager.GetUserAsync(User);
         
-        // Thêm dòng này để fix lỗi CS8602 (Dereference of a possibly null reference)
         if (user == null) return Challenge(); 
 
         var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
@@ -36,6 +35,19 @@ public class MemberPortalController : Controller
         ViewBag.AccountEmail = user.Email;
         ViewBag.AccountId = user.Id;
         
+        return View(member);
+    }
+
+    // Trang hiển thị mã QR cá nhân
+    [HttpGet("my-qr")]
+    public async Task<IActionResult> MyQr()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
+        if (member == null) return NotFound();
+
         return View(member);
     }
 }
