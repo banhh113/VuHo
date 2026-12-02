@@ -119,19 +119,23 @@ public class ShopController : Controller
         return View(cart);
     }
 
-    [HttpPost("dat-hang")]
-    [Authorize]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> PlaceOrder(string paymentMethod, string? note)
+   // Tìm đến hàm PlaceOrder và thay thế bằng đoạn này:
+[HttpPost("dat-hang")]
+[Authorize]
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> PlaceOrder(string paymentMethod, string? note)
+{
+    var cart = _cart.GetCart();
+    if (!cart.Any()) return RedirectToAction(nameof(Index));
+
+    var user = await _userManager.GetUserAsync(User);
+    if (user == null) return Challenge();
+
+    var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
+
+    using var transaction = await _db.Database.BeginTransactionAsync();
+    try
     {
-        var cart = _cart.GetCart();
-        if (!cart.Any()) return RedirectToAction(nameof(Index));
-
-        var user = await _userManager.GetUserAsync(User);
-        if (user == null) return Challenge();
-
-        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
-
         var order = new Order
         {
             CreatedByUserId = user.Id,
@@ -139,24 +143,53 @@ public class ShopController : Controller
             Status = OrderStatus.Pending,
             PaymentMethod = paymentMethod ?? "Cash",
             Note = note,
-            TotalAmount = cart.Sum(c => c.Total),
-            Items = cart.Select(c => new OrderItem
-            {
-                ProductId = c.ProductId,
-                ProductName = c.ProductName,
-                UnitPrice = c.UnitPrice,
-                Quantity = c.Quantity
-            }).ToList()
+            TotalAmount = 0,
+            Items = new List<OrderItem>()
         };
 
+        decimal total = 0;
+
+        foreach (var item in cart)
+        {
+            // BẢO MẬT: Lấy lại sản phẩm và giá từ DB, KHÔNG tin tưởng Session
+            var product = await _db.Products.FindAsync(item.ProductId);
+            if (product == null || !product.IsActive) 
+                throw new Exception($"Sản phẩm '{item.ProductName}' đã ngừng bán.");
+            
+            if (product.Stock < item.Quantity) 
+                throw new Exception($"Sản phẩm '{product.Name}' chỉ còn {product.Stock} trong kho.");
+
+            // Trừ kho
+            product.Stock -= item.Quantity;
+
+            order.Items.Add(new OrderItem
+            {
+                ProductId = product.Id,
+                ProductName = product.Name,
+                UnitPrice = product.Price, // Lấy giá từ DB
+                Quantity = item.Quantity
+            });
+            
+            total += (product.Price * item.Quantity);
+        }
+
+        order.TotalAmount = total;
         _db.Orders.Add(order);
         await _db.SaveChangesAsync();
-
+        
+        await transaction.CommitAsync();
         _cart.ClearCart();
+        
         TempData["Success"] = "Đặt hàng thành công! Vui lòng chờ CLB liên hệ giao hàng.";
         return RedirectToAction(nameof(MyOrders));
     }
-
+    catch (Exception ex)
+    {
+        await transaction.RollbackAsync();
+        TempData["Error"] = "Lỗi đặt hàng: " + ex.Message;
+        return RedirectToAction(nameof(Cart));
+    }
+}
     [HttpGet("don-cua-toi")]
     [Authorize]
     public async Task<IActionResult> MyOrders()

@@ -6718,3 +6718,46 @@ header.site-header nav.main-nav a.nav-link:active {
     }
     /* Hoặc ẩn toàn bộ menu và hiện nút hamburger nếu cần */
 }
+/* ============================================================
+   SỬA LỖI TRÀN HEADER (RESPONSIVE)
+   ============================================================ */
+
+/* 1. Cho phép container rộng hơn một chút trên màn hình lớn */
+.container {
+    width: min(1400px, 96%); /* Tăng từ 1240px lên 1400px */
+}
+
+/* 2. Thu gọn khoảng cách giữa các menu */
+.nav-wrapper {
+    gap: 15px;
+}
+
+.main-nav {
+    gap: 18px; /* Giảm từ 26px xuống 18px */
+}
+
+.nav-link {
+    font-size: 0.88rem; /* Giảm nhẹ cỡ chữ menu */
+}
+
+/* 3. Thu gọn nút Đăng nhập và Đăng ký để không chiếm quá nhiều chỗ */
+.btn-login-header {
+    font-size: 0.85rem;
+    margin-right: 10px !important;
+}
+
+.btn-cta {
+    padding: 10px 15px; /* Giảm padding từ 11px 20px */
+    font-size: 0.78rem;
+}
+
+/* 4. QUAN TRỌNG: Nếu màn hình nhỏ hơn 1200px (như laptop 13 inch, zoom 100%), 
+   tự động ẩn menu ngang và chuyển sang nút Hamburger (3 gạch) */
+@media (max-width: 1200px) {
+    .main-nav {
+        display: none !important; /* Ẩn menu ngang */
+    }
+    .menu-toggle {
+        display: flex !important; /* Hiện nút 3 gạch */
+    }
+}

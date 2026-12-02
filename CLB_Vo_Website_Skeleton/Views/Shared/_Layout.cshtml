@@ -74,13 +74,13 @@
             <div class="header-actions">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <!-- Nút Chuông thông báo -->
+                    <!-- Nút Chuông thông báo (Chỉ hiện khi đã đăng nhập) -->
                     <a href="/notifications" class="position-relative me-3" style="color:#fff;text-decoration:none;display:flex;align-items:center;" title="Thông báo">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                         <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem;padding:4px 6px">0</span>
                     </a>
                     
-                    <!-- NẾU LÀ ADMIN/STAFF: Hiện nút Trang quản trị -->
+                    <!-- Nút Trang quản trị (Cho Admin/Staff) HOẶC Trang cá nhân (Cho Member/HLV) -->
                     @if (User.IsInRole("Admin") || User.IsInRole("Staff"))
                     {
                         <a href="/admin" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
@@ -93,7 +93,6 @@
                     }
                     else
                     {
-                        <!-- NẾU LÀ MEMBER/HLV: Hiện nút Trang cá nhân -->
                         <a href="/portal" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                             Trang cá nhân
@@ -105,19 +104,21 @@
                 }
                 else
                 {
+                    <!-- Nút Đăng nhập (Dành cho khách) -->
                     <a asp-controller="Account" asp-action="Login" class="btn-login-header">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
                         Đăng nhập
                     </a>
-                }
 
-                <a class="btn-cta" asp-controller="Registration" asp-action="Index">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
-                    </svg>
-                    <span>Đăng ký tập thử</span>
-                </a>
+                    <!-- Nút Đăng ký tập thử (CHỈ HIỆN KHI CHƯA ĐĂNG NHẬP) -->
+                    <a class="btn-cta" asp-controller="Registration" asp-action="Index">
+                        <svg class="ico ico-sm" viewBox="0 0 24 24">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                        <span>Đăng ký tập thử</span>
+                    </a>
+                }
 
                 <button class="menu-toggle" id="menuToggle" aria-label="Mở menu">
                     <span></span><span></span><span></span>
@@ -141,25 +142,24 @@
                     <a href="/notifications">Thông báo <span id="notifBadgeMobile" class="badge bg-danger" style="display:none">0</span></a>
                     @if (User.IsInRole("Admin") || User.IsInRole("Staff"))
                     {
-                        <a href="/admin">Trang quản trị</a>
+                        <a href="/admin" style="color:var(--gold)">Trang quản trị</a>
                     }
                     else
                     {
-                        <a href="/portal">Trang cá nhân</a>
+                        <a href="/portal" style="color:var(--gold)">Trang cá nhân</a>
                     }
                 }
                 else
                 {
                     <a asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                    <a asp-controller="Registration" asp-action="Index" class="mobile-cta">
+                        <svg class="ico ico-sm" viewBox="0 0 24 24">
+                            <line x1="22" y1="2" x2="11" y2="13"/>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        </svg>
+                        <span>Đăng ký tập thử</span>
+                    </a>
                 }
-
-                <a asp-controller="Registration" asp-action="Index" class="mobile-cta">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24">
-                        <line x1="22" y1="2" x2="11" y2="13"/>
-                        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                    </svg>
-                    <span>Đăng ký tập thử</span>
-                </a>
             </nav>
         </div>
     </header>

@@ -26,6 +26,10 @@
         </tr>
     </thead>
     <tbody>
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6" class="text-center py-4 text-muted">Chưa có gói tập nào.</td></tr>
+        }
         @foreach (var p in Model)
         {
             <tr>
