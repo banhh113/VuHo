@@ -16,70 +16,51 @@
         var trialDate = Model.TrialDate.Value.Date;
         daysLeft = (trialDate - today).Days;
 
-        if (daysLeft < 0)
-        {
-            trialClass = "trial-past";
-            trialText = "Đã qua " + Math.Abs(daysLeft.Value) + " ngày";
-            trialSubtext = "Ngày tập thử đã qua — kiểm tra kết quả";
-        }
-        else if (daysLeft == 0)
-        {
-            trialClass = "trial-today";
-            trialText = "Hôm nay!";
-            trialSubtext = "Khách sẽ đến tập thử hôm nay";
-        }
-        else if (daysLeft <= 2)
-        {
-            trialClass = "trial-urgent";
-            trialText = "Còn " + daysLeft + " ngày";
-            trialSubtext = "Sắp tới — cần xác nhận lại với khách";
-        }
-        else if (daysLeft <= 7)
-        {
-            trialClass = "trial-soon";
-            trialText = "Còn " + daysLeft + " ngày";
-            trialSubtext = "Trong tuần này";
-        }
-        else
-        {
-            trialClass = "trial-future";
-            trialText = "Còn " + daysLeft + " ngày";
-            trialSubtext = "Đã lên lịch";
-        }
+        if (daysLeft < 0) { trialClass = "trial-past"; trialText = "Đã qua " + Math.Abs(daysLeft.Value) + " ngày"; trialSubtext = "Ngày tập thử đã qua"; }
+        else if (daysLeft == 0) { trialClass = "trial-today"; trialText = "Hôm nay!"; trialSubtext = "Khách sẽ đến tập thử hôm nay"; }
+        else if (daysLeft <= 2) { trialClass = "trial-urgent"; trialText = "Còn " + daysLeft + " ngày"; trialSubtext = "Sắp tới — cần xác nhận lại với khách"; }
+        else if (daysLeft <= 7) { trialClass = "trial-soon"; trialText = "Còn " + daysLeft + " ngày"; trialSubtext = "Trong tuần này"; }
+        else { trialClass = "trial-future"; trialText = "Còn " + daysLeft + " ngày"; trialSubtext = "Đã lên lịch"; }
     }
 }
 
 <div class="admin-page-header">
     <div>
         <h1><icon name="user" size="24" /> @Model.FullName</h1>
-        <p class="admin-subtitle">Đăng ký lúc @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm") | Mã: <span style="color:var(--gold);font-weight:bold">@Model.RegistrationCode</span></p>
+        <p class="admin-subtitle">
+            Đăng ký lúc @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm") | Mã: <span style="color:var(--gold);font-weight:bold">@Model.RegistrationCode</span><br/>
+            Nhân viên phụ trách: <strong style="color:#fff">@(string.IsNullOrEmpty(Model.HandledBy) ? "Chưa phân công" : Model.HandledBy)</strong>
+        </p>
     </div>
     <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>
 
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success">@TempData["Success"]</div>
-}
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-error">@TempData["Error"]</div>
-}
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
 
 <!-- ==================== DUYỆT VÀO TẬP ==================== -->
-@if (Model.Status != RegistrationStatus.Joined && Model.Status != RegistrationStatus.Cancelled)
+@if (Model.Status != RegistrationStatus.Joined && Model.Status != RegistrationStatus.Cancelled && Model.Status != RegistrationStatus.Archived)
 {
     <div class="admin-panel" style="margin-bottom:20px; border-left:4px solid #10b981; background:rgba(16,185,129,0.05)">
         <div class="panel-header" style="border-bottom:none; margin-bottom:10px; padding-bottom:0">
             <h2 style="color:#10b981; display:flex; align-items:center; gap:8px"><icon name="party-popper" size="20" /> Duyệt vào tập chính thức</h2>
         </div>
         <p style="color:#ccc; font-size:0.9rem; margin-bottom:16px">
-            Bấm nút bên dưới để hệ thống tự động tạo tài khoản Đăng nhập cho Võ sinh này (Dựa trên Email hoặc SĐT).
+            Bấm nút bên dưới để hệ thống tự động tạo tài khoản Đăng nhập cho Võ sinh này (Dựa trên Email hoặc SĐT). Thao tác này không thể hoàn tác.
         </p>
-        <form asp-action="ApproveMember" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Tạo tài khoản cho khách hàng này?');">
+        <form asp-action="ApproveMember" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Tạo tài khoản Hội viên cho khách hàng này?');">
             @Html.AntiForgeryToken()
             <button type="submit" class="btn" style="background:#10b981; border-color:#10b981; color:white">Tạo tài khoản Võ sinh</button>
         </form>
+    </div>
+}
+else if (Model.Status == RegistrationStatus.Joined)
+{
+    <div class="alert alert-success" style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center">
+        <div>
+            <strong>Đã chuyển đổi thành Hội viên!</strong> (Mã hội viên: #@Model.ConvertedMemberId)
+        </div>
+        <a asp-controller="AdminMembers" asp-action="Edit" asp-route-id="@Model.ConvertedMemberId" class="btn btn-sm btn-outline-success">Xem hồ sơ Võ sinh</a>
     </div>
 }
 
@@ -88,19 +69,11 @@
 {
     <div class="trial-banner @trialClass">
         <div class="trial-banner-icon">
-            <svg class="ico" viewBox="0 0 24 24" style="width:28px;height:28px">
-                <rect x="3" y="4" width="18" height="18" rx="2"/>
-                <line x1="16" y1="2" x2="16" y2="6"/>
-                <line x1="8" y1="2" x2="8" y2="6"/>
-                <line x1="3" y1="10" x2="21" y2="10"/>
-                <path d="m9 16 2 2 4-4"/>
-            </svg>
+            <svg class="ico" viewBox="0 0 24 24" style="width:28px;height:28px"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
         </div>
         <div class="trial-banner-info">
             <span class="trial-banner-label">Ngày tập thử dự kiến</span>
-            <strong class="trial-banner-date">
-                @Model.TrialDate.Value.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))
-            </strong>
+            <strong class="trial-banner-date">@Model.TrialDate.Value.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))</strong>
             <span class="trial-banner-sub">@trialSubtext</span>
         </div>
         <div class="trial-banner-countdown">
@@ -118,59 +91,38 @@
         <ul class="info-list">
             <li><strong>Họ tên:</strong> @Model.FullName</li>
             <li><strong>SĐT:</strong> <a href="tel:@Model.Phone" style="color:var(--gold)">@Model.Phone</a></li>
-            @if (!string.IsNullOrEmpty(Model.Email))
-            {
-                <li><strong>Email:</strong> <a href="mailto:@Model.Email" style="color:var(--gold)">@Model.Email</a></li>
-            }
-            @if (Model.Age.HasValue)
-            {
-                <li><strong>Tuổi:</strong> @Model.Age</li>
-            }
-            @if (!string.IsNullOrEmpty(Model.PreferredTime))
-            {
-                <li><strong>Khung giờ mong muốn:</strong> @Model.PreferredTime</li>
-            }
-            @if (!string.IsNullOrEmpty(Model.Experience))
-            {
-                <li><strong>Kinh nghiệm:</strong> @Model.Experience</li>
-            }
-            @if (!string.IsNullOrEmpty(Model.Message))
-            {
-                <li><strong>Lời nhắn:</strong> @Model.Message</li>
-            }
+            @if (!string.IsNullOrEmpty(Model.Email)) { <li><strong>Email:</strong> <a href="mailto:@Model.Email" style="color:var(--gold)">@Model.Email</a></li> }
+            @if (Model.Age.HasValue) { <li><strong>Tuổi:</strong> @Model.Age</li> }
+            @if (!string.IsNullOrEmpty(Model.PreferredTime)) { <li><strong>Khung giờ mong muốn:</strong> @Model.PreferredTime</li> }
+            @if (!string.IsNullOrEmpty(Model.Experience)) { <li><strong>Kinh nghiệm:</strong> @Model.Experience</li> }
+            @if (!string.IsNullOrEmpty(Model.Message)) { <li><strong>Lời nhắn:</strong> @Model.Message</li> }
         </ul>
     </div>
 
     <!-- Cập nhật trạng thái -->
     <div class="admin-panel">
         <div class="panel-header">
-            <h2><icon name="refresh-cw" size="20" /> Cập nhật trạng thái</h2>
+            <h2><icon name="refresh-cw" size="20" /> Cập nhật quy trình</h2>
         </div>
         <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
             @Html.AntiForgeryToken()
             <div class="form-group">
-                <label for="status">Trạng thái</label>
-                <select id="status" name="status" required>
+                <label for="status">Trạng thái hiện tại</label>
+                <select id="status" name="status" required @(Model.Status == RegistrationStatus.Joined ? "disabled" : "")>
                     @foreach (RegistrationStatus st in Enum.GetValues(typeof(RegistrationStatus)))
                     {
                         var label = st switch
                         {
-                            RegistrationStatus.New => "Mới đăng ký",
+                            RegistrationStatus.New => "Mới đăng ký (Chờ tư vấn)",
                             RegistrationStatus.Contacting => "Đang liên hệ",
-                            RegistrationStatus.Confirmed => "Đã xác nhận tham gia",
-                            RegistrationStatus.Joined => "Đã vào tập",
-                            RegistrationStatus.Archived => "Lưu trữ (đăng ký ảo / spam)",
+                            RegistrationStatus.Confirmed => "Đã xác nhận (Hẹn tập thử)",
+                            RegistrationStatus.Joined => "Đã vào tập chính thức",
+                            RegistrationStatus.Archived => "Lưu trữ (Không có nhu cầu)",
                             RegistrationStatus.Cancelled => "Đã hủy",
                             _ => st.ToString()
                         };
-                        if (st == Model.Status)
-                        {
-                            <option value="@st" selected>@label</option>
-                        }
-                        else
-                        {
-                            <option value="@st">@label</option>
-                        }
+                        if (st == Model.Status) { <option value="@st" selected>@label</option> }
+                        else { <option value="@st">@label</option> }
                     }
                 </select>
             </div>
@@ -180,12 +132,12 @@
                 <input type="date" name="trialDate" id="trialDateInput" value="@(Model.TrialDate?.ToString("yyyy-MM-dd"))" />
             </div>
 
-            <button type="submit" class="btn"><icon name="save" size="16" /> Cập nhật</button>
+            <button type="submit" class="btn" @(Model.Status == RegistrationStatus.Joined ? "disabled" : "")><icon name="save" size="16" /> Lưu cập nhật</button>
         </form>
     </div>
 </div>
 
-<!-- Ghi chú & Lịch sử (giữ nguyên phần dưới của bạn) -->
+<!-- Ghi chú & Lịch sử -->
 <div class="admin-panel" style="margin-top:20px">
     <div class="panel-header">
         <h2><icon name="file-text" size="20" /> Ghi chú nội bộ</h2>
@@ -193,7 +145,7 @@
     <form asp-action="SaveNote" asp-route-id="@Model.Id" method="post">
         @Html.AntiForgeryToken()
         <div class="form-group">
-            <textarea name="adminNote" rows="5" placeholder="Ghi chú về khách...">@Model.AdminNote</textarea>
+            <textarea name="adminNote" rows="5" placeholder="Ghi chú về quá trình tư vấn...">@Model.AdminNote</textarea>
         </div>
         <button type="submit" class="btn"><icon name="save" size="16" /> Lưu ghi chú</button>
     </form>

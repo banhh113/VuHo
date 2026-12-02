@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
-// Cập nhật quyền: Cho phép Staff vào xem Dashboard
 [Authorize(Roles = "Admin,Staff")]
 [Route("admin")]
 public class AdminController : Controller
@@ -21,54 +20,92 @@ public class AdminController : Controller
     public async Task<IActionResult> Index()
     {
         var now = TimeHelper.NowVN();
-        var sixMonthsAgo = new DateTime(now.Year, now.Month, 1).AddMonths(-5);
-        var posts = await _db.Posts
-            .Where(p => p.CreatedAt >= sixMonthsAgo)
+        var startOfMonth = new DateTime(now.Year, now.Month, 1);
+        var next7Days = now.Date.AddDays(7);
+
+        // 1. Thống kê số lượng
+        var totalMembers = await _db.Members.CountAsync(m => m.Role != "HLV");
+        var activeMembers = await _db.MemberSubscriptions
+            .Where(s => s.Status == SubscriptionStatus.Active && s.EndDate >= now.Date)
+            .Select(s => s.MemberId)
+            .Distinct()
+            .CountAsync();
+
+        var expiringSubs = await _db.MemberSubscriptions
+            .Include(s => s.Member)
+            .Include(s => s.Package)
+            .Where(s => s.Status == SubscriptionStatus.Active && s.EndDate >= now.Date && s.EndDate <= next7Days)
+            .OrderBy(s => s.EndDate)
             .ToListAsync();
 
+        var pendingRegs = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.New);
+        var pendingOrders = await _db.Orders.CountAsync(o => o.Status == OrderStatus.Pending);
+        var sessionsThisMonth = await _db.AttendanceRecords.CountAsync(a => a.CheckInTime.Month == now.Month && a.CheckInTime.Year == now.Year);
+
+        // 2. Tính doanh thu (Từ Đơn hàng đã thanh toán/hoàn thành + Gói tập đã bán)
+        // Doanh thu Đơn hàng
+        var orderRevenue = await _db.Orders
+            .Where(o => o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed)
+            .SumAsync(o => o.TotalAmount);
+
+        // Doanh thu Gói tập
+        var subRevenue = await _db.MemberSubscriptions.SumAsync(s => s.PriceAtPurchase);
+        
+        var totalRevenue = orderRevenue + subRevenue;
+
+        var revenueThisMonth = await _db.Orders
+            .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) && o.CreatedAt >= startOfMonth)
+            .SumAsync(o => o.TotalAmount)
+            + await _db.MemberSubscriptions
+            .Where(s => s.CreatedAt >= startOfMonth)
+            .SumAsync(s => s.PriceAtPurchase);
+
+        // 3. Dữ liệu biểu đồ 6 tháng gần nhất
+        var sixMonthsAgo = startOfMonth.AddMonths(-5);
         var months = new List<string>();
-        var counts = new List<int>();
+        var revenues = new List<decimal>();
+
         for (int i = 0; i < 6; i++)
         {
-            var month = sixMonthsAgo.AddMonths(i);
-            months.Add($"T{month.Month}");
-            counts.Add(posts.Count(p => p.CreatedAt.Year == month.Year && p.CreatedAt.Month == month.Month));
+            var monthStart = sixMonthsAgo.AddMonths(i);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            months.Add($"T{monthStart.Month}");
+
+            var mOrderRev = await _db.Orders
+                .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) 
+                         && o.CreatedAt >= monthStart && o.CreatedAt <= monthEnd)
+                .SumAsync(o => o.TotalAmount);
+
+            var mSubRev = await _db.MemberSubscriptions
+                .Where(s => s.CreatedAt >= monthStart && s.CreatedAt <= monthEnd)
+                .SumAsync(s => s.PriceAtPurchase);
+
+            revenues.Add(mOrderRev + mSubRev);
         }
 
+        // 4. Đổ vào ViewModel
         var vm = new AdminDashboardViewModel
         {
-            PostCount = await _db.Posts.CountAsync(),
-            MemberCount = await _db.Members.CountAsync(),
-            EventCount = await _db.Events.CountAsync(),
-            GalleryCount = await _db.GalleryImages.CountAsync(),
-            AchievementCount = await _db.Achievements.CountAsync(),
+            TotalMembers = totalMembers,
+            ActiveMembers = activeMembers,
+            ExpiringSubscriptionsCount = expiringSubs.Count,
+            PendingRegistrationsCount = pendingRegs,
+            PendingOrdersCount = pendingOrders,
+            TotalSessionsThisMonth = sessionsThisMonth,
+            
+            TotalRevenue = totalRevenue,
+            RevenueThisMonth = revenueThisMonth,
 
-            RegistrationCount = await _db.Registrations.CountAsync(),
-            NewRegistrationCount = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.New),
-            ConfirmedRegistrationCount = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.Confirmed),
-
-            RecentPosts = await _db.Posts
-                .OrderByDescending(p => p.CreatedAt)
-                .Take(5)
-                .ToListAsync(),
-
-            RecentMembers = await _db.Members
-                .OrderByDescending(m => m.Id)
-                .Take(4)
-                .ToListAsync(),
-
-            UpcomingEvents = await _db.Events
-                .Where(e => e.EventDate >= TimeHelper.NowVN())
-                .OrderBy(e => e.EventDate)
-                .Take(3)
-                .ToListAsync(),
+            ExpiringSubscriptions = expiringSubs.Take(5).ToList(),
+            
+            RecentRegistrations = await _db.Registrations.OrderByDescending(r => r.CreatedAt).Take(5).ToListAsync(),
+            RecentOrders = await _db.Orders.Include(o => o.Member).OrderByDescending(o => o.CreatedAt).Take(5).ToListAsync(),
 
             ChartMonths = months,
-            ChartPostCounts = counts,
+            ChartRevenues = revenues,
 
             AdminName = User.Identity?.Name?.Split('@')[0] ?? "Admin",
-            CurrentDate = TimeHelper.NowVN().ToString("dddd, dd/MM/yyyy",
-                new System.Globalization.CultureInfo("vi-VN"))
+            CurrentDate = TimeHelper.NowVN().ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))
         };
 
         return View(vm);

@@ -39,9 +39,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<ClassBooking> ClassBookings => Set<ClassBooking>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
 
-    // ĐÁNH GIÁ & TIẾN BỘ (MỚI)
+    // ĐÁNH GIÁ & TIẾN BỘ
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
     public DbSet<ProgressNote> ProgressNotes => Set<ProgressNote>();
+    public DbSet<MemberSubscription> MemberSubscriptions => Set<MemberSubscription>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -83,5 +84,25 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
             .WithMany()
             .HasForeignKey(oi => oi.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // CẤU HÌNH GÓI TẬP
+        modelBuilder.Entity<MemberSubscription>()
+            .HasOne(ms => ms.Member)
+            .WithMany()
+            .HasForeignKey(ms => ms.MemberId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MemberSubscription>()
+            .HasOne(ms => ms.Package)
+            .WithMany()
+            .HasForeignKey(ms => ms.PackageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // CẤU HÌNH ĐIỂM DANH (ĐÃ SỬA THÀNH NoAction)
+        modelBuilder.Entity<AttendanceRecord>()
+            .HasOne(a => a.MemberSubscription)
+            .WithMany()
+            .HasForeignKey(a => a.MemberSubscriptionId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

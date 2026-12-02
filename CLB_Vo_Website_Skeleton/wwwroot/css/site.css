@@ -6761,3 +6761,94 @@ header.site-header nav.main-nav a.nav-link:active {
         display: flex !important; /* Hiện nút 3 gạch */
     }
 }
+/* ============================================================
+   MASTER RESPONSIVE FIX (Dành cho Mobile & Tablet)
+   ============================================================ */
+
+/* 1. SỬA LỖI HEADER (Tràn nút, vỡ menu) */
+@media (max-width: 1200px) {
+    .container { width: 95%; }
+    .main-nav { gap: 10px; }
+    .nav-link { font-size: 0.8rem; }
+    .btn-cta span { display: none; } /* Ẩn chữ, chỉ hiện icon ở nút đăng ký */
+    .btn-cta { padding: 8px 12px; }
+}
+
+@media (max-width: 991px) {
+    /* Ẩn menu ngang, hiện nút 3 gạch */
+    .main-nav { display: none !important; }
+    .menu-toggle { display: flex !important; }
+    
+    /* Sửa Hero Section */
+    .hero-inner { grid-template-columns: 1fr !important; text-align: center; gap: 30px; }
+    .hero-actions { justify-content: center; }
+    .hero-title { font-size: clamp(3rem, 10vw, 5rem) !important; }
+    .hero-features { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    
+    /* Sửa Footer */
+    .footer-top { grid-template-columns: 1fr !important; text-align: center; gap: 20px; }
+    .footer-nav { justify-content: center; }
+}
+
+/* 2. SỬA LỖI ADMIN DASHBOARD & BẢNG BIỂU */
+@media (max-width: 991px) {
+    /* Ẩn sidebar admin, trượt từ trái sang */
+    .admin-sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+        z-index: 1050;
+    }
+    .admin-sidebar.open {
+        transform: translateX(0);
+    }
+    .admin-main-wrapper {
+        margin-left: 0 !important;
+    }
+    .admin-main {
+        padding: 15px !important;
+    }
+
+    /* Chuyển Grid thành 1 cột dọc */
+    .stats-grid { grid-template-columns: 1fr !important; }
+    .admin-two-col { grid-template-columns: 1fr !important; gap: 15px; }
+    
+    /* Bảng Admin tự động cuộn ngang, không vỡ khung */
+    .admin-table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+    
+    /* Form nhỏ lại */
+    .admin-form { padding: 20px 15px !important; }
+}
+
+/* 3. SỬA LỖI CÁC TRANG PUBLIC (Gói tập, Cửa hàng, Tin tức) */
+@media (max-width: 768px) {
+    /* Lưới thẻ sản phẩm/gói tập tự động về 1 cột */
+    .cards, .tournaments-list, .top-achievements, .contact-cards {
+        grid-template-columns: 1fr !important;
+    }
+    
+    /* Trang gói tập: 2 cột (Quyền lợi & Quà tặng) gộp thành 1 */
+    .package-body-grid, 
+    div[style*="grid-template-columns: 1fr 1fr"] {
+        grid-template-columns: 1fr !important;
+        padding: 20px !important;
+        gap: 20px !important;
+    }
+
+    /* Bảng điểm danh/mua hàng public */
+    .table-responsive { display: block; overflow-x: auto; }
+}
+
+/* 4. HIỆU ỨNG OVERLAY KHI MỞ MENU MOBILE */
+.mobile-menu.open::before {
+    content: '';
+    position: fixed;
+    top: var(--header-h);
+    left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: -1;
+}

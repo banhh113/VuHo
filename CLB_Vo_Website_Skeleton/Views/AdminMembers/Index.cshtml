@@ -108,6 +108,16 @@
                     </small>
                 </td>
                 <td class="actions">
+    <a asp-action="AssignPackage" asp-route-memberId="@m.Id" class="btn-sm btn-edit" style="background:#10b981;color:#fff;border-color:#10b981" title="Gán gói tập">
+        <icon name="package" size="16" />
+    </a>
+    <a asp-action="Edit" asp-route-id="@m.Id" class="btn-sm btn-edit">
+        <span class="icon"><icon name="pencil" size="16" /></span>
+        <span>Sửa</span>
+    </a>
+    <!-- ... giữ nguyên nút Xóa ... -->
+</td>
+                <td class="actions">
                     <a asp-action="Edit" asp-route-id="@m.Id" class="btn-sm btn-edit">
                         <span class="icon"><icon name="pencil" size="16" /></span>
                         <span>Sửa</span>
@@ -120,6 +130,7 @@
                             <span>Xóa</span>
                         </button>
                     </form>
+                    
                 </td>
             </tr>
         }

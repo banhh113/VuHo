@@ -264,4 +264,60 @@ public class AdminMembersController : Controller
         TempData["Success"] = "Đã xóa thành viên và thành tích liên quan.";
         return RedirectToAction(nameof(Index));
     }
+    // ==================== QUẢN LÝ GÓI TẬP CỦA VÕ SINH ====================
+
+[HttpGet("assign-package/{memberId}")]
+public async Task<IActionResult> AssignPackage(int memberId)
+{
+    var member = await _db.Members.FindAsync(memberId);
+    if (member == null) return NotFound();
+
+    ViewBag.Member = member;
+    ViewBag.Packages = await _db.TrainingPackages.Where(p => p.IsActive).ToListAsync();
+    
+    // Lấy danh sách các gói đã đăng ký của võ sinh này
+    ViewBag.Subscriptions = await _db.MemberSubscriptions
+        .Include(s => s.Package)
+        .Where(s => s.MemberId == memberId)
+        .OrderByDescending(s => s.StartDate)
+        .ToListAsync();
+
+    return View();
+}
+
+[HttpPost("assign-package/{memberId}")]
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> AssignPackage(int memberId, int packageId, int months)
+{
+    var member = await _db.Members.FindAsync(memberId);
+    var package = await _db.TrainingPackages.FindAsync(packageId);
+    
+    if (member == null || package == null) return NotFound();
+    if (months <= 0) months = 1;
+
+    var startDate = TimeHelper.NowVN().Date;
+    var endDate = startDate.AddMonths(months);
+    
+    // Giả sử 1 tháng có 12 buổi, tạm tính tổng số buổi = months * 12
+    // (Bạn có thể sửa lại công thức này tùy vào quy định CLB)
+    int totalSessions = months * 12;
+
+    var sub = new MemberSubscription
+    {
+        MemberId = memberId,
+        PackageId = packageId,
+        StartDate = startDate,
+        EndDate = endDate,
+        TotalSessions = totalSessions,
+        RemainingSessions = totalSessions,
+        PriceAtPurchase = package.PricePerMonth * months, // Tính tổng tiền
+        Status = SubscriptionStatus.Active
+    };
+
+    _db.MemberSubscriptions.Add(sub);
+    await _db.SaveChangesAsync();
+
+    TempData["Success"] = $"Đã gia hạn gói '{package.Name}' ({months} tháng) cho {member.FullName}.";
+    return RedirectToAction(nameof(AssignPackage), new { memberId = memberId });
+}
 }

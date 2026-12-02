@@ -67,6 +67,9 @@ namespace CLBVo.Migrations
                     b.Property<int>("MemberId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MemberSubscriptionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Note")
                         .HasColumnType("nvarchar(max)");
 
@@ -75,6 +78,8 @@ namespace CLBVo.Migrations
                     b.HasIndex("BookingId");
 
                     b.HasIndex("MemberId");
+
+                    b.HasIndex("MemberSubscriptionId");
 
                     b.ToTable("AttendanceRecords");
                 });
@@ -360,6 +365,50 @@ namespace CLBVo.Migrations
                     b.ToTable("Members");
                 });
 
+            modelBuilder.Entity("CLBVo.Models.MemberSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PackageId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PriceAtPurchase")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("RemainingSessions")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalSessions")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("PackageId");
+
+                    b.ToTable("MemberSubscriptions");
+                });
+
             modelBuilder.Entity("CLBVo.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -620,6 +669,9 @@ namespace CLBVo.Migrations
                     b.Property<DateTime?>("ContactedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ConvertedMemberId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -631,6 +683,9 @@ namespace CLBVo.Migrations
 
                     b.Property<string>("FullName")
                         .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HandledBy")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsContacted")
@@ -1060,9 +1115,16 @@ namespace CLBVo.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CLBVo.Models.MemberSubscription", "MemberSubscription")
+                        .WithMany()
+                        .HasForeignKey("MemberSubscriptionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Booking");
 
                     b.Navigation("Member");
+
+                    b.Navigation("MemberSubscription");
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClassBooking", b =>
@@ -1099,6 +1161,25 @@ namespace CLBVo.Migrations
                     b.Navigation("Member");
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.MemberSubscription", b =>
+                {
+                    b.HasOne("CLBVo.Models.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CLBVo.Models.TrainingPackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Member");
+
+                    b.Navigation("Package");
                 });
 
             modelBuilder.Entity("CLBVo.Models.Order", b =>

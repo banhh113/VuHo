@@ -1,0 +1,80 @@
+@{
+    ViewData["Title"] = "Gán Gói tập";
+    Layout = "_AdminLayout";
+    var member = ViewBag.Member as CLBVo.Models.Member;
+    var packages = ViewBag.Packages as List<CLBVo.Models.TrainingPackage> ?? new();
+    var subs = ViewBag.Subscriptions as List<CLBVo.Models.MemberSubscription> ?? new();
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="package" size="24" /> Gán Gói tập: @member?.FullName</h1>
+        <p class="admin-subtitle">Quản lý thời hạn và số buổi tập của võ sinh</p>
+    </div>
+    <a asp-action="Edit" asp-route-id="@member?.Id" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+
+<div class="admin-two-col">
+    <!-- Cột trái: Gán gói mới -->
+    <div class="admin-panel">
+        <div class="panel-header"><h2>Đăng ký / Gia hạn gói tập</h2></div>
+        <form asp-action="AssignPackage" asp-route-memberId="@member?.Id" method="post">
+            @Html.AntiForgeryToken()
+            
+            <div class="form-group mb-3">
+                <label class="form-label text-warning">Chọn Gói tập *</label>
+                <select name="packageId" class="form-select" required>
+                    <option value="">-- Chọn gói --</option>
+                    @foreach (var p in packages)
+                    {
+                        <option value="@p.Id">@p.Name (@p.PricePerMonth.ToString("N0") đ/tháng)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="form-group mb-4">
+                <label class="form-label text-warning">Số tháng đăng ký *</label>
+                <select name="months" class="form-select" required>
+                    <option value="1">1 tháng</option>
+                    <option value="3">3 tháng (Tiết kiệm)</option>
+                    <option value="6">6 tháng</option>
+                    <option value="12">12 tháng (Ưu đãi nhất)</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Xác nhận Gán gói</button>
+        </form>
+    </div>
+
+    <!-- Cột phải: Lịch sử đăng ký -->
+    <div class="admin-panel">
+        <div class="panel-header"><h2>Lịch sử gói tập</h2></div>
+        @if (!subs.Any())
+        {
+            <p class="text-muted text-center py-4">Chưa có lịch sử đăng ký.</p>
+        }
+        else
+        {
+            <ul class="panel-list">
+                @foreach (var s in subs)
+                {
+                    var statusText = s.Status == CLBVo.Models.SubscriptionStatus.Active ? "Đang hoạt động" : "Hết hạn";
+                    var statusClass = s.Status == CLBVo.Models.SubscriptionStatus.Active ? "status-confirmed" : "status-cancelled";
+                    
+                    <li>
+                        <div style="flex:1">
+                            <strong style="color:var(--gold)">@s.Package?.Name</strong>
+                            <div style="font-size:0.85rem;color:#ccc">
+                                Từ @s.StartDate.ToString("dd/MM/yyyy") đến @s.EndDate.ToString("dd/MM/yyyy")<br/>
+                                Còn lại: <strong style="color:#fff">@s.RemainingSessions / @s.TotalSessions</strong> buổi
+                            </div>
+                        </div>
+                        <span class="status-badge @statusClass">@statusText</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

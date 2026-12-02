@@ -1,33 +1,32 @@
-# CLB Võ thuật Vũ Hổ — Website quản lý
+# CLB Võ thuật Vũ Hổ - Hệ thống Quản lý
 
-ASP.NET Core MVC (.NET 10), EF Core + SQL Server, ASP.NET Identity (Admin / Staff / HLV / Member), ảnh lưu trên Cloudinary.
+## 1. Giới thiệu
+Dự án website quản lý câu lạc bộ võ thuật Vũ Hổ, cung cấp giải pháp toàn diện từ đăng ký tập thử, quản lý hội viên, gói tập, điểm danh QR, đến bán hàng và thống kê doanh thu.
 
-## Cấu hình (bắt buộc, KHÔNG ghi khóa vào file appsettings.json)
+## 2. Công nghệ sử dụng
+- **Backend:** ASP.NET Core MVC (.NET 10), C#
+- **Database:** Entity Framework Core, SQL Server
+- **Authentication:** ASP.NET Core Identity
+- **Realtime:** SignalR
+- **Cloud Storage:** Cloudinary (Lưu trữ ảnh)
+- **Frontend:** HTML5, CSS3, JavaScript, Bootstrap 5.3, Chart.js, Lucide Icons.
+- **Thanh toán:** VietQR
+- **AI:** Tích hợp Google Gemini API (Chatbot)
 
-| Khóa | Dùng cho |
-|---|---|
-| `ConnectionStrings__DefaultConnection` | Chuỗi kết nối SQL Server |
-| `CloudinarySettings__CloudName`, `CloudinarySettings__ApiKey`, `CloudinarySettings__ApiSecret` | Upload ảnh |
-| `Seed__AdminPassword`, `Seed__StaffPassword` (tùy chọn) | Mật khẩu tài khoản mẫu khi tạo mới; bỏ trống thì hệ thống sinh ngẫu nhiên và ghi 1 lần vào log |
+## 3. Yêu cầu hệ thống
+- .NET 10 SDK
+- SQL Server 2019 trở lên
+- Tài khoản Cloudinary (để upload ảnh)
 
-- **Máy dev:** dùng User Secrets, ví dụ  
-  `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<chuỗi kết nối>"`
-- **Production (Render, Docker…):** đặt các biến môi trường ở trên. Thiếu cấu hình ở Production thì ứng dụng báo lỗi và dừng khi khởi động.
-- Mẫu cấu hình: `appsettings.example.json`.
-
-## Chạy
-
-```
-dotnet run
-```
-
-Database được quản lý bằng EF Core migrations (thư mục `Migrations/`); các nâng cấp gần đây **không thêm migration**.
-
-## Cấu trúc đáng chú ý
-
-- `TagHelpers/IconTagHelper.cs` + `Helpers/IconData.cs`: thẻ `<icon name="save" size="16" />` hiển thị icon Lucide (SVG inline, đơn sắc).
-- `Helpers/MedalHelper.cs`: phân loại / hiển thị huy chương (xử lý cả dữ liệu cũ có emoji).
-- `Helpers/TimeHelper.cs`: giờ Việt Nam (`NowVN()`); mọi chỗ lưu/so sánh thời gian dùng helper này.
-- `Helpers/CloudinaryUrl.cs`, `Helpers/SeoHelper.cs`: tối ưu URL ảnh, tạo mô tả SEO.
-- `wwwroot/css/`: `site.css` (cũ) + `tokens.css`, `components.css`, `admin.css`, `chat.css` (hệ thiết kế mới, nạp sau `site.css`).
-- `/sitemap.xml`, `/robots.txt`: sinh động trong `HomeController`.
+## 4. Hướng dẫn cài đặt
+1. Clone project về máy.
+2. Cấu hình file `appsettings.json` (hoặc dùng User Secrets / Biến môi trường):
+   - `ConnectionStrings:DefaultConnection`: Chuỗi kết nối SQL Server.
+   - `CloudinarySettings`: CloudName, ApiKey, ApiSecret.
+   - `BankSettings`: Cấu hình ngân hàng cho VietQR.
+   - `AISettings`: API Key của Google Gemini.
+3. Mở Terminal, chạy các lệnh:
+   ```bash
+   dotnet restore
+   dotnet ef database update
+   dotnet run

@@ -73,8 +73,9 @@ public class AdminRegistrationsController : Controller
     {
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
+        if (reg.Status == RegistrationStatus.Joined) return BadRequest("Khách hàng này đã được chuyển đổi thành hội viên.");
 
-        // Chuẩn hóa email
+        // Chuẩn hóa email (nếu không có email, tạo email từ SĐT)
         var rawEmail = reg.Email?.Trim();
         string email;
         if (!string.IsNullOrEmpty(rawEmail) && rawEmail.Contains('@'))
@@ -92,7 +93,6 @@ public class AdminRegistrationsController : Controller
 
         if (!result.Succeeded)
         {
-            // Bắt lỗi trùng email từ Identity thay vì check trước (tránh race condition)
             var dup = result.Errors.Any(e => e.Code == "DuplicateEmail" || e.Code == "DuplicateUserName");
             TempData["Error"] = dup
                 ? $"Tài khoản với email/sđt {email} đã tồn tại trên hệ thống!"
@@ -106,21 +106,26 @@ public class AdminRegistrationsController : Controller
         {
             FullName = reg.FullName,
             UserId = user.Id,
-            Category = "Boxing",
+            Category = "Boxing", // Mặc định, HLV sẽ phân lớp sau
             Role = "Võ sinh",
-            Description = $"Kinh nghiệm: {reg.Experience ?? "Chưa có"}. Lời nhắn: {reg.Message}"
+            Description = $"Kinh nghiệm: {reg.Experience ?? "Chưa có"}. Lời nhắn: {reg.Message}",
+            Level = "Cơ bản"
         };
         _db.Members.Add(newMember);
+        await _db.SaveChangesAsync(); // Lưu để lấy newMember.Id
 
+        // Cập nhật trạng thái Registration
         reg.Status = RegistrationStatus.Joined;
         reg.UpdatedAt = TimeHelper.NowVN();
-        reg.AdminNote += $"\n[{TimeHelper.NowVN():dd/MM/yyyy}] Đã tạo tài khoản: {email}";
-
+        reg.ConvertedMemberId = newMember.Id; // Lưu lại ID hội viên
+        reg.HandledBy = User.Identity?.Name?.Split('@')[0] ?? "Admin";
+        
+        reg.AdminNote += $"\n[{TimeHelper.NowVN():dd/MM/yyyy}] Đã chuyển đổi thành Hội viên. Tài khoản: {email}";
+        
         await _db.SaveChangesAsync();
 
-        // Ghi mật khẩu vào log server, KHÔNG đưa vào TempData
         Console.WriteLine($"[INFO] ApproveMember: {email} | Pass: {defaultPassword}");
-        TempData["Success"] = $"Thành công! Tài khoản: {email}. Mật khẩu đã ghi vào log server (xem console).";
+        TempData["Success"] = $"Thành công! Đã tạo tài khoản: {email}. Mật khẩu: {defaultPassword}";
 
         return RedirectToAction(nameof(Detail), new { id });
     }
@@ -131,16 +136,23 @@ public class AdminRegistrationsController : Controller
     {
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
+        if (reg.Status == RegistrationStatus.Joined) return BadRequest("Không thể đổi trạng thái khi đã là Hội viên.");
 
         reg.Status = status;
         reg.UpdatedAt = TimeHelper.NowVN();
+        reg.HandledBy = User.Identity?.Name?.Split('@')[0] ?? "Staff";
 
-        if (status == RegistrationStatus.Contacting && !reg.ContactedAt.HasValue) reg.ContactedAt = TimeHelper.NowVN();
-        if (status == RegistrationStatus.Confirmed) reg.ConfirmedAt = TimeHelper.NowVN();
-        if (trialDate.HasValue) reg.TrialDate = trialDate;
+        if (status == RegistrationStatus.Contacting && !reg.ContactedAt.HasValue) 
+            reg.ContactedAt = TimeHelper.NowVN();
+        
+        if (status == RegistrationStatus.Confirmed) 
+            reg.ConfirmedAt = TimeHelper.NowVN();
+        
+        if (trialDate.HasValue) 
+            reg.TrialDate = trialDate;
 
         await _db.SaveChangesAsync();
-        TempData["Success"] = "Đã cập nhật trạng thái.";
+        TempData["Success"] = "Đã cập nhật trạng thái và nhân viên phụ trách.";
         return RedirectToAction(nameof(Detail), new { id });
     }
 
@@ -165,14 +177,14 @@ public class AdminRegistrationsController : Controller
 
     [HttpPost("save-note/{id}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveNote(int id, string? adminNote, DateTime? trialDate)
+    public async Task<IActionResult> SaveNote(int id, string? adminNote)
     {
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
 
         reg.AdminNote = adminNote ?? "";
-        if (trialDate.HasValue) reg.TrialDate = trialDate;
         reg.UpdatedAt = TimeHelper.NowVN();
+        reg.HandledBy = User.Identity?.Name?.Split('@')[0] ?? "Staff";
 
         await _db.SaveChangesAsync();
         TempData["Success"] = "Đã lưu ghi chú.";
