@@ -1,6 +1,6 @@
 @model List<Microsoft.AspNetCore.Identity.IdentityUser>
 @{
-    ViewData["Title"] = "Quản lý Tài khoản";
+    ViewData["Title"] = "Quản lý Tài khoản Nhân viên";
     Layout = "_AdminLayout";
     
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
@@ -9,8 +9,8 @@
 
 <div class="admin-page-header">
     <div>
-        <h1><icon name="key-round" size="24" /> Quản lý Tài khoản</h1>
-        <p class="admin-subtitle">Phân quyền, khóa, cấp lại mật khẩu cho người dùng</p>
+        <h1><icon name="key-round" size="24" /> Quản lý Tài khoản Nhân viên</h1>
+        <p class="admin-subtitle">Thêm, sửa quyền, xóa, cấp lại mật khẩu cho nhân sự</p>
     </div>
     <a asp-action="Create" class="btn btn-primary"><icon name="user-plus" size="16" /> Tạo tài khoản</a>
 </div>
@@ -25,8 +25,8 @@
                 <th>Email / Tài khoản</th>
                 <th>Trạng thái</th>
                 <th>Quyền hiện tại</th>
-                <th style="width:220px">Phân quyền</th>
-                <th style="width:150px">Hành động</th>
+                <th style="width:200px">Phân quyền</th>
+                <th style="width:200px">Hành động</th>
             </tr>
         </thead>
         <tbody>
@@ -57,7 +57,7 @@
                         <form asp-action="ChangeRole" method="post" class="d-flex gap-2">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="userId" value="@user.Id" />
-                            <select name="newRole" class="form-select form-select-sm" style="width:130px">
+                            <select name="newRole" class="form-select form-select-sm" style="width:110px">
                                 @foreach (var r in roles)
                                 {
                                     <option value="@r" selected="@(currentRoles.Contains(r) ? "selected" : null)">
@@ -69,7 +69,8 @@
                         </form>
                     </td>
                     <td>
-                        <div class="d-flex gap-2">
+                        <div class="d-flex gap-1 flex-wrap">
+                            <!-- Nút Khóa/Mở khóa -->
                             <form asp-action="ToggleLock" asp-route-id="@user.Id" method="post">
                                 @Html.AntiForgeryToken()
                                 @if (user.LockoutEnd != null && user.LockoutEnd > DateTimeOffset.Now)
@@ -80,15 +81,25 @@
                                 }
                                 else
                                 {
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Khóa" onclick="return confirm('Khóa tài khoản này?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Khóa" onclick="return confirm('Khóa tài khoản này?');">
                                         <icon name="lock" size="14" /> Khóa
                                     </button>
                                 }
                             </form>
+
+                            <!-- Nút Reset Pass -->
                             <form asp-action="ResetPassword" asp-route-id="@user.Id" method="post" onsubmit="return confirm('Reset mật khẩu?');">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="btn btn-sm btn-outline-info" title="Reset Pass">
                                     <icon name="key-round" size="14" />
+                                </button>
+                            </form>
+
+                            <!-- Nút Xóa (Delete) -->
+                            <form asp-action="Delete" asp-route-id="@user.Id" method="post" onsubmit="return confirm('XÓA VĨNH VIỄN tài khoản này? Hành động không thể hoàn tác!');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
+                                    <icon name="trash-2" size="14" />
                                 </button>
                             </form>
                         </div>

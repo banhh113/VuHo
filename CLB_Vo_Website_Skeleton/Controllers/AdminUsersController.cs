@@ -66,7 +66,7 @@ public class AdminUsersController : Controller
         if (result.Succeeded)
         {
             await _userManager.AddToRoleAsync(user, role);
-            TempData["Success"] = $"Đã tạo tài khoản {email} với quyền {RoleLabels.Get(role)}. Mật khẩu: {password}";
+            TempData["Success"] = $"Đã tạo tài khoản {email} với quyền {RoleLabels.Get(role)}.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -160,13 +160,52 @@ public class AdminUsersController : Controller
         if (result.Succeeded)
         {
             await _userManager.UpdateSecurityStampAsync(user);
-            
-            // ĐƯA MẬT KHẨU VÀO TEMPDATA ĐỂ HIỂN THỊ LÊN WEB (Thay vì ghi log)
             TempData["Success"] = $"Đã reset mật khẩu cho {user.Email}. Mật khẩu mới là: {defaultPassword}";
         }
         else
         {
             TempData["Error"] = "Lỗi reset mật khẩu: " + string.Join(", ", result.Errors.Select(e => e.Description));
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // ==================== HÀM XÓA NHÂN VIÊN (DELETE) ====================
+    [HttpPost("delete/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(string id)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null) return NotFound();
+
+        // Không cho phép Admin tự xóa chính mình
+        var currentUserId = _userManager.GetUserId(User);
+        if (id == currentUserId)
+        {
+            TempData["Error"] = "Bạn không thể tự xóa tài khoản của chính mình.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Kiểm tra xem có phải Admin cuối cùng không
+        var roles = await _userManager.GetRolesAsync(user);
+        if (roles.Contains("Admin"))
+        {
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+            if (admins.Count <= 1)
+            {
+                TempData["Error"] = "Không thể xóa Admin cuối cùng của hệ thống.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        var result = await _userManager.DeleteAsync(user);
+        if (result.Succeeded)
+        {
+            TempData["Success"] = $"Đã xóa vĩnh viễn tài khoản {user.Email}.";
+        }
+        else
+        {
+            TempData["Error"] = "Lỗi khi xóa tài khoản: " + string.Join(", ", result.Errors.Select(e => e.Description));
         }
 
         return RedirectToAction(nameof(Index));
