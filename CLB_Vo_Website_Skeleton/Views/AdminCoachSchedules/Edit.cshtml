@@ -1,0 +1,28 @@
+@model CLBVo.ViewModels.CoachScheduleInputModel
+@{
+    ViewData["Title"] = "Sửa lịch dạy HLV";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="pencil" size="24" /> Sửa lịch dạy HLV</h1>
+        <p class="admin-subtitle">Lịch có sẵn sẽ tiếp tục hiện với ngày và khung giờ mới.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại lịch tuần</a>
+</div>
+
+<div class="admin-form">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="Id" type="hidden" />
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions mt-4">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu thay đổi</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

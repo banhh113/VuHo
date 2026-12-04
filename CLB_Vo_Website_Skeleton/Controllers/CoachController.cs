@@ -26,28 +26,28 @@ public class CoachController : Controller
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
+        if (User.IsInRole("Admin"))
+            return RedirectToAction("Index", "AdminCoachSchedules");
+
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
-        // Lấy thông tin HLV từ bảng Member dựa vào UserId
-        var coach = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
-        if (coach == null)
-        {
-            TempData["Error"] = "Không tìm thấy hồ sơ giảng dạy của bạn.";
-            return RedirectToAction("Index", "Home");
-        }
+        var coach = await _db.Members
+            .AsNoTracking()
+            .FirstOrDefaultAsync(member => member.UserId == user.Id);
+        var coachName = !string.IsNullOrWhiteSpace(coach?.FullName)
+            ? coach.FullName
+            : user.Email ?? user.UserName ?? user.Id;
 
-        // Lấy lịch dạy của HLV này (Dựa vào tên HLV được lưu trong bảng ClassSchedule)
-        // Nếu bạn có cột CoachId trong ClassSchedule thì sẽ query theo ID sẽ chuẩn hơn.
         var schedules = await _db.ClassSchedules
-            .Where(c => c.CoachName == coach.FullName && c.IsActive)
+            .Where(schedule => schedule.CoachName == coachName && schedule.IsActive)
             .OrderBy(c => c.DayOfWeek)
             .ThenBy(c => c.StartTime)
             .ToListAsync();
 
         ViewBag.Coach = coach;
+        ViewBag.CoachDisplayName = coachName;
 
-        // Đếm tổng số buổi đã dạy (tạm tính dựa trên số lượt điểm danh)
         ViewBag.TotalStudents = await _db.Members.CountAsync(m => m.Category == "Boxing" || m.Category == "Kickboxing");
 
         return View(schedules);

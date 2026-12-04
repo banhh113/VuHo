@@ -7070,3 +7070,89 @@ input[type="reset"],
         display: none !important;
     }
 }
+
+.coach-schedule-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+
+.coach-schedule-board {
+    min-width: 1200px;
+    table-layout: fixed;
+}
+
+.coach-schedule-board th:first-child,
+.coach-schedule-board td:first-child {
+    width: 130px;
+    min-width: 130px;
+    white-space: nowrap;
+}
+
+.coach-schedule-board th:not(:first-child),
+.coach-schedule-board td:not(:first-child) {
+    min-width: 150px;
+    vertical-align: top;
+    white-space: normal;
+}
+
+.coach-schedule-time {
+    color: var(--gold) !important;
+}
+
+.coach-schedule-card {
+    margin-bottom: 10px;
+    padding: 10px;
+    border-left: 3px solid var(--red);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .045);
+}
+
+.coach-schedule-card:last-child {
+    margin-bottom: 0;
+}
+
+.coach-schedule-card.is-inactive {
+    border-left-color: #68707a;
+    opacity: .7;
+}
+
+.coach-schedule-card-title {
+    color: #fff;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.coach-schedule-coach {
+    margin-top: 5px;
+    color: #e2e8f0;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+
+.coach-schedule-meta {
+    display: grid;
+    gap: 3px;
+    margin-top: 5px;
+    color: #b8c0cc;
+    font-size: .75rem;
+}
+
+.coach-schedule-meta span {
+    font-weight: 600;
+}
+
+.coach-schedule-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.coach-schedule-actions form {
+    margin: 0;
+}
+
+.coach-schedule-empty {
+    color: #aeb7c2;
+}

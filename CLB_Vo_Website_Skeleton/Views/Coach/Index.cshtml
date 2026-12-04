@@ -9,7 +9,7 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
                 <h1 class="section-title mb-1" style="color: var(--gold);">Lịch dạy của tôi</h1>
-                <p class="text-muted mb-0">Chào HLV: <strong style="color:#fff">@coach?.FullName</strong></p>
+                <p class="text-muted mb-0">Chào HLV: <strong style="color:#fff">@(coach?.FullName ?? ViewBag.CoachDisplayName)</strong></p>
             </div>
             <a href="/portal" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Về trang cá nhân</a>
         </div>

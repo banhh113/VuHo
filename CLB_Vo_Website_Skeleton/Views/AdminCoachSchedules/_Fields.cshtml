@@ -1,0 +1,43 @@
+@model CLBVo.ViewModels.CoachScheduleInputModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label">Tên lớp</label>
+        <input asp-for="Name" class="form-control" maxlength="200" placeholder="Ví dụ: Boxing cơ bản" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="CoachUserId" class="form-label">HLV phụ trách</label>
+        <select asp-for="CoachUserId" asp-items="ViewBag.CoachOptions" class="form-select">
+            <option value="">-- Chọn HLV --</option>
+        </select>
+        <span asp-validation-for="CoachUserId" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="DayOfWeek" class="form-label">Ngày trong tuần</label>
+        <select asp-for="DayOfWeek" asp-items="ViewBag.DayOptions" class="form-select"></select>
+        <span asp-validation-for="DayOfWeek" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="StartTime" class="form-label">Giờ bắt đầu</label>
+        <input asp-for="StartTime" type="time" step="60" class="form-control" />
+        <span asp-validation-for="StartTime" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="EndTime" class="form-label">Giờ kết thúc</label>
+        <input asp-for="EndTime" type="time" step="60" class="form-control" />
+        <span asp-validation-for="EndTime" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Capacity" class="form-label">Sĩ số tối đa <span class="text-muted">(để trống nếu không giới hạn)</span></label>
+        <input asp-for="Capacity" type="number" min="1" max="500" inputmode="numeric" class="form-control" />
+        <span asp-validation-for="Capacity" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 d-flex align-items-end">
+        <label class="checkbox-label">
+            <input asp-for="IsActive" type="checkbox" />
+            Lịch đang hoạt động
+        </label>
+    </div>
+</div>

@@ -1,0 +1,31 @@
+@model CLBVo.ViewModels.CoachScheduleInputModel
+@{
+    ViewData["Title"] = "Thêm lịch dạy HLV";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="plus" size="24" /> Thêm lịch dạy HLV</h1>
+        <p class="admin-subtitle">Chọn ngày, khung giờ, lớp và tài khoản có role HLV.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại lịch tuần</a>
+</div>
+
+<div class="admin-form">
+    @if (ViewBag.CoachOptions == null || !((IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.CoachOptions).Any())
+    {
+        <div class="alert alert-warning">Chưa có tài khoản nào có role HLV để phân công.</div>
+    }
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <partial name="_Fields" model="Model" />
+        <div class="form-actions mt-4">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu lịch</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
