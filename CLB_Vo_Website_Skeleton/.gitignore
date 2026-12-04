@@ -24,5 +24,6 @@ Thumbs.db
 *.log
 
 # Cấu hình chứa khóa bí mật — KHÔNG commit
+appsettings.json
 appsettings.Development.json
 appsettings.Production.json

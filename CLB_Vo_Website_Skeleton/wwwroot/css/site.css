@@ -6751,15 +6751,22 @@ header.site-header nav.main-nav a.nav-link:active {
     font-size: 0.78rem;
 }
 
-/* 4. QUAN TRỌNG: Nếu màn hình nhỏ hơn 1200px (như laptop 13 inch, zoom 100%),
-   tự động ẩn menu ngang và chuyển sang nút Hamburger (3 gạch) */
-@media (max-width: 1200px) {
+/* Switch to the compact menu before the full navigation exceeds the header width. */
+@media (max-width: 1600px) {
     .main-nav {
-        display: none !important; /* Ẩn menu ngang */
+        display: none !important;
+    }
+    .header-actions {
+        margin-left: auto;
     }
     .menu-toggle {
-        display: flex !important; /* Hiện nút 3 gạch */
+        display: flex !important;
     }
+}
+
+.bank-qr-auto {
+    color: #e2e8f0;
+    font-weight: 600;
 }
 /* ============================================================
    MASTER RESPONSIVE FIX (Dành cho Mobile & Tablet)

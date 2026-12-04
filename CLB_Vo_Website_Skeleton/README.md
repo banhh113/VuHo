@@ -20,7 +20,7 @@ Dự án website quản lý câu lạc bộ võ thuật Vũ Hổ, cung cấp gi�
 
 ## 4. Hướng dẫn cài đặt
 1. Clone project về máy.
-2. Không lưu thông tin bí mật thật trong `appsettings.json`. Khi phát triển, cấu hình bằng User Secrets:
+2. Tạo `appsettings.json` cục bộ từ `appsettings.example.json` nếu file chưa có. `appsettings.json` bị Git bỏ qua; không commit file này hoặc lưu bí mật thật trong đó. Khi phát triển, cấu hình bằng User Secrets:
    ```bash
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=...;Database=...;User Id=...;Password=...;TrustServerCertificate=True"
    dotnet user-secrets set "CloudinarySettings:CloudName" "..."
