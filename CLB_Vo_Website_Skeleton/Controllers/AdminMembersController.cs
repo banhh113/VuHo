@@ -18,22 +18,32 @@ public class AdminMembersController : Controller
     private readonly AppDbContext _db;
     private readonly CloudinaryService _cloudinary;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly IAuditService _auditService;
 
-    public AdminMembersController(AppDbContext db, CloudinaryService cloudinary, UserManager<IdentityUser> userManager)
+    public AdminMembersController(AppDbContext db, CloudinaryService cloudinary, UserManager<IdentityUser> userManager, IAuditService auditService)
     {
         _db = db;
         _cloudinary = cloudinary;
         _userManager = userManager;
+        _auditService = auditService;
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? category)
+    public async Task<IActionResult> Index(string? category, string? keyword, int page = 1)
     {
-        var query = _db.Members.AsQueryable();
+        var query = _db.Members.AsNoTracking().AsQueryable();
         if (!string.IsNullOrEmpty(category)) query = query.Where(m => m.Category == category);
-        var members = await query.OrderBy(m => m.Id).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(keyword))
+            query = query.Where(m => m.FullName.Contains(keyword)
+                || m.Role.Contains(keyword)
+                || (m.Category != null && m.Category.Contains(keyword)));
+        var members = await PagedList<Member>.CreateAsync(query.OrderBy(m => m.Id), page, 10, HttpContext.RequestAborted);
 
         ViewBag.CategoryFilter = category;
+        ViewBag.Keyword = keyword;
+        ViewBag.Page = members.Page;
+        ViewBag.TotalPages = members.TotalPages;
+        ViewBag.TotalCount = members.TotalCount;
         ViewBag.CountAll = await _db.Members.CountAsync();
         ViewBag.CountBoxing = await _db.Members.CountAsync(m => m.Category == "Boxing");
         ViewBag.CountKickboxing = await _db.Members.CountAsync(m => m.Category == "Kickboxing");
@@ -88,6 +98,7 @@ public class AdminMembersController : Controller
 
             _db.Members.Add(member);
             await _db.SaveChangesAsync();
+            await _auditService.LogAsync("Create", "Member", member.Id.ToString(), "Tạo hội viên.");
 
             if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrEmpty(generatedPassword))
             {
@@ -166,6 +177,7 @@ public class AdminMembersController : Controller
             }
 
             await _db.SaveChangesAsync();
+            await _auditService.LogAsync("Update", "Member", existing.Id.ToString(), "Cập nhật thông tin hội viên.");
             TempData["Success"] = "Đã cập nhật thành viên.";
             return RedirectToAction(nameof(Edit), new { id });
         }
@@ -252,14 +264,11 @@ public class AdminMembersController : Controller
         var member = await _db.Members.FindAsync(id);
         if (member == null) return NotFound();
 
-        await _cloudinary.DeleteAsync(member.AvatarUrl);
-
-        var achievements = await _db.TournamentResults.Where(r => r.MemberId == id).ToListAsync();
-        _db.TournamentResults.RemoveRange(achievements);
-
-        _db.Members.Remove(member);
+        member.IsDeleted = true;
+        member.DeletedAt = TimeHelper.NowVN();
         await _db.SaveChangesAsync();
-        TempData["Success"] = "Đã xóa thành viên và thành tích liên quan.";
+        await _auditService.LogAsync("SoftDelete", "Member", member.Id.ToString(), "Đưa hội viên vào thùng rác.");
+        TempData["Success"] = "Đã chuyển thành viên vào thùng rác. Lịch sử được giữ nguyên.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -323,6 +332,7 @@ public class AdminMembersController : Controller
     public async Task<IActionResult> PauseRequests()
     {
         var requests = await _db.PauseRequests
+            .IgnoreQueryFilters()
             .Include(p => p.Member)
             .Include(p => p.MemberSubscription)
             .ThenInclude(s => s!.Package)

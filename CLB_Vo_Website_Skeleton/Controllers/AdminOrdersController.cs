@@ -2,6 +2,7 @@ using CLBVo.Data;
 using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,32 +18,51 @@ public class AdminOrdersController : Controller
 {
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly IAuditService _auditService;
 
-    public AdminOrdersController(AppDbContext db, UserManager<IdentityUser> userManager)
+    public AdminOrdersController(AppDbContext db, UserManager<IdentityUser> userManager, IAuditService auditService)
     {
         _db = db;
         _userManager = userManager;
+        _auditService = auditService;
     }
 
     // ==================== DANH SÁCH ĐƠN HÀNG ====================
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? status)
+    public async Task<IActionResult> Index(string? status, string? keyword, int page = 1)
     {
-        var query = _db.Orders.Include(o => o.Items).AsQueryable();
+        var query = _db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Include(o => o.Items).Include(o => o.Member).AsQueryable();
 
         if (!string.IsNullOrEmpty(status) && Enum.TryParse<OrderStatus>(status, out var st))
             query = query.Where(o => o.Status == st);
 
-        var orders = await query.OrderByDescending(o => o.CreatedAt).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var search = keyword.Trim();
+            if (int.TryParse(search, out var orderId))
+                query = query.Where(o => o.Id == orderId);
+            else
+                query = query.Where(o => o.Member != null && o.Member.FullName.Contains(search));
+        }
+
+        var orders = await PagedList<Order>.CreateAsync(
+            query.OrderByDescending(o => o.CreatedAt), page, 10, HttpContext.RequestAborted);
         
         ViewBag.StatusFilter = status;
+        ViewBag.Keyword = keyword;
+        ViewBag.Page = orders.Page;
+        ViewBag.TotalPages = orders.TotalPages;
+        ViewBag.TotalCount = orders.TotalCount;
         return View(orders);
     }
 
     [HttpGet("detail/{id}")]
     public async Task<IActionResult> Detail(int id)
     {
-        var order = await _db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id);
+        var order = await _db.Orders.IgnoreQueryFilters()
+            .Include(o => o.Items).Include(o => o.Member)
+            .FirstOrDefaultAsync(o => o.Id == id);
         if (order == null) return NotFound();
         return View(order);
     }
@@ -51,12 +71,34 @@ public class AdminOrdersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, OrderStatus status)
     {
-        var order = await _db.Orders.FindAsync(id);
-        if (order == null) return NotFound();
+        if (!ModelState.IsValid || !Enum.IsDefined(status))
+        {
+            TempData["Error"] = "Trạng thái đơn hàng không hợp lệ.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
 
-        order.Status = status;
-        await _db.SaveChangesAsync();
-        TempData["Success"] = "Đã cập nhật trạng thái đơn hàng.";
+        var result = await OrderStatusService.UpdateStatusAsync(_db, id, status);
+        switch (result)
+        {
+            case OrderStatusUpdateResult.NotFound:
+                return NotFound();
+            case OrderStatusUpdateResult.AlreadyCancelled:
+                TempData["Error"] = "Đơn đã hủy không thể chuyển sang trạng thái khác.";
+                break;
+            case OrderStatusUpdateResult.StockConflict:
+                TempData["Error"] = "Tồn kho vừa được cập nhật bởi thao tác khác. Trạng thái đơn chưa đổi; vui lòng thử lại.";
+                break;
+            case OrderStatusUpdateResult.InvalidTransition:
+                TempData["Error"] = "Không thể cập nhật trạng thái đơn hàng.";
+                break;
+            default:
+                await _auditService.LogAsync("UpdateStatus", "Order", id.ToString(),
+                    status == OrderStatus.Cancelled ? "Hủy đơn và hoàn kho." : $"Đổi trạng thái đơn thành {status}.");
+                TempData["Success"] = status == OrderStatus.Cancelled
+                    ? "Đã hủy đơn hàng và hoàn lại tồn kho."
+                    : "Đã cập nhật trạng thái đơn hàng.";
+                break;
+        }
         return RedirectToAction(nameof(Detail), new { id });
     }
 
@@ -86,12 +128,43 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
         return RedirectToAction(nameof(POS));
     }
 
-    var cartItems = JsonSerializer.Deserialize<List<CartItemDTO>>(cartData);
-    if (cartItems == null || !cartItems.Any())
+    List<CartItemDTO>? requestedItems;
+    try
+    {
+        requestedItems = JsonSerializer.Deserialize<List<CartItemDTO>>(cartData);
+    }
+    catch (JsonException)
     {
         TempData["Error"] = "Dữ liệu giỏ hàng không hợp lệ.";
         return RedirectToAction(nameof(POS));
     }
+
+    if (requestedItems == null || !requestedItems.Any())
+    {
+        TempData["Error"] = "Dữ liệu giỏ hàng không hợp lệ.";
+        return RedirectToAction(nameof(POS));
+    }
+
+    if (requestedItems.Any(item => item.ProductId <= 0 || item.Quantity <= 0))
+    {
+        TempData["Error"] = "Sản phẩm hoặc số lượng trong giỏ hàng không hợp lệ.";
+        return RedirectToAction(nameof(POS));
+    }
+
+    var groupedItems = requestedItems
+        .GroupBy(item => item.ProductId)
+        .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => (long)item.Quantity) })
+        .ToList();
+
+    if (groupedItems.Any(item => item.Quantity > int.MaxValue))
+    {
+        TempData["Error"] = "Tổng số lượng sản phẩm không hợp lệ.";
+        return RedirectToAction(nameof(POS));
+    }
+
+    var cartItems = groupedItems
+        .Select(item => new CartItemDTO { ProductId = item.ProductId, Quantity = (int)item.Quantity })
+        .ToList();
 
     var user = await _userManager.GetUserAsync(User);
 
@@ -113,10 +186,9 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
 
         foreach (var item in cartItems)
         {
-            if (item.Quantity <= 0) throw new Exception("Số lượng sản phẩm phải lớn hơn 0.");
-
             var product = await _db.Products.FindAsync(item.ProductId);
             if (product == null) throw new Exception($"Sản phẩm ID {item.ProductId} không tồn tại.");
+            if (!product.IsActive) throw new Exception($"Sản phẩm '{product.Name}' đã ngừng bán.");
             if (product.Stock < item.Quantity) throw new Exception($"Sản phẩm '{product.Name}' không đủ tồn kho (còn {product.Stock}).");
 
             product.Stock -= item.Quantity;

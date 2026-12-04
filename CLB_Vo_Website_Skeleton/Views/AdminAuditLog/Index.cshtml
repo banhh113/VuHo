@@ -1,0 +1,48 @@
+@model List<CLBVo.Models.AuditLog>
+@{
+    ViewData["Title"] = "Nhật ký hoạt động";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <h1><icon name="clipboard-list" size="24" /> Nhật ký hoạt động</h1>
+</div>
+<form method="get" class="admin-panel d-flex flex-wrap gap-3 align-items-end mb-3">
+    <div>
+        <label class="form-label" for="actionName">Thao tác</label>
+        <select id="actionName" name="actionName" class="form-select">
+            <option value="">Tất cả</option>
+            @foreach (var action in new[] { "Create", "Update", "Delete", "SoftDelete", "Restore", "UpdateStatus", "Confirm", "Reject", "ResetPassword", "ChangeRole", "Lock", "Unlock", "UpdatePermissions" })
+            {
+                <option value="@action" selected="@(ViewBag.ActionName as string == action)">@action</option>
+            }
+        </select>
+    </div>
+    <div><label class="form-label" for="keyword">Tìm kiếm</label><input id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" /></div>
+    <div><label class="form-label" for="fromDate">Từ ngày</label><input id="fromDate" name="fromDate" type="date" value="@ViewBag.FromDate" class="form-control" /></div>
+    <div><label class="form-label" for="toDate">Đến ngày</label><input id="toDate" name="toDate" type="date" value="@ViewBag.ToDate" class="form-control" /></div>
+    <button class="btn btn-primary" type="submit">Lọc</button>
+</form>
+<div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+        <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th><th>IP</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="6" class="text-center">Chưa có nhật ký phù hợp.</td></tr>
+        }
+        @foreach (var log in Model)
+        {
+            <tr>
+                <td>@log.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                <td>@(log.UserName ?? "Hệ thống")</td>
+                <td>@log.Action</td>
+                <td>@log.EntityType @log.EntityId</td>
+                <td>@log.Details</td>
+                <td>@log.Ip</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_Pagination" />

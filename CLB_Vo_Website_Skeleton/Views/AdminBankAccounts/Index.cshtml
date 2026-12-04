@@ -43,7 +43,7 @@
                     <td>
                         @if (!string.IsNullOrWhiteSpace(account.QrImageUrl))
                         {
-                            <img src="@account.QrImageUrl" alt="Mã QR @account.BankName" style="width:56px;height:56px;object-fit:contain;background:#fff;padding:3px;border-radius:4px" />
+                            <img src="@account.QrImageUrl" alt="Mã QR @account.BankName" class="img-fluid" loading="lazy" style="width:56px;height:56px;object-fit:contain;background:#fff;padding:3px;border-radius:4px" />
                         }
                         else
                         {

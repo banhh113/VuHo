@@ -24,9 +24,17 @@ public class AdminPostsController : Controller
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? keyword, int page = 1)
     {
-        var posts = await _db.Posts.OrderByDescending(p => p.CreatedAt).ToListAsync();
+        var query = _db.Posts.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(keyword))
+            query = query.Where(post => post.Title.Contains(keyword));
+        var posts = await PagedList<Post>.CreateAsync(
+            query.OrderByDescending(p => p.CreatedAt), page, 10, HttpContext.RequestAborted);
+        ViewBag.Keyword = keyword;
+        ViewBag.Page = posts.Page;
+        ViewBag.TotalPages = posts.TotalPages;
+        ViewBag.TotalCount = posts.TotalCount;
         return View(posts);
     }
 

@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Admin CLB Vũ Hổ</title>
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <link rel="manifest" href="~/manifest.json" />
+    <link rel="apple-touch-icon" href="~/images/logo.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,9 +33,9 @@
         bool CanAccess(string permissionKey) => currentUserIsAdmin || currentPermissions.Contains(permissionKey);
     }
 
-    <aside class="admin-sidebar">
+    <aside class="admin-sidebar" id="adminSidebar">
         <div class="admin-brand">
-            <img src="~/images/logo.png" alt="Logo" />
+            <img src="~/images/logo.png" alt="Logo" class="img-fluid" loading="eager" />
             <div>
                 <span>VŨ HỔ</span>
                 <small>Admin Panel</small>
@@ -45,6 +48,13 @@
                 <a asp-controller="Admin" asp-action="Index" class="admin-nav-item" data-tooltip="Dashboard">
                     <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span>
                     <span class="nav-label">Dashboard</span>
+                </a>
+            }
+            @if (CanAccess("dashboard") || CanAccess("training-management"))
+            {
+                <a asp-controller="AdminReports" asp-action="Index" class="admin-nav-item" data-tooltip="Báo cáo">
+                    <span class="nav-icon"><icon name="chart-line" size="20" /></span>
+                    <span class="nav-label">Báo cáo</span>
                 </a>
             }
 
@@ -154,6 +164,8 @@
                         {
                             <a asp-controller="AdminUsers" asp-action="Index" class="admin-nav-item">Quản lý Tài khoản Nhân viên</a>
                             <a asp-controller="AdminRolePermissions" asp-action="Index" class="admin-nav-item">Phân quyền chức năng</a>
+                            <a asp-controller="AdminAuditLog" asp-action="Index" class="admin-nav-item">Nhật ký hoạt động</a>
+                            <a asp-controller="AdminTrash" asp-action="Index" class="admin-nav-item">Thùng rác</a>
                         }
                         @if (CanAccess("club-settings"))
                         {
@@ -195,10 +207,11 @@
             </form>
         </div>
     </aside>
+    <button type="button" class="admin-sidebar-backdrop" aria-label="Đóng menu quản trị"></button>
 
     <div class="admin-main-wrapper">
         <header class="admin-topbar">
-            <button class="admin-toggle" onclick="document.querySelector('.admin-sidebar').classList.toggle('open')">
+            <button class="admin-toggle" type="button" aria-label="Mở menu quản trị" aria-controls="adminSidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px">
                     <line x1="3" y1="12" x2="21" y2="12"/>
                     <line x1="3" y1="6" x2="21" y2="6"/>
@@ -224,6 +237,37 @@
     </div>
 
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const sidebar = document.getElementById("adminSidebar");
+            const toggle = document.querySelector(".admin-toggle");
+            const backdrop = document.querySelector(".admin-sidebar-backdrop");
+
+            function setSidebarOpen(isOpen) {
+                sidebar.classList.toggle("open", isOpen);
+                document.body.classList.toggle("admin-menu-open", isOpen);
+                toggle.setAttribute("aria-expanded", String(isOpen));
+            }
+
+            toggle.addEventListener("click", function () {
+                setSidebarOpen(!sidebar.classList.contains("open"));
+            });
+            backdrop.addEventListener("click", function () {
+                setSidebarOpen(false);
+            });
+            sidebar.querySelectorAll("a").forEach(function (link) {
+                link.addEventListener("click", function () {
+                    setSidebarOpen(false);
+                });
+            });
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && sidebar.classList.contains("open")) {
+                    setSidebarOpen(false);
+                    toggle.focus();
+                }
+            });
+        });
+    </script>
     <!-- Nạp Bootstrap JS (Popper, Dropdown, Modal) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
     
@@ -255,7 +299,7 @@
         });
     </script>
 
-    @await RenderSectionAsync("Scripts", required: false)
     @await Html.PartialAsync("_ValidationScriptsPartial")
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -41,7 +41,7 @@
             @if (!string.IsNullOrWhiteSpace(Model.QrImageUrl))
             {
                 <div class="mb-2">
-                    <img src="@Model.QrImageUrl" alt="Mã QR tài khoản hiện tại" style="max-width:220px;max-height:220px;background:#fff;padding:8px;border-radius:8px" />
+                    <img src="@Model.QrImageUrl" alt="Mã QR tài khoản hiện tại" class="img-fluid" loading="lazy" style="max-width:220px;max-height:220px;background:#fff;padding:8px;border-radius:8px" />
                 </div>
                 <small class="form-text text-muted d-block mb-2">Đang dùng ảnh QR đã tải lên. Chọn ảnh mới để thay thế.</small>
             }

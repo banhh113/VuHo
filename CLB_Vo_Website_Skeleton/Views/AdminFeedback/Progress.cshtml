@@ -20,7 +20,7 @@
                 <div class="admin-panel d-flex align-items-center gap-3" style="transition:all 0.2s" onmouseover="this.style.borderColor='var(--gold)'" onmouseout="this.style.borderColor='var(--border)'">
                     @if (!string.IsNullOrEmpty(m.AvatarUrl))
                     {
-                        <img src="@m.AvatarUrl" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)" />
+                        <img src="@m.AvatarUrl" alt="@m.FullName" class="img-fluid" loading="lazy" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)" />
                     }
                     else
                     {

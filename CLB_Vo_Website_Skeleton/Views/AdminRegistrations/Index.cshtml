@@ -10,7 +10,7 @@
 <div class="admin-page-header">
     <div>
         <h1><icon name="inbox" size="24" /> Quản lý đăng ký tập</h1>
-        <p class="admin-subtitle">Tổng: @ViewBag.TotalCount đăng ký</p>
+        <p class="admin-subtitle">Tổng: @ViewBag.TotalRegistrations đăng ký</p>
     </div>
 </div>
 
@@ -22,7 +22,7 @@
 <!-- Status tabs -->
 <div class="filter-tabs">
     <a asp-action="Index" class="@(string.IsNullOrEmpty(statusFilter) ? "active" : "")">
-        Tất cả (@ViewBag.TotalCount)
+        Tất cả (@ViewBag.TotalRegistrations)
     </a>
     <a asp-action="Index" asp-route-status="New" class="@(statusFilter == "New" ? "active" : "")">
         <icon name="inbox" size="16" /> Mới (@ViewBag.CountNew)
@@ -72,6 +72,7 @@
 </form>
 
 <!-- Table -->
+<div class="table-responsive">
 <table class="admin-table">
     <thead>
         <tr>
@@ -136,3 +137,5 @@
         }
     </tbody>
 </table>
+</div>
+<partial name="_Pagination" />

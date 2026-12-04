@@ -17,19 +17,22 @@ public class ShopController : Controller
     private readonly AppDbContext _db;
     private readonly CartService _cart;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly IAuditService _auditService;
 
-    public ShopController(AppDbContext db, CartService cart, UserManager<IdentityUser> userManager)
+    public ShopController(
+        AppDbContext db, CartService cart, UserManager<IdentityUser> userManager, IAuditService auditService)
     {
         _db = db;
         _cart = cart;
         _userManager = userManager;
+        _auditService = auditService;
     }
 
     [HttpGet("")]
     [AllowAnonymous]
-    public async Task<IActionResult> Index(string? category, string? keyword)
+    public async Task<IActionResult> Index(string? category, string? keyword, int page = 1)
     {
-        var query = _db.Products.Include(p => p.Category).Where(p => p.IsActive).AsQueryable();
+        var query = _db.Products.AsNoTracking().Include(p => p.Category).Where(p => p.IsActive).AsQueryable();
 
         if (!string.IsNullOrEmpty(category))
             query = query.Where(p => p.Category!.Name == category);
@@ -37,11 +40,15 @@ public class ShopController : Controller
         if (!string.IsNullOrWhiteSpace(keyword))
             query = query.Where(p => p.Name.Contains(keyword));
 
-        var products = await query.OrderByDescending(p => p.Id).ToListAsync();
+        var products = await PagedList<Product>.CreateAsync(
+            query.OrderByDescending(p => p.Id), page, 12, HttpContext.RequestAborted);
         
         ViewBag.Categories = await _db.ProductCategories.Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToListAsync();
         ViewBag.CurrentCategory = category;
         ViewBag.Keyword = keyword;
+        ViewBag.Page = products.Page;
+        ViewBag.TotalPages = products.TotalPages;
+        ViewBag.TotalCount = products.TotalCount;
 
         return View(products);
     }
@@ -59,18 +66,45 @@ public class ShopController : Controller
 
     [HttpPost("them-vao-gio")]
     [Authorize] // Bắt buộc đăng nhập mới được thêm vào giỏ
-    public async Task<IActionResult> AddToCart(int productId, int quantity = 1)
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddToCart([Bind(Prefix = "")] AddToCartInputModel input)
     {
-        var product = await _db.Products.FindAsync(productId);
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Số lượng không hợp lệ.";
+            return RedirectToAction(nameof(Detail), new { id = input.ProductId });
+        }
+
+        var product = await _db.Products.FindAsync(input.ProductId);
         if (product == null || !product.IsActive) return NotFound();
 
         var cart = _cart.GetCart();
-        var item = cart.FirstOrDefault(c => c.ProductId == productId);
+        var item = cart.FirstOrDefault(c => c.ProductId == input.ProductId);
+
+        if (input.Quantity > product.Stock - (item?.Quantity ?? 0))
+        {
+            TempData["Error"] = $"Sản phẩm '{product.Name}' không đủ tồn kho.";
+            return RedirectToAction(nameof(Detail), new { id = input.ProductId });
+        }
 
         if (item != null)
-            item.Quantity += quantity;
+        {
+            item.Quantity += input.Quantity;
+            item.ProductName = product.Name;
+            item.ImageUrl = product.ImageUrl;
+            item.UnitPrice = product.Price;
+        }
         else
-            cart.Add(new CartItem { ProductId = product.Id, ProductName = product.Name, ImageUrl = product.ImageUrl, UnitPrice = product.Price, Quantity = quantity });
+        {
+            cart.Add(new CartItem
+            {
+                ProductId = product.Id,
+                ProductName = product.Name,
+                ImageUrl = product.ImageUrl,
+                UnitPrice = product.Price,
+                Quantity = input.Quantity
+            });
+        }
 
         _cart.SaveCart(cart);
         TempData["Success"] = "Đã thêm vào giỏ hàng.";
@@ -87,14 +121,36 @@ public class ShopController : Controller
 
     [HttpPost("cap-nhat-gio")]
     [Authorize]
-    public IActionResult UpdateCart(int productId, int quantity)
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateCart([Bind(Prefix = "")] CartQuantityInputModel input)
     {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Số lượng phải ít nhất là 1.";
+            return RedirectToAction(nameof(Cart));
+        }
+
         var cart = _cart.GetCart();
-        var item = cart.FirstOrDefault(c => c.ProductId == productId);
+        var item = cart.FirstOrDefault(c => c.ProductId == input.ProductId);
         if (item != null)
         {
-            if (quantity > 0) item.Quantity = quantity;
-            else cart.Remove(item);
+            var product = await _db.Products.FindAsync(input.ProductId);
+            if (product == null || !product.IsActive)
+            {
+                TempData["Error"] = "Sản phẩm không còn được bán.";
+                return RedirectToAction(nameof(Cart));
+            }
+
+            if (input.Quantity > product.Stock)
+            {
+                TempData["Error"] = $"Sản phẩm '{product.Name}' chỉ còn {product.Stock} trong kho.";
+                return RedirectToAction(nameof(Cart));
+            }
+
+            item.Quantity = input.Quantity;
+            item.ProductName = product.Name;
+            item.ImageUrl = product.ImageUrl;
+            item.UnitPrice = product.Price;
             _cart.SaveCart(cart);
         }
         return RedirectToAction(nameof(Cart));
@@ -102,8 +158,15 @@ public class ShopController : Controller
 
     [HttpPost("xoa-khoi-gio")]
     [Authorize]
+    [ValidateAntiForgeryToken]
     public IActionResult RemoveFromCart(int productId)
     {
+        if (!ModelState.IsValid || productId <= 0)
+        {
+            TempData["Error"] = "Sản phẩm không hợp lệ.";
+            return RedirectToAction(nameof(Cart));
+        }
+
         var cart = _cart.GetCart();
         cart.RemoveAll(c => c.ProductId == productId);
         _cart.SaveCart(cart);
@@ -121,14 +184,16 @@ public class ShopController : Controller
         return View(cart);
     }
 
-   // Tìm đến hàm PlaceOrder và thay thế bằng đoạn này:
 [HttpPost("dat-hang")]
 [Authorize]
 [ValidateAntiForgeryToken]
-public async Task<IActionResult> PlaceOrder(string paymentMethod, string? note)
+public async Task<IActionResult> PlaceOrder([Bind(Prefix = "")] CheckoutInputModel input)
 {
     var cart = _cart.GetCart();
     if (!cart.Any()) return RedirectToAction(nameof(Index));
+
+    if (!ModelState.IsValid)
+        return View("Checkout", cart);
 
     var user = await _userManager.GetUserAsync(User);
     if (user == null) return Challenge();
@@ -143,20 +208,28 @@ public async Task<IActionResult> PlaceOrder(string paymentMethod, string? note)
             CreatedByUserId = user.Id,
             MemberId = member?.Id,
             Status = OrderStatus.Pending,
-            PaymentMethod = paymentMethod ?? "Cash",
-            Note = note,
+            PaymentMethod = input.PaymentMethod,
+            Note = input.Note,
             TotalAmount = 0,
             Items = new List<OrderItem>()
         };
 
         decimal total = 0;
 
-        foreach (var item in cart)
+        foreach (var item in cart.GroupBy(item => item.ProductId).Select(group => new CartItem
+        {
+            ProductId = group.Key,
+            Quantity = group.Sum(item => item.Quantity)
+        }))
         {
             // BẢO MẬT: Lấy lại sản phẩm và giá từ DB, KHÔNG tin tưởng Session
             var product = await _db.Products.FindAsync(item.ProductId);
-            if (product == null || !product.IsActive) 
-                throw new Exception($"Sản phẩm '{item.ProductName}' đã ngừng bán.");
+            if (item.Quantity < 1)
+                throw new InvalidOperationException("Số lượng sản phẩm không hợp lệ.");
+            if (product == null)
+                throw new InvalidOperationException($"Sản phẩm ID {item.ProductId} không còn tồn tại.");
+            if (!product.IsActive)
+                throw new InvalidOperationException($"Sản phẩm '{product.Name}' đã ngừng bán.");
             
             if (product.Stock < item.Quantity) 
                 throw new Exception($"Sản phẩm '{product.Name}' chỉ còn {product.Stock} trong kho.");
@@ -216,18 +289,25 @@ public async Task<IActionResult> PlaceOrder(string paymentMethod, string? note)
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
-        var order = await _db.Orders.FirstOrDefaultAsync(o => o.Id == id && o.CreatedByUserId == user.Id);
-        if (order == null) return NotFound();
-
-        if (order.Status == OrderStatus.Pending)
+        var result = await OrderStatusService.UpdateStatusAsync(
+            _db, id, OrderStatus.Cancelled, user.Id, OrderStatus.Pending);
+        switch (result)
         {
-            order.Status = OrderStatus.Cancelled;
-            await _db.SaveChangesAsync();
-            TempData["Success"] = "Đã hủy đơn hàng.";
-        }
-        else
-        {
-            TempData["Error"] = "Chỉ có thể hủy đơn hàng đang chờ xử lý.";
+            case OrderStatusUpdateResult.NotFound:
+                return NotFound();
+            case OrderStatusUpdateResult.Updated:
+                await _auditService.LogAsync("UpdateStatus", "Order", id.ToString(), "Hội viên hủy đơn hàng.");
+                TempData["Success"] = "Đã hủy đơn hàng và hoàn lại tồn kho.";
+                break;
+            case OrderStatusUpdateResult.AlreadyCancelled:
+                TempData["Error"] = "Đơn hàng đã được hủy trước đó.";
+                break;
+            case OrderStatusUpdateResult.StockConflict:
+                TempData["Error"] = "Tồn kho vừa được cập nhật bởi thao tác khác. Vui lòng thử hủy lại.";
+                break;
+            default:
+                TempData["Error"] = "Chỉ có thể hủy đơn hàng đang chờ xử lý.";
+                break;
         }
 
         return RedirectToAction(nameof(MyOrders));

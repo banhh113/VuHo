@@ -14,6 +14,15 @@
     <div class="alert alert-success">@TempData["Success"]</div>
 }
 
+<form method="get" class="admin-panel d-flex flex-wrap gap-2 align-items-end mb-3">
+    <div class="flex-grow-1">
+        <label for="keyword" class="form-label">Tìm bài viết</label>
+        <input id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" />
+    </div>
+    <button class="btn btn-primary" type="submit">Tìm</button>
+</form>
+
+<div class="table-responsive">
 <table class="admin-table">
     <thead>
         <tr>
@@ -34,7 +43,7 @@
                 <td>
                     @if (!string.IsNullOrEmpty(p.ImageUrl))
                     {
-                        <img src="@p.ImageUrl" alt="" class="thumb" />
+                        <img src="@p.ImageUrl" alt="" class="thumb img-fluid" loading="lazy" />
                     }
                     else
                     {
@@ -58,3 +67,5 @@
         }
     </tbody>
 </table>
+</div>
+<partial name="_Pagination" />

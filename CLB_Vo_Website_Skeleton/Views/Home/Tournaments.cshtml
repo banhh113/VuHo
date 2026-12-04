@@ -56,7 +56,7 @@
                     <a asp-action="TournamentDetail" asp-route-id="@t.Id" class="tournament-card">
                         @if (!string.IsNullOrEmpty(t.ImageUrl))
                         {
-                            <img src="@CloudinaryUrl.Optimize(t.ImageUrl, 800)" alt="@t.Name" class="tournament-card-img" />
+                            <img src="@CloudinaryUrl.Optimize(t.ImageUrl, 800)" alt="@t.Name" class="tournament-card-img img-fluid" loading="lazy" />
                         }
                         <div class="tournament-card-body">
                             <div class="tournament-year">@t.Year</div>

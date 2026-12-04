@@ -1,6 +1,7 @@
 using CLBVo.Data;
 using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.Services;
 using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -15,11 +16,14 @@ public class AdminRolePermissionsController : Controller
 {
     private readonly AppDbContext _db;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IAuditService _auditService;
 
-    public AdminRolePermissionsController(AppDbContext db, RoleManager<IdentityRole> roleManager)
+    public AdminRolePermissionsController(
+        AppDbContext db, RoleManager<IdentityRole> roleManager, IAuditService auditService)
     {
         _db = db;
         _roleManager = roleManager;
+        _auditService = auditService;
     }
 
     [HttpGet("")]
@@ -74,6 +78,7 @@ public class AdminRolePermissionsController : Controller
         }));
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
+        await _auditService.LogAsync("UpdatePermissions", "Role", roleName, "Cập nhật quyền chức năng.");
 
         TempData["Success"] = $"Đã cập nhật chức năng cho role {roleName}.";
         return RedirectToAction(nameof(Index), new { roleName });

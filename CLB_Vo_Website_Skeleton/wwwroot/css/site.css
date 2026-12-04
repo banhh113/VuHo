@@ -6852,3 +6852,214 @@ header.site-header nav.main-nav a.nav-link:active {
     background: rgba(0,0,0,0.6);
     z-index: -1;
 }
+
+/* Global mobile-first sizing and overflow safeguards */
+html {
+    overflow-x: clip;
+}
+
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+body.admin-menu-open {
+    overflow: hidden;
+}
+
+img,
+video,
+iframe,
+canvas,
+svg {
+    max-width: 100%;
+}
+
+img {
+    height: auto;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+body select,
+body textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+}
+
+body .form-control-sm,
+body .form-select-sm {
+    font-size: 16px;
+}
+
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn,
+.btn-sm,
+.btn-cta,
+.btn-login-header,
+.admin-nav-item {
+    min-height: 44px;
+}
+
+.admin-toggle {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+}
+
+.dashboard-chart-container {
+    position: relative;
+    width: 100%;
+    height: 280px;
+}
+
+.member-qr-frame {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: min(88vw, 360px);
+    aspect-ratio: 1;
+    padding: 16px;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.member-qr-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.qr-camera-help {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid rgba(245, 197, 24, .35);
+    border-radius: 8px;
+    color: #e7d8a4;
+    font-size: .95rem;
+}
+
+.qr-scanner-reader {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.qr-scanner-reader video {
+    width: 100% !important;
+    height: auto !important;
+    object-fit: cover;
+}
+
+.admin-sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: rgba(0, 0, 0, .68);
+}
+
+.admin-sidebar.open ~ .admin-sidebar-backdrop {
+    display: block;
+}
+
+@media (max-width: 900px) {
+    .admin-sidebar .admin-nav-item::after {
+        display: none !important;
+    }
+
+    .dashboard-chart-container {
+        height: 240px;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .admin-sidebar {
+        width: 260px;
+        min-width: 260px;
+        max-width: 260px;
+        transform: translateX(-100%);
+        transition: transform .3s;
+    }
+
+    .admin-sidebar.open {
+        transform: translateX(0);
+    }
+
+    .admin-sidebar:hover {
+        box-shadow: none;
+        width: 260px;
+        min-width: 260px;
+        max-width: 260px;
+    }
+
+    .admin-main-wrapper,
+    .admin-sidebar:hover ~ .admin-main-wrapper {
+        margin-left: 0;
+    }
+
+    .admin-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .admin-sidebar .admin-brand div,
+    .admin-sidebar .admin-nav-item .nav-label,
+    .admin-sidebar .user-info,
+    .admin-sidebar .btn-logout .logout-label {
+        opacity: 1 !important;
+        transform: none !important;
+        pointer-events: auto !important;
+        display: block !important;
+    }
+
+    .admin-sidebar .btn-logout {
+        justify-content: flex-start;
+        padding: 12px 14px;
+        gap: 14px;
+    }
+
+    .admin-sidebar .admin-user {
+        justify-content: flex-start;
+        padding: 10px;
+        gap: 12px;
+    }
+
+    .admin-sidebar:not(:hover) .admin-user {
+        justify-content: flex-start;
+        padding: 10px;
+        gap: 12px;
+    }
+
+    .admin-sidebar:not(:hover) .btn-logout {
+        justify-content: flex-start;
+        padding: 12px 14px;
+        gap: 14px;
+    }
+
+    .admin-sidebar:not(:hover) .user-info,
+    .admin-sidebar:not(:hover) .btn-logout .logout-label {
+        display: block !important;
+        opacity: 1 !important;
+        transform: none !important;
+        pointer-events: auto !important;
+    }
+
+    .admin-sidebar .admin-nav-item::after {
+        display: none !important;
+    }
+}

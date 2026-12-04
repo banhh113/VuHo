@@ -33,7 +33,7 @@ else
         {
             <div class="gallery-admin-card">
                 <div class="gallery-admin-thumb">
-                    <img src="@img.ImageUrl" alt="@img.Title" loading="lazy" />
+                    <img src="@img.ImageUrl" alt="@img.Title" class="img-fluid" loading="lazy" />
                     <div class="gallery-admin-overlay">
                         <a asp-action="Edit" asp-route-id="@img.Id" class="gallery-admin-btn gallery-admin-edit" title="Sửa" aria-label="Sửa">
                             <icon name="pencil" size="16" />

@@ -54,24 +54,36 @@ public class CoachController : Controller
     }
 
     [HttpGet("class-detail/{id}")]
-    public async Task<IActionResult> ClassDetail(int id)
+    public async Task<IActionResult> ClassDetail(int id, DateTime? date)
     {
         var schedule = await _db.ClassSchedules.FindAsync(id);
         if (schedule == null) return NotFound();
 
-        // Lấy danh sách Võ sinh đã đặt chỗ cho lớp này trong tuần hiện tại
-        var today = TimeHelper.NowVN().Date;
-        var startOfWeek = today.AddDays(-(int)today.DayOfWeek + (int)DayOfWeek.Monday);
-
-        var bookings = await _db.ClassBookings
+        IQueryable<ClassBooking> bookingQuery = _db.ClassBookings
+            .IgnoreQueryFilters()
             .Include(b => b.Member)
-            .Where(b => b.ScheduleId == id
-                     && b.BookingDate >= startOfWeek
-                     && b.BookingDate < startOfWeek.AddDays(7)
-                     && b.Status == BookingStatus.Booked)
+            .Where(b => b.ScheduleId == id && b.Status == BookingStatus.Booked);
+        if (date.HasValue)
+        {
+            var selectedDate = date.Value.Date;
+            bookingQuery = bookingQuery.Where(b =>
+                b.BookingDate >= selectedDate && b.BookingDate < selectedDate.AddDays(1));
+            ViewBag.SelectedDate = selectedDate.ToString("yyyy-MM-dd");
+            ViewBag.BookingPeriod = $"ngày {selectedDate:dd/MM/yyyy}";
+        }
+        else
+        {
+            var today = TimeHelper.NowVN().Date;
+            var startOfWeek = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            bookingQuery = bookingQuery.Where(b =>
+                b.BookingDate >= startOfWeek && b.BookingDate < startOfWeek.AddDays(7));
+            ViewBag.SelectedDate = "";
+            ViewBag.BookingPeriod = "tuần này";
+        }
+
+        var bookings = await bookingQuery
             .OrderBy(b => b.BookingDate)
             .ToListAsync();
-
         ViewBag.Schedule = schedule;
         return View(bookings);
     }

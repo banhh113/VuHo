@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
 using CLBVo.Hubs;
+using CLBVo.Services;
 
 namespace CLBVo.Controllers;
 
@@ -15,11 +16,16 @@ public class RegistrationController : Controller
 {
     private readonly AppDbContext _db;
     private readonly IHubContext<NotificationHub> _hubContext;
+    private readonly IEmailService _emailService;
 
-    public RegistrationController(AppDbContext db, IHubContext<NotificationHub> hubContext)
+    public RegistrationController(
+        AppDbContext db,
+        IHubContext<NotificationHub> hubContext,
+        IEmailService emailService)
     {
         _db = db;
         _hubContext = hubContext;
+        _emailService = emailService;
     }
 
     private const string CaptchaAnswerKey = "RegCaptchaAnswer";
@@ -93,6 +99,17 @@ public class RegistrationController : Controller
         _db.Registrations.Add(reg);
         await _db.SaveChangesAsync();
 
+        if (!string.IsNullOrWhiteSpace(reg.Email))
+        {
+            await _emailService.SendEmailAsync(
+                reg.Email.Trim(),
+                "Xác nhận đăng ký tập thử - CLB Vũ Hổ",
+                $"Chào {reg.FullName},\n\n"
+                + "CLB Vũ Hổ đã nhận được đăng ký tập thử của bạn. Nhân viên sẽ liên hệ để tư vấn và sắp xếp lịch phù hợp.\n"
+                + $"Mã đăng ký của bạn: {reg.RegistrationCode}\n\n"
+                + "Cảm ơn bạn đã quan tâm đến CLB Vũ Hổ.");
+        }
+
         // === GỬI THÔNG BÁO CHO ADMIN/STAFF QUA SIGNALR ===
         try
         {
@@ -141,30 +158,27 @@ public class RegistrationController : Controller
     [HttpGet("tra-cuu")]
     public IActionResult Lookup()
     {
-        return View();
+        return View(new RegistrationLookupInputModel());
     }
 
     [HttpPost("tra-cuu")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("RegistrationPolicy")] 
-    public async Task<IActionResult> Lookup(string phone, string code)
+    public async Task<IActionResult> Lookup([Bind(Prefix = "")] RegistrationLookupInputModel model)
     {
-        if (string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(code))
-        {
-            ViewBag.Error = "Vui lòng nhập đầy đủ Số điện thoại và Mã đăng ký.";
-            return View();
-        }
+        if (!ModelState.IsValid)
+            return View(model);
 
-        var cleanPhone = phone.Trim().Replace(" ", "");
-        var cleanCode = code.Trim().ToUpper();
+        var cleanPhone = model.Phone.Trim().Replace(" ", "");
+        var cleanCode = model.Code.Trim().ToUpperInvariant();
 
         var reg = await _db.Registrations
             .FirstOrDefaultAsync(r => r.Phone.Replace(" ", "") == cleanPhone && r.RegistrationCode == cleanCode);
 
         if (reg == null)
         {
-            ViewBag.Error = "Không tìm thấy thông tin đăng ký phù hợp. Vui lòng kiểm tra lại SĐT và Mã.";
-            return View();
+            ModelState.AddModelError(string.Empty, "Không tìm thấy thông tin đăng ký phù hợp. Vui lòng kiểm tra lại SĐT và Mã.");
+            return View(model);
         }
 
         return View("LookupResult", reg);

@@ -1,4 +1,5 @@
 using CLBVo.ViewModels;
+using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -9,17 +10,103 @@ public class AccountController : Controller
 {
     private readonly SignInManager<IdentityUser> _signIn;
     private readonly UserManager<IdentityUser> _users;
+    private readonly IEmailService _emailService;
 
-    public AccountController(SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users)
+    public AccountController(
+        SignInManager<IdentityUser> signIn,
+        UserManager<IdentityUser> users,
+        IEmailService emailService)
     {
         _signIn = signIn;
         _users = users;
+        _emailService = emailService;
     }
 
     [HttpGet("/account/login")]
     public IActionResult Login(string? returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
+        return View();
+    }
+
+    [HttpGet("/account/forgot-password")]
+    public IActionResult ForgotPassword()
+    {
+        return View(new ForgotPasswordViewModel());
+    }
+
+    [HttpPost("/account/forgot-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var user = await _users.FindByEmailAsync(model.Email);
+        if (user?.Email != null)
+        {
+            var token = await _users.GeneratePasswordResetTokenAsync(user);
+            var resetUrl = Url.Action(
+                nameof(ResetPassword),
+                "Account",
+                new { email = user.Email, token },
+                Request.Scheme);
+
+            if (!string.IsNullOrWhiteSpace(resetUrl))
+            {
+                await _emailService.SendEmailAsync(
+                    user.Email,
+                    "Đặt lại mật khẩu - CLB Vũ Hổ",
+                    $"Bạn vừa yêu cầu đặt lại mật khẩu tài khoản CLB Vũ Hổ.\n\n"
+                    + $"Mở liên kết sau để tạo mật khẩu mới (liên kết có thời hạn):\n{resetUrl}\n\n"
+                    + "Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.");
+            }
+        }
+
+        return RedirectToAction(nameof(ForgotPasswordConfirmation));
+    }
+
+    [HttpGet("/account/forgot-password-confirmation")]
+    public IActionResult ForgotPasswordConfirmation()
+    {
+        return View();
+    }
+
+    [HttpGet("/account/reset-password")]
+    public IActionResult ResetPassword(string? email, string? token)
+    {
+        return View(new ResetPasswordViewModel
+        {
+            Email = email ?? "",
+            Token = token ?? ""
+        });
+    }
+
+    [HttpPost("/account/reset-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var user = await _users.FindByEmailAsync(model.Email);
+        if (user == null)
+        {
+            ModelState.AddModelError(string.Empty, "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+            return View(model);
+        }
+
+        var result = await _users.ResetPasswordAsync(user, model.Token, model.Password);
+        if (result.Succeeded)
+            return RedirectToAction(nameof(ResetPasswordConfirmation));
+
+        ModelState.AddModelError(string.Empty, "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+        return View(model);
+    }
+
+    [HttpGet("/account/reset-password-confirmation")]
+    public IActionResult ResetPasswordConfirmation()
+    {
         return View();
     }
 

@@ -1,0 +1,1654 @@
+﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+BEGIN
+    CREATE TABLE [__EFMigrationsHistory] (
+        [MigrationId] nvarchar(150) NOT NULL,
+        [ProductVersion] nvarchar(32) NOT NULL,
+        CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+    );
+END;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Achievements] (
+        [Id] int NOT NULL IDENTITY,
+        [Title] nvarchar(max) NOT NULL,
+        [Competition] nvarchar(max) NOT NULL,
+        [Medal] nvarchar(max) NOT NULL,
+        [Year] int NOT NULL,
+        CONSTRAINT [PK_Achievements] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [ClubInfos] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(max) NOT NULL,
+        [Description] nvarchar(max) NOT NULL,
+        [Address] nvarchar(max) NOT NULL,
+        [Phone] nvarchar(max) NOT NULL,
+        [Email] nvarchar(max) NOT NULL,
+        CONSTRAINT [PK_ClubInfos] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Events] (
+        [Id] int NOT NULL IDENTITY,
+        [Title] nvarchar(max) NOT NULL,
+        [EventDate] datetime2 NOT NULL,
+        [Location] nvarchar(max) NOT NULL,
+        [Description] nvarchar(max) NOT NULL,
+        [ImageUrl] nvarchar(max) NULL,
+        CONSTRAINT [PK_Events] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [GalleryImages] (
+        [Id] int NOT NULL IDENTITY,
+        [Title] nvarchar(max) NOT NULL,
+        [ImageUrl] nvarchar(max) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_GalleryImages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Members] (
+        [Id] int NOT NULL IDENTITY,
+        [FullName] nvarchar(max) NOT NULL,
+        [Role] nvarchar(max) NOT NULL,
+        [AvatarUrl] nvarchar(max) NULL,
+        [Description] nvarchar(max) NOT NULL,
+        CONSTRAINT [PK_Members] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    CREATE TABLE [Posts] (
+        [Id] int NOT NULL IDENTITY,
+        [Title] nvarchar(max) NOT NULL,
+        [Content] nvarchar(max) NOT NULL,
+        [ImageUrl] nvarchar(max) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Posts] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002202626_InitialCreate'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261002202626_InitialCreate', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetRoles] (
+        [Id] nvarchar(450) NOT NULL,
+        [Name] nvarchar(256) NULL,
+        [NormalizedName] nvarchar(256) NULL,
+        [ConcurrencyStamp] nvarchar(max) NULL,
+        CONSTRAINT [PK_AspNetRoles] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetUsers] (
+        [Id] nvarchar(450) NOT NULL,
+        [UserName] nvarchar(256) NULL,
+        [NormalizedUserName] nvarchar(256) NULL,
+        [Email] nvarchar(256) NULL,
+        [NormalizedEmail] nvarchar(256) NULL,
+        [EmailConfirmed] bit NOT NULL,
+        [PasswordHash] nvarchar(max) NULL,
+        [SecurityStamp] nvarchar(max) NULL,
+        [ConcurrencyStamp] nvarchar(max) NULL,
+        [PhoneNumber] nvarchar(max) NULL,
+        [PhoneNumberConfirmed] bit NOT NULL,
+        [TwoFactorEnabled] bit NOT NULL,
+        [LockoutEnd] datetimeoffset NULL,
+        [LockoutEnabled] bit NOT NULL,
+        [AccessFailedCount] int NOT NULL,
+        CONSTRAINT [PK_AspNetUsers] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetRoleClaims] (
+        [Id] int NOT NULL IDENTITY,
+        [RoleId] nvarchar(450) NOT NULL,
+        [ClaimType] nvarchar(max) NULL,
+        [ClaimValue] nvarchar(max) NULL,
+        CONSTRAINT [PK_AspNetRoleClaims] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AspNetRoleClaims_AspNetRoles_RoleId] FOREIGN KEY ([RoleId]) REFERENCES [AspNetRoles] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetUserClaims] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NOT NULL,
+        [ClaimType] nvarchar(max) NULL,
+        [ClaimValue] nvarchar(max) NULL,
+        CONSTRAINT [PK_AspNetUserClaims] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AspNetUserClaims_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetUserLogins] (
+        [LoginProvider] nvarchar(450) NOT NULL,
+        [ProviderKey] nvarchar(450) NOT NULL,
+        [ProviderDisplayName] nvarchar(max) NULL,
+        [UserId] nvarchar(450) NOT NULL,
+        CONSTRAINT [PK_AspNetUserLogins] PRIMARY KEY ([LoginProvider], [ProviderKey]),
+        CONSTRAINT [FK_AspNetUserLogins_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetUserRoles] (
+        [UserId] nvarchar(450) NOT NULL,
+        [RoleId] nvarchar(450) NOT NULL,
+        CONSTRAINT [PK_AspNetUserRoles] PRIMARY KEY ([UserId], [RoleId]),
+        CONSTRAINT [FK_AspNetUserRoles_AspNetRoles_RoleId] FOREIGN KEY ([RoleId]) REFERENCES [AspNetRoles] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_AspNetUserRoles_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE TABLE [AspNetUserTokens] (
+        [UserId] nvarchar(450) NOT NULL,
+        [LoginProvider] nvarchar(450) NOT NULL,
+        [Name] nvarchar(450) NOT NULL,
+        [Value] nvarchar(max) NULL,
+        CONSTRAINT [PK_AspNetUserTokens] PRIMARY KEY ([UserId], [LoginProvider], [Name]),
+        CONSTRAINT [FK_AspNetUserTokens_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE INDEX [IX_AspNetRoleClaims_RoleId] ON [AspNetRoleClaims] ([RoleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [RoleNameIndex] ON [AspNetRoles] ([NormalizedName]) WHERE [NormalizedName] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE INDEX [IX_AspNetUserClaims_UserId] ON [AspNetUserClaims] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE INDEX [IX_AspNetUserLogins_UserId] ON [AspNetUserLogins] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE INDEX [IX_AspNetUserRoles_RoleId] ON [AspNetUserRoles] ([RoleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    CREATE INDEX [EmailIndex] ON [AspNetUsers] ([NormalizedEmail]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UserNameIndex] ON [AspNetUsers] ([NormalizedUserName]) WHERE [NormalizedUserName] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261002212429_AddIdentity'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261002212429_AddIdentity', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    DECLARE @var nvarchar(max);
+    SELECT @var = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ClubInfos]') AND [c].[name] = N'Phone');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [ClubInfos] DROP CONSTRAINT ' + @var + ';');
+    ALTER TABLE [ClubInfos] ALTER COLUMN [Phone] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    DECLARE @var1 nvarchar(max);
+    SELECT @var1 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ClubInfos]') AND [c].[name] = N'Name');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [ClubInfos] DROP CONSTRAINT ' + @var1 + ';');
+    ALTER TABLE [ClubInfos] ALTER COLUMN [Name] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    DECLARE @var2 nvarchar(max);
+    SELECT @var2 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ClubInfos]') AND [c].[name] = N'Email');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [ClubInfos] DROP CONSTRAINT ' + @var2 + ';');
+    ALTER TABLE [ClubInfos] ALTER COLUMN [Email] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    DECLARE @var3 nvarchar(max);
+    SELECT @var3 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ClubInfos]') AND [c].[name] = N'Description');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [ClubInfos] DROP CONSTRAINT ' + @var3 + ';');
+    ALTER TABLE [ClubInfos] ALTER COLUMN [Description] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    DECLARE @var4 nvarchar(max);
+    SELECT @var4 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[ClubInfos]') AND [c].[name] = N'Address');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [ClubInfos] DROP CONSTRAINT ' + @var4 + ';');
+    ALTER TABLE [ClubInfos] ALTER COLUMN [Address] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    ALTER TABLE [ClubInfos] ADD [ImageUrl] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004211923_AddClubInfoImageUrl'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261004211923_AddClubInfoImageUrl', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004221108_AddOpeningHours'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261004221108_AddOpeningHours', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004225612_AddOpeningHoursV2'
+)
+BEGIN
+    ALTER TABLE [ClubInfos] ADD [OpeningHours] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261004225612_AddOpeningHoursV2'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261004225612_AddOpeningHoursV2', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261005112741_ExpandClubInfoFields'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261005112741_ExpandClubInfoFields', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006033936_AddRegistration'
+)
+BEGIN
+    DECLARE @var5 nvarchar(max);
+    SELECT @var5 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Members]') AND [c].[name] = N'Description');
+    IF @var5 IS NOT NULL EXEC(N'ALTER TABLE [Members] DROP CONSTRAINT ' + @var5 + ';');
+    ALTER TABLE [Members] ALTER COLUMN [Description] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006033936_AddRegistration'
+)
+BEGIN
+    CREATE TABLE [Registrations] (
+        [Id] int NOT NULL IDENTITY,
+        [FullName] nvarchar(max) NOT NULL,
+        [Phone] nvarchar(max) NOT NULL,
+        [Email] nvarchar(max) NULL,
+        [Age] int NULL,
+        [PreferredTime] nvarchar(max) NULL,
+        [Message] nvarchar(max) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [IsContacted] bit NOT NULL,
+        [AdminNote] nvarchar(max) NULL,
+        CONSTRAINT [PK_Registrations] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006033936_AddRegistration'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261006033936_AddRegistration', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006123648_AddMapUrls'
+)
+BEGIN
+    ALTER TABLE [ClubInfos] ADD [MapUrl1] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006123648_AddMapUrls'
+)
+BEGIN
+    ALTER TABLE [ClubInfos] ADD [MapUrl2] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006123648_AddMapUrls'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261006123648_AddMapUrls', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006124428_AddClubLocation'
+)
+BEGIN
+    CREATE TABLE [ClubLocations] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(max) NOT NULL,
+        [Address] nvarchar(max) NOT NULL,
+        [MapUrl] nvarchar(max) NULL,
+        [SortOrder] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_ClubLocations] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006124428_AddClubLocation'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261006124428_AddClubLocation', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006125715_RemoveMapUrls'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261006125715_RemoveMapUrls', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006140840_AddTimeSlotsV2'
+)
+BEGIN
+    CREATE TABLE [TimeSlots] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(max) NOT NULL,
+        [SortOrder] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_TimeSlots] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006140840_AddTimeSlotsV2'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261006140840_AddTimeSlotsV2', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [ConfirmedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [ContactedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [Experience] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [Status] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [TrialDate] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [UpdatedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261006184535_UpgradeRegistrationStatus'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261006184535_UpgradeRegistrationStatus', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007013151_AddTournamentTables'
+)
+BEGIN
+    CREATE TABLE [Tournaments] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(200) NOT NULL,
+        [Year] int NOT NULL,
+        [Location] nvarchar(200) NULL,
+        [StartDate] datetime2 NULL,
+        [EndDate] datetime2 NULL,
+        [Description] nvarchar(2000) NULL,
+        [ImageUrl] nvarchar(500) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Tournaments] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007013151_AddTournamentTables'
+)
+BEGIN
+    CREATE TABLE [TournamentResults] (
+        [Id] int NOT NULL IDENTITY,
+        [TournamentId] int NOT NULL,
+        [MemberId] int NULL,
+        [MemberName] nvarchar(150) NOT NULL,
+        [Medal] nvarchar(50) NOT NULL,
+        [Category] nvarchar(100) NULL,
+        [Note] nvarchar(500) NULL,
+        CONSTRAINT [PK_TournamentResults] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TournamentResults_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE SET NULL,
+        CONSTRAINT [FK_TournamentResults_Tournaments_TournamentId] FOREIGN KEY ([TournamentId]) REFERENCES [Tournaments] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007013151_AddTournamentTables'
+)
+BEGIN
+    CREATE INDEX [IX_TournamentResults_MemberId] ON [TournamentResults] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007013151_AddTournamentTables'
+)
+BEGIN
+    CREATE INDEX [IX_TournamentResults_TournamentId] ON [TournamentResults] ([TournamentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007013151_AddTournamentTables'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261007013151_AddTournamentTables', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007020050_TournamentNameNullable'
+)
+BEGIN
+    DECLARE @var6 nvarchar(max);
+    SELECT @var6 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[TournamentResults]') AND [c].[name] = N'TournamentId');
+    IF @var6 IS NOT NULL EXEC(N'ALTER TABLE [TournamentResults] DROP CONSTRAINT ' + @var6 + ';');
+    ALTER TABLE [TournamentResults] ALTER COLUMN [TournamentId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007020050_TournamentNameNullable'
+)
+BEGIN
+    ALTER TABLE [TournamentResults] ADD [TournamentNameText] nvarchar(200) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007020050_TournamentNameNullable'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261007020050_TournamentNameNullable', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007023617_AddMemberCategory'
+)
+BEGIN
+    DECLARE @var7 nvarchar(max);
+    SELECT @var7 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Members]') AND [c].[name] = N'Role');
+    IF @var7 IS NOT NULL EXEC(N'ALTER TABLE [Members] DROP CONSTRAINT ' + @var7 + ';');
+    ALTER TABLE [Members] ALTER COLUMN [Role] nvarchar(100) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007023617_AddMemberCategory'
+)
+BEGIN
+    DECLARE @var8 nvarchar(max);
+    SELECT @var8 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Members]') AND [c].[name] = N'FullName');
+    IF @var8 IS NOT NULL EXEC(N'ALTER TABLE [Members] DROP CONSTRAINT ' + @var8 + ';');
+    ALTER TABLE [Members] ALTER COLUMN [FullName] nvarchar(150) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007023617_AddMemberCategory'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [Category] nvarchar(50) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007023617_AddMemberCategory'
+)
+BEGIN
+
+                    UPDATE Members SET Category = 
+                        CASE
+                            WHEN Role LIKE N'%Huấn luyện%' 
+                              OR Role LIKE N'%HLV%' 
+                              OR Role LIKE N'%Coach%' 
+                              OR Role LIKE N'%Trợ giảng%' 
+                              OR Role LIKE N'%Giáo viên%'
+                                THEN N'HLV'
+                            WHEN Description LIKE N'%Kickboxing%' 
+                              OR Role LIKE N'%Kickboxing%'
+                                THEN N'Kickboxing'
+                            WHEN Description LIKE N'%Boxing%' 
+                              OR Role LIKE N'%Boxing%'
+                                THEN N'Boxing'
+                            ELSE N'Boxing'
+                        END
+                    WHERE Category IS NULL
+                
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261007023617_AddMemberCategory'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261007023617_AddMemberCategory', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261008191058_AddSocialLinks'
+)
+BEGIN
+    CREATE TABLE [SocialLinks] (
+        [Id] int NOT NULL IDENTITY,
+        [Platform] nvarchar(50) NOT NULL,
+        [Url] nvarchar(500) NOT NULL,
+        [DisplayName] nvarchar(100) NULL,
+        [SortOrder] int NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_SocialLinks] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261008191058_AddSocialLinks'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261008191058_AddSocialLinks', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261113030851_AddRegistrationCode'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [RegistrationCode] nvarchar(max) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261113030851_AddRegistrationCode'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261113030851_AddRegistrationCode', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261115201236_AddUserIdToMember'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261115201236_AddUserIdToMember', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261115202636_SyncDatabaseSchema'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [UserId] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261115202636_SyncDatabaseSchema'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261115202636_SyncDatabaseSchema', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE TABLE [Orders] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NULL,
+        [CreatedByUserId] nvarchar(max) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [Status] int NOT NULL,
+        [TotalAmount] decimal(18,0) NOT NULL,
+        [PaymentMethod] nvarchar(50) NOT NULL,
+        [Note] nvarchar(500) NULL,
+        CONSTRAINT [PK_Orders] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Orders_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE TABLE [ProductCategories] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(150) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_ProductCategories] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE TABLE [Products] (
+        [Id] int NOT NULL IDENTITY,
+        [CategoryId] int NOT NULL,
+        [Name] nvarchar(200) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [Price] decimal(18,0) NOT NULL,
+        [Stock] int NOT NULL,
+        [ImageUrl] nvarchar(500) NULL,
+        [IsActive] bit NOT NULL,
+        [RowVersion] rowversion NULL,
+        CONSTRAINT [PK_Products] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Products_ProductCategories_CategoryId] FOREIGN KEY ([CategoryId]) REFERENCES [ProductCategories] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE TABLE [OrderItems] (
+        [Id] int NOT NULL IDENTITY,
+        [OrderId] int NOT NULL,
+        [ProductId] int NOT NULL,
+        [ProductName] nvarchar(200) NOT NULL,
+        [UnitPrice] decimal(18,0) NOT NULL,
+        [Quantity] int NOT NULL,
+        CONSTRAINT [PK_OrderItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OrderItems_Orders_OrderId] FOREIGN KEY ([OrderId]) REFERENCES [Orders] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_OrderItems_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [Products] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE INDEX [IX_OrderItems_OrderId] ON [OrderItems] ([OrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE INDEX [IX_OrderItems_ProductId] ON [OrderItems] ([ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE INDEX [IX_Orders_MemberId] ON [Orders] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    CREATE INDEX [IX_Products_CategoryId] ON [Products] ([CategoryId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128165833_AddShopTables'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128165833_AddShopTables', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128173443_AddTrainingPackages'
+)
+BEGIN
+    CREATE TABLE [TrainingPackages] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(200) NOT NULL,
+        [SessionsPerWeek] nvarchar(100) NULL,
+        [PricePerMonth] decimal(18,0) NOT NULL,
+        [Benefits] nvarchar(max) NULL,
+        [Bonus3Months] nvarchar(max) NULL,
+        [Bonus6Months] nvarchar(max) NULL,
+        [Bonus12Months] nvarchar(max) NULL,
+        [IsActive] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_TrainingPackages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128173443_AddTrainingPackages'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128173443_AddTrainingPackages', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128174607_AddNotificationTable'
+)
+BEGIN
+    CREATE TABLE [Notifications] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] nvarchar(max) NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Body] nvarchar(1000) NOT NULL,
+        [Url] nvarchar(500) NULL,
+        [IsRead] bit NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_Notifications] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128174607_AddNotificationTable'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128174607_AddNotificationTable', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE TABLE [ClassSchedules] (
+        [Id] int NOT NULL IDENTITY,
+        [Name] nvarchar(200) NOT NULL,
+        [DayOfWeek] int NOT NULL,
+        [StartTime] time NOT NULL,
+        [EndTime] time NOT NULL,
+        [CoachName] nvarchar(150) NOT NULL,
+        [Capacity] int NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_ClassSchedules] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE TABLE [ClassBookings] (
+        [Id] int NOT NULL IDENTITY,
+        [ScheduleId] int NOT NULL,
+        [MemberId] int NOT NULL,
+        [BookingDate] datetime2 NOT NULL,
+        [Status] int NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_ClassBookings] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ClassBookings_ClassSchedules_ScheduleId] FOREIGN KEY ([ScheduleId]) REFERENCES [ClassSchedules] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ClassBookings_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE TABLE [AttendanceRecords] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NOT NULL,
+        [BookingId] int NULL,
+        [CheckInTime] datetime2 NOT NULL,
+        [Note] nvarchar(max) NULL,
+        CONSTRAINT [PK_AttendanceRecords] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AttendanceRecords_ClassBookings_BookingId] FOREIGN KEY ([BookingId]) REFERENCES [ClassBookings] ([Id]),
+        CONSTRAINT [FK_AttendanceRecords_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE INDEX [IX_AttendanceRecords_BookingId] ON [AttendanceRecords] ([BookingId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE INDEX [IX_AttendanceRecords_MemberId] ON [AttendanceRecords] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE INDEX [IX_ClassBookings_MemberId] ON [ClassBookings] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    CREATE INDEX [IX_ClassBookings_ScheduleId] ON [ClassBookings] ([ScheduleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128180422_AddBookingAndAttendance'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128180422_AddBookingAndAttendance', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128181701_AddFeedbackAndProgress'
+)
+BEGIN
+    CREATE TABLE [Feedbacks] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NOT NULL,
+        [ScheduleId] int NULL,
+        [CoachName] nvarchar(max) NULL,
+        [Rating] int NOT NULL,
+        [Comment] nvarchar(1000) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [Reply] nvarchar(1000) NULL,
+        [RepliedBy] nvarchar(max) NULL,
+        [RepliedAt] datetime2 NULL,
+        CONSTRAINT [PK_Feedbacks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Feedbacks_ClassSchedules_ScheduleId] FOREIGN KEY ([ScheduleId]) REFERENCES [ClassSchedules] ([Id]),
+        CONSTRAINT [FK_Feedbacks_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128181701_AddFeedbackAndProgress'
+)
+BEGIN
+    CREATE TABLE [ProgressNotes] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NOT NULL,
+        [CoachId] nvarchar(max) NOT NULL,
+        [CoachName] nvarchar(max) NOT NULL,
+        [Date] datetime2 NOT NULL,
+        [Note] nvarchar(1000) NOT NULL,
+        CONSTRAINT [PK_ProgressNotes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProgressNotes_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128181701_AddFeedbackAndProgress'
+)
+BEGIN
+    CREATE INDEX [IX_Feedbacks_MemberId] ON [Feedbacks] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128181701_AddFeedbackAndProgress'
+)
+BEGIN
+    CREATE INDEX [IX_Feedbacks_ScheduleId] ON [Feedbacks] ([ScheduleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128181701_AddFeedbackAndProgress'
+)
+BEGIN
+    CREATE INDEX [IX_ProgressNotes_MemberId] ON [ProgressNotes] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128181701_AddFeedbackAndProgress'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128181701_AddFeedbackAndProgress', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031509_AddMemberSubscriptionTable'
+)
+BEGIN
+    CREATE TABLE [MemberSubscriptions] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NOT NULL,
+        [PackageId] int NOT NULL,
+        [StartDate] datetime2 NOT NULL,
+        [EndDate] datetime2 NOT NULL,
+        [TotalSessions] int NOT NULL,
+        [RemainingSessions] int NOT NULL,
+        [PriceAtPurchase] decimal(18,0) NOT NULL,
+        [Status] int NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_MemberSubscriptions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MemberSubscriptions_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_MemberSubscriptions_TrainingPackages_PackageId] FOREIGN KEY ([PackageId]) REFERENCES [TrainingPackages] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031509_AddMemberSubscriptionTable'
+)
+BEGIN
+    CREATE INDEX [IX_MemberSubscriptions_MemberId] ON [MemberSubscriptions] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031509_AddMemberSubscriptionTable'
+)
+BEGIN
+    CREATE INDEX [IX_MemberSubscriptions_PackageId] ON [MemberSubscriptions] ([PackageId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031509_AddMemberSubscriptionTable'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202031509_AddMemberSubscriptionTable', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202032303_UpdateAttendanceRecordWithSubscription'
+)
+BEGIN
+    ALTER TABLE [AttendanceRecords] ADD [MemberSubscriptionId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202032303_UpdateAttendanceRecordWithSubscription'
+)
+BEGIN
+    CREATE INDEX [IX_AttendanceRecords_MemberSubscriptionId] ON [AttendanceRecords] ([MemberSubscriptionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202032303_UpdateAttendanceRecordWithSubscription'
+)
+BEGIN
+    ALTER TABLE [AttendanceRecords] ADD CONSTRAINT [FK_AttendanceRecords_MemberSubscriptions_MemberSubscriptionId] FOREIGN KEY ([MemberSubscriptionId]) REFERENCES [MemberSubscriptions] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202032303_UpdateAttendanceRecordWithSubscription'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202032303_UpdateAttendanceRecordWithSubscription', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202181926_UpgradeRegistrationWorkflow'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] DROP CONSTRAINT [FK_MemberSubscriptions_TrainingPackages_PackageId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202181926_UpgradeRegistrationWorkflow'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [ConvertedMemberId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202181926_UpgradeRegistrationWorkflow'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [HandledBy] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202181926_UpgradeRegistrationWorkflow'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] ADD CONSTRAINT [FK_MemberSubscriptions_TrainingPackages_PackageId] FOREIGN KEY ([PackageId]) REFERENCES [TrainingPackages] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202181926_UpgradeRegistrationWorkflow'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202181926_UpgradeRegistrationWorkflow', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204023902_AddPauseRequestTable'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204023902_AddPauseRequestTable', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE TABLE [BankAccounts] (
+        [Id] int NOT NULL IDENTITY,
+        [BankCode] nvarchar(20) NOT NULL,
+        [BankName] nvarchar(100) NOT NULL,
+        [AccountNumber] nvarchar(50) NOT NULL,
+        [AccountName] nvarchar(150) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_BankAccounts] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE TABLE [PackagePayments] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NULL,
+        [PackageId] int NULL,
+        [MemberName] nvarchar(150) NOT NULL,
+        [PackageName] nvarchar(200) NOT NULL,
+        [Amount] decimal(18,0) NOT NULL,
+        [ReferenceCode] nvarchar(20) NOT NULL,
+        [BankCode] nvarchar(20) NOT NULL,
+        [BankName] nvarchar(100) NOT NULL,
+        [AccountNumber] nvarchar(50) NOT NULL,
+        [AccountName] nvarchar(150) NOT NULL,
+        [Status] int NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [SubmittedAt] datetime2 NULL,
+        [ReviewedAt] datetime2 NULL,
+        [AdminNote] nvarchar(500) NULL,
+        CONSTRAINT [PK_PackagePayments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PackagePayments_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE SET NULL,
+        CONSTRAINT [FK_PackagePayments_TrainingPackages_PackageId] FOREIGN KEY ([PackageId]) REFERENCES [TrainingPackages] ([Id]) ON DELETE SET NULL
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE TABLE [PauseRequests] (
+        [Id] int NOT NULL IDENTITY,
+        [MemberId] int NOT NULL,
+        [MemberSubscriptionId] int NOT NULL,
+        [StartDate] datetime2 NOT NULL,
+        [EndDate] datetime2 NOT NULL,
+        [Reason] nvarchar(500) NOT NULL,
+        [Status] int NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [AdminNote] nvarchar(max) NULL,
+        CONSTRAINT [PK_PauseRequests] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_PauseRequests_MemberSubscriptions_MemberSubscriptionId] FOREIGN KEY ([MemberSubscriptionId]) REFERENCES [MemberSubscriptions] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_PauseRequests_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_BankAccounts_IsActive] ON [BankAccounts] ([IsActive]) WHERE [IsActive] = 1');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE INDEX [IX_PackagePayments_MemberId] ON [PackagePayments] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE INDEX [IX_PackagePayments_PackageId] ON [PackagePayments] ([PackageId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_PackagePayments_ReferenceCode] ON [PackagePayments] ([ReferenceCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE INDEX [IX_PauseRequests_MemberId] ON [PauseRequests] ([MemberId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    CREATE INDEX [IX_PauseRequests_MemberSubscriptionId] ON [PauseRequests] ([MemberSubscriptionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204034840_AddBankAccountsAndPackagePayments'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204034840_AddBankAccountsAndPackagePayments', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204201111_AddRolePermissions'
+)
+BEGIN
+    CREATE TABLE [RolePermissions] (
+        [RoleName] nvarchar(256) NOT NULL,
+        [PermissionKey] nvarchar(80) NOT NULL,
+        [IsEnabled] bit NOT NULL,
+        CONSTRAINT [PK_RolePermissions] PRIMARY KEY ([RoleName], [PermissionKey])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204201111_AddRolePermissions'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204201111_AddRolePermissions', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204202642_AddBankAccountQrImages'
+)
+BEGIN
+    ALTER TABLE [PackagePayments] ADD [QrImageUrl] nvarchar(1000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204202642_AddBankAccountQrImages'
+)
+BEGIN
+    ALTER TABLE [BankAccounts] ADD [QrImageUrl] nvarchar(1000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204202642_AddBankAccountQrImages'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204202642_AddBankAccountQrImages', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    ALTER TABLE [Products] ADD [DeletedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    ALTER TABLE [Products] ADD [IsDeleted] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [DeletedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [IsDeleted] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    CREATE TABLE [AuditLogs] (
+        [Id] bigint NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NULL,
+        [UserName] nvarchar(256) NULL,
+        [Action] nvarchar(100) NOT NULL,
+        [EntityType] nvarchar(100) NOT NULL,
+        [EntityId] nvarchar(100) NULL,
+        [Details] nvarchar(2000) NULL,
+        [Ip] nvarchar(45) NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_AuditLogs] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    CREATE INDEX [IX_AuditLogs_CreatedAt] ON [AuditLogs] ([CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204212701_AddAuditLogAndSoftDelete'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204212701_AddAuditLogAndSoftDelete', N'10.0.12');
+END;
+
+COMMIT;
+GO
+

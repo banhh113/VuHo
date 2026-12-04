@@ -1,0 +1,81 @@
+@model CLBVo.Models.Product
+@{
+    ViewData["Title"] = "Sửa Sản phẩm";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <h1>Sửa Sản phẩm</h1>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+<div class="admin-form">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="All" class="alert alert-error"></div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Name" class="form-label text-warning">Tên sản phẩm *</label>
+            <input asp-for="Name" class="form-control" required maxlength="200" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="CategoryId" class="form-label text-warning">Danh mục *</label>
+            <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select" required>
+                <option value="">-- Chọn danh mục --</option>
+            </select>
+            <span asp-validation-for="CategoryId" class="text-danger"></span>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Price" class="form-label text-warning">Giá bán (VNĐ) *</label>
+                    <input asp-for="Price" type="number" min="0" class="form-control" required />
+                    <span asp-validation-for="Price" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="Stock" class="form-label text-warning">Số lượng tồn kho *</label>
+                    <input asp-for="Stock" type="number" min="0" class="form-control" required />
+                    <span asp-validation-for="Stock" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Description" class="form-label text-warning">Mô tả</label>
+            <textarea asp-for="Description" class="form-control" rows="3" maxlength="1000"></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
+        </div>
+
+        <div class="form-group mb-3">
+            <label class="form-label text-warning">Ảnh hiện tại</label>
+            @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+            {
+                <div class="mb-2">
+                    <img src="@Model.ImageUrl" alt="@Model.Name" class="img-fluid img-thumbnail bg-dark" loading="lazy" style="max-width:220px;max-height:180px;object-fit:contain" />
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">Chưa có ảnh.</p>
+            }
+            <label for="imageFile" class="form-label text-warning">Chọn ảnh mới (nếu muốn thay)</label>
+            <input id="imageFile" type="file" name="imageFile" class="form-control" accept="image/*" />
+        </div>
+
+        <div class="form-group mb-4">
+            <label class="checkbox-label">
+                <input asp-for="IsActive" /> Hiển thị bán trên cửa hàng
+            </label>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu thay đổi</button>
+        </div>
+    </form>
+</div>

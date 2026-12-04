@@ -1,7 +1,8 @@
-@model List<CLBVo.Models.ProgressNote>
+@model CLBVo.ViewModels.MemberFeedbackInputModel
 @{
     ViewData["Title"] = "Tiến bộ & Đánh giá";
     var member = ViewBag.Member as CLBVo.Models.Member;
+    var notes = ViewBag.ProgressNotes as List<CLBVo.Models.ProgressNote> ?? new();
     var feedbacks = ViewBag.Feedbacks as List<CLBVo.Models.Feedback> ?? new();
 }
 
@@ -33,7 +34,7 @@
         <!-- Tabs -->
         <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="progress-tab" data-bs-toggle="tab" data-bs-target="#progress" type="button" role="tab">Nhận xét của HLV (@Model.Count)</button>
+                <button class="nav-link active" id="progress-tab" data-bs-toggle="tab" data-bs-target="#progress" type="button" role="tab">Nhận xét của HLV (@notes.Count)</button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="review-tab" data-bs-toggle="tab" data-bs-target="#review" type="button" role="tab">Đánh giá của tôi (@feedbacks.Count)</button>
@@ -43,7 +44,7 @@
         <div class="tab-content" id="myTabContent">
             <!-- TAB 1: TIẾN BỘ (TIMELINE) -->
             <div class="tab-pane fade show active" id="progress" role="tabpanel">
-                @if (!Model.Any())
+                @if (!notes.Any())
                 {
                     <div class="admin-panel text-center py-5">
                         <p class="text-muted">HLV chưa có nhận xét nào cho bạn.</p>
@@ -52,7 +53,7 @@
                 else
                 {
                     <div style="position:relative;padding-left:30px;border-left:2px solid var(--border)">
-                        @foreach (var note in Model)
+                        @foreach (var note in notes)
                         {
                             <div style="position:relative;margin-bottom:30px">
                                 <div style="position:absolute;left:-39px;top:0;width:16px;height:16px;border-radius:50%;background:var(--gold);border:3px solid #161616"></div>
@@ -76,28 +77,31 @@
                     <h3 style="color:var(--gold);font-size:1.1rem;margin-bottom:16px">Gửi đánh giá mới</h3>
                     <form asp-action="Send" method="post">
                         @Html.AntiForgeryToken()
-                        
+                        <div asp-validation-summary="All" class="alert alert-error"></div>
                         <div class="mb-3">
                             <label class="form-label text-warning">Đánh giá của bạn (số sao) *</label>
                             <div class="d-flex gap-2">
                                 @for (int i = 1; i <= 5; i++)
                                 {
                                     <label style="cursor:pointer;font-size:2rem;color:var(--gold)">
-                                        <input type="radio" name="rating" value="@i" required style="display:none" onchange="updateStars(@i)" />
+                                        <input asp-for="Rating" type="radio" value="@i" required style="display:none" onchange="updateStars(@i)" />
                                         <span id="star-@i" onclick="selectStar(@i)">★</span>
                                     </label>
                                 }
                             </div>
+                            <span asp-validation-for="Rating" class="text-danger"></span>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label text-warning">Đánh giá cho HLV nào? (Tùy chọn)</label>
-                            <input type="text" name="coachName" class="form-control" placeholder="VD: Thầy Vinh, Thầy Huấn..." />
+                            <input asp-for="CoachName" maxlength="100" class="form-control" placeholder="VD: Thầy Vinh, Thầy Huấn..." />
+                            <span asp-validation-for="CoachName" class="text-danger"></span>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label text-warning">Nhận xét của bạn</label>
-                            <textarea name="comment" rows="3" class="form-control" placeholder="Cảm nhận của bạn về buổi tập, HLV, cơ sở vật chất..."></textarea>
+                            <textarea asp-for="Comment" rows="3" maxlength="1000" class="form-control" placeholder="Cảm nhận của bạn về buổi tập, HLV, cơ sở vật chất..."></textarea>
+                            <span asp-validation-for="Comment" class="text-danger"></span>
                         </div>
 
                         <button type="submit" class="btn btn-primary"><icon name="send" size="16" /> Gửi đánh giá</button>
@@ -135,7 +139,7 @@
 @section Scripts {
     <script>
         function selectStar(val) {
-            document.querySelectorAll('input[name="rating"]').forEach((r, i) => {
+            document.querySelectorAll('input[name="Rating"]').forEach((r, i) => {
                 if (i + 1 === val) r.checked = true;
             });
             updateStars(val);

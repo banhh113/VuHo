@@ -9,12 +9,26 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
                 <h1 class="section-title mb-1" style="color: var(--gold);">@schedule?.Name</h1>
-                <p class="text-muted mb-0">Danh sách học viên đặt chỗ trong tuần này</p>
+                <p class="text-muted mb-0">Danh sách học viên đặt chỗ @ViewBag.BookingPeriod</p>
             </div>
             <a href="/coach" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
         </div>
 
+        <form method="get" class="admin-panel mb-4">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6 col-lg-4">
+                    <label for="date" class="form-label text-light">Xem danh sách theo ngày</label>
+                    <input id="date" name="date" type="date" class="form-control" value="@ViewBag.SelectedDate" />
+                </div>
+                <div class="col-12 col-md-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Xem ngày</button>
+                    <a href="/coach/class-detail/@schedule?.Id" class="btn btn-secondary">Tuần này</a>
+                </div>
+            </div>
+        </form>
+
         <div class="admin-panel">
+            <div class="table-responsive">
             <table class="table table-dark table-hover align-middle mb-0">
                 <thead>
                     <tr>
@@ -37,7 +51,7 @@
                                 <div class="d-flex align-items-center gap-2">
                                     @if (!string.IsNullOrEmpty(b.Member?.AvatarUrl))
                                     {
-                                        <img src="@b.Member.AvatarUrl" style="width:32px;height:32px;border-radius:50%;object-fit:cover" />
+                                        <img src="@b.Member.AvatarUrl" alt="@b.Member.FullName" class="img-fluid" loading="lazy" style="width:32px;height:32px;border-radius:50%;object-fit:cover" />
                                     }
                                     <strong style="color:#fff">@b.Member?.FullName</strong>
                                 </div>
@@ -49,6 +63,7 @@
                     }
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 </section>

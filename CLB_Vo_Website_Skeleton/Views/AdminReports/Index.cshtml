@@ -1,0 +1,218 @@
+@model CLBVo.Controllers.AdminReportsViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Báo cáo";
+    Layout = "_AdminLayout";
+    var start = Model.StartDate.ToString("yyyy-MM-dd");
+    var end = Model.EndDate.ToString("yyyy-MM-dd");
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Báo cáo hoạt động</h1>
+            <p class="text-muted mb-0">Thống kê doanh thu, sản phẩm, gia hạn, điểm danh và hội viên mới.</p>
+        </div>
+        <a class="btn btn-outline-secondary" asp-controller="Admin" asp-action="Index">Quay lại Dashboard</a>
+    </div>
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-warning" role="alert">
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(value => value.Errors))
+            {
+                <div>@error.ErrorMessage</div>
+            }
+        </div>
+    }
+
+    <form asp-controller="AdminReports" asp-action="Index" method="get" class="card card-body shadow-sm mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="startDate" class="form-label">Từ ngày</label>
+                <input id="startDate" name="startDate" type="date" class="form-control" value="@start" required />
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="endDate" class="form-label">Đến ngày</label>
+                <input id="endDate" name="endDate" type="date" class="form-control" value="@end" required />
+            </div>
+            <div class="col-12 col-lg-2">
+                <button type="submit" class="btn btn-primary w-100">Lọc báo cáo</button>
+            </div>
+            <div class="col-12 col-lg-4">
+                <div class="small text-muted">Tối đa 5 năm mỗi lần truy vấn; thời gian được tính theo giờ Việt Nam.</div>
+            </div>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6">
+            <div class="card h-100 shadow-sm"><div class="card-body">
+                <div class="small text-muted">Lượt điểm danh 7 ngày gần nhất (tính cả hôm nay)</div>
+                <div class="fs-3 fw-bold">@Model.AttendanceLast7Days.ToString("N0")</div>
+            </div></div>
+        </div>
+        <div class="col-12 col-sm-6">
+            <div class="card h-100 shadow-sm"><div class="card-body">
+                <div class="small text-muted">Lượt điểm danh 30 ngày gần nhất (tính cả hôm nay)</div>
+                <div class="fs-3 fw-bold">@Model.AttendanceLast30Days.ToString("N0")</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <section class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5">Doanh thu theo nguồn</h2>
+                    <p class="small text-muted">Chỉ tính thanh toán gói đã xác nhận và đơn hàng đã thanh toán/hoàn thành.</p>
+                    <div style="height:300px; position:relative"><canvas id="revenueChart" aria-label="Biểu đồ doanh thu theo nguồn"></canvas></div>
+                </div>
+            </section>
+        </div>
+        <div class="col-12 col-lg-6">
+            <section class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5">Top 5 sản phẩm bán chạy</h2>
+                    <p class="small text-muted">Xếp hạng theo số lượng bán từ đơn đã thanh toán/hoàn thành.</p>
+                    <div style="height:300px; position:relative"><canvas id="productsChart" aria-label="Biểu đồ top 5 sản phẩm"></canvas></div>
+                </div>
+            </section>
+        </div>
+        <div class="col-12 col-lg-6">
+            <section class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5">Tỷ lệ gia hạn gói</h2>
+                    <p class="small text-muted mb-1">Định nghĩa: trong các gói có ngày kết thúc thuộc khoảng lọc (không tính gói đã hủy), tỷ lệ gia hạn là số gói có gói mới của cùng hội viên bắt đầu từ ngày kết thúc đến hết 30 ngày sau đó, chia cho tổng số gói kết thúc.</p>
+                    <p class="small text-muted">Đạt điều kiện: @Model.RenewalCount / @Model.EndingSubscriptionCount gói.</p>
+                    <div style="height:220px; position:relative"><canvas id="renewalChart" aria-label="Biểu đồ tỷ lệ gia hạn gói tập"></canvas></div>
+                </div>
+            </section>
+        </div>
+        <div class="col-12">
+            <section class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5">Điểm danh 30 ngày gần nhất</h2>
+                    <p class="small text-muted">Theo ngày, tính cả hôm nay. Thống kê 7 ngày gần nhất được hiển thị phía trên.</p>
+                    <div style="height:300px; position:relative"><canvas id="attendanceChart" aria-label="Biểu đồ điểm danh gần đây"></canvas></div>
+                </div>
+            </section>
+        </div>
+        <div class="col-12">
+            <section class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5">Hội viên mới theo tháng</h2>
+                    <p class="small text-muted">Dữ liệu hiện có không lưu ngày tạo trực tiếp trên hồ sơ hội viên; thống kê này đếm hội viên được chuyển đổi từ đăng ký, theo ngày cập nhật trạng thái chuyển đổi (dự phòng ngày đăng ký nếu thiếu).</p>
+                    <div style="height:300px; position:relative"><canvas id="membersChart" aria-label="Biểu đồ hội viên mới mỗi tháng"></canvas></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <section class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Xuất dữ liệu CSV</h2>
+            <p class="small text-muted">Các tệp CSV dùng UTF-8 BOM để hiển thị đúng tiếng Việt trong bảng tính. Bộ lọc ngày áp dụng cho cả bốn tệp.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary" asp-controller="AdminReports" asp-action="ExportMonthlyRevenue" asp-route-startDate="@start" asp-route-endDate="@end">Doanh thu theo tháng</a>
+                <a class="btn btn-outline-primary" asp-controller="AdminReports" asp-action="ExportAttendance" asp-route-startDate="@start" asp-route-endDate="@end">Điểm danh</a>
+                <a class="btn btn-outline-primary" asp-controller="AdminReports" asp-action="ExportMembers" asp-route-startDate="@start" asp-route-endDate="@end">Hội viên mới</a>
+                <a class="btn btn-outline-primary" asp-controller="AdminReports" asp-action="ExportOrders" asp-route-startDate="@start" asp-route-endDate="@end">Đơn hàng</a>
+            </div>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        const chartData = {
+            revenueLabels: @Html.Raw(JsonSerializer.Serialize(Model.RevenueLabels)),
+            packageRevenue: @Html.Raw(JsonSerializer.Serialize(Model.PackageRevenue)),
+            storeRevenue: @Html.Raw(JsonSerializer.Serialize(Model.StoreRevenue)),
+            productNames: @Html.Raw(JsonSerializer.Serialize(Model.ProductNames)),
+            productQuantities: @Html.Raw(JsonSerializer.Serialize(Model.ProductQuantities)),
+            productRevenues: @Html.Raw(JsonSerializer.Serialize(Model.ProductRevenues)),
+            renewal: [@Model.RenewalCount, @Model.NonRenewalCount],
+            attendanceLabels: @Html.Raw(JsonSerializer.Serialize(Model.AttendanceLabels)),
+            attendanceValues: @Html.Raw(JsonSerializer.Serialize(Model.AttendanceValues)),
+            memberLabels: @Html.Raw(JsonSerializer.Serialize(Model.NewMemberLabels)),
+            memberCounts: @Html.Raw(JsonSerializer.Serialize(Model.NewMemberCounts))
+        };
+        const money = value => new Intl.NumberFormat('vi-VN').format(value) + ' đ';
+        const commonOptions = { responsive: true, maintainAspectRatio: false };
+
+        new Chart(document.getElementById('revenueChart'), {
+            type: 'bar',
+            data: {
+                labels: chartData.revenueLabels,
+                datasets: [
+                    { label: 'Gói tập', data: chartData.packageRevenue, backgroundColor: '#dc3545' },
+                    { label: 'Cửa hàng', data: chartData.storeRevenue, backgroundColor: '#0d6efd' }
+                ]
+            },
+            options: { ...commonOptions, scales: { y: { beginAtZero: true, ticks: { callback: value => money(value) } } } }
+        });
+
+        new Chart(document.getElementById('productsChart'), {
+            type: 'bar',
+            data: {
+                labels: chartData.productNames.length ? chartData.productNames : ['Chưa có dữ liệu'],
+                datasets: [{ label: 'Số lượng bán', data: chartData.productNames.length ? chartData.productQuantities : [0], backgroundColor: '#198754' }]
+            },
+            options: {
+                ...commonOptions,
+                indexAxis: 'y',
+                scales: { x: { beginAtZero: true } },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: context => `${context.raw} sản phẩm · ${money(chartData.productRevenues[context.dataIndex] || 0)}`
+                        }
+                    }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('renewalChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Đã gia hạn trong 30 ngày', 'Chưa ghi nhận gia hạn'],
+                datasets: [{ data: chartData.renewal, backgroundColor: ['#198754', '#ced4da'] }]
+            },
+            options: { ...commonOptions, plugins: { legend: { position: 'bottom' } } }
+        });
+
+        new Chart(document.getElementById('attendanceChart'), {
+            type: 'line',
+            data: {
+                labels: chartData.attendanceLabels,
+                datasets: [{
+                    label: 'Lượt điểm danh',
+                    data: chartData.attendanceValues,
+                    borderColor: '#6f42c1',
+                    backgroundColor: 'rgba(111, 66, 193, .15)',
+                    fill: true,
+                    tension: .25
+                }]
+            },
+            options: { ...commonOptions, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+
+        new Chart(document.getElementById('membersChart'), {
+            type: 'line',
+            data: {
+                labels: chartData.memberLabels,
+                datasets: [{
+                    label: 'Hội viên mới',
+                    data: chartData.memberCounts,
+                    borderColor: '#fd7e14',
+                    backgroundColor: 'rgba(253, 126, 20, .15)',
+                    fill: true,
+                    tension: .25
+                }]
+            },
+            options: { ...commonOptions, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+    </script>
+}

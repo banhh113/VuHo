@@ -1,0 +1,71 @@
+@model CLBVo.Models.TrainingPackage
+@{
+    ViewData["Title"] = "Sửa Gói tập";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <h1>Sửa Gói tập</h1>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+<div class="admin-form">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="All" class="alert alert-error"></div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Name" class="form-label text-warning">Tên gói *</label>
+            <input asp-for="Name" class="form-control" required maxlength="200" placeholder="VD: Gói Cơ Bản" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="SessionsPerWeek" class="form-label text-warning">Số buổi / tuần</label>
+            <input asp-for="SessionsPerWeek" class="form-control" maxlength="100" placeholder="VD: 3 buổi/tuần" />
+            <span asp-validation-for="SessionsPerWeek" class="text-danger"></span>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="PricePerMonth" class="form-label text-warning">Học phí (VNĐ) *</label>
+            <input asp-for="PricePerMonth" type="number" min="0" class="form-control" required />
+            <span asp-validation-for="PricePerMonth" class="text-danger"></span>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Benefits" class="form-label text-warning">Quyền lợi (Mỗi dòng 1 ý)</label>
+            <textarea asp-for="Benefits" class="form-control" rows="3" placeholder="VD: Tập luyện bài bản&#10;Hướng dẫn kỹ thuật cơ bản"></textarea>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Bonus3Months" class="form-label text-warning">Quà tặng 3 tháng</label>
+            <input asp-for="Bonus3Months" class="form-control" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="Bonus6Months" class="form-label text-warning">Quà tặng 6 tháng</label>
+            <input asp-for="Bonus6Months" class="form-control" />
+        </div>
+
+        <div class="form-group mb-4">
+            <label asp-for="Bonus12Months" class="form-label text-warning">Quà tặng 12 tháng</label>
+            <input asp-for="Bonus12Months" class="form-control" />
+        </div>
+
+        <div class="form-group mb-4 d-flex gap-4 align-items-center flex-wrap">
+            <label class="checkbox-label">
+                <input asp-for="IsActive" /> Hiển thị trên web
+            </label>
+            <div class="d-flex align-items-center gap-2">
+                <label asp-for="SortOrder" class="form-label text-warning mb-0">Thứ tự hiển thị:</label>
+                <input asp-for="SortOrder" type="number" class="form-control" style="width:100px" />
+                <span asp-validation-for="SortOrder" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu thay đổi</button>
+        </div>
+    </form>
+</div>

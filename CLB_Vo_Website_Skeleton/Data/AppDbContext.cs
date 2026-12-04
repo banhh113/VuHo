@@ -47,6 +47,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<PackagePayment> PackagePayments => Set<PackagePayment>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -138,5 +139,14 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
 
         modelBuilder.Entity<RolePermission>()
             .HasKey(permission => new { permission.RoleName, permission.PermissionKey });
+
+        modelBuilder.Entity<Member>()
+            .HasQueryFilter(member => !member.IsDeleted);
+
+        modelBuilder.Entity<Product>()
+            .HasQueryFilter(product => !product.IsDeleted);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => log.CreatedAt);
     }
 }

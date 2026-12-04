@@ -25,4 +25,8 @@ public class Member
 
     [MaxLength(50)]
     public string? Level { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public DateTime? DeletedAt { get; set; }
 }

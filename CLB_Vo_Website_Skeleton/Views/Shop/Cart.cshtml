@@ -1,0 +1,88 @@
+@model List<CLBVo.ViewModels.CartItem>
+@{
+    ViewData["Title"] = "Giỏ hàng";
+    var total = Model.Sum(item => item.Total);
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:1000px">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <h1 class="section-title mb-0">Giỏ hàng</h1>
+            <a href="/cua-hang" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Tiếp tục mua sắm</a>
+        </div>
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+
+        @if (!Model.Any())
+        {
+            <div class="admin-panel text-center py-5">
+                <p class="text-muted">Giỏ hàng đang trống.</p>
+                <a href="/cua-hang" class="btn btn-primary">Khám phá cửa hàng</a>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var item in Model)
+                {
+                    <div class="admin-panel">
+                        <div class="row g-3 align-items-center">
+                            <div class="col-4 col-md-2">
+                                @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                {
+                                    <img src="@item.ImageUrl" alt="@item.ProductName" class="img-fluid rounded" loading="lazy" style="width:120px;height:100px;object-fit:cover" />
+                                }
+                                else
+                                {
+                                    <div class="bg-dark rounded d-flex align-items-center justify-content-center text-muted" style="height:100px">
+                                        <icon name="image" size="24" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-8 col-md-4">
+                                <h2 class="h5 text-white">@item.ProductName</h2>
+                                <p class="mb-0" style="color:var(--gold)">@item.UnitPrice.ToString("N0") đ / sản phẩm</p>
+                            </div>
+                            <div class="col-7 col-md-3">
+                                <form asp-action="UpdateCart" method="post" class="d-flex gap-2 align-items-start">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="productId" value="@item.ProductId" />
+                                    <div>
+                                        <label for="quantity-@item.ProductId" class="form-label small text-muted">Số lượng</label>
+                                        <input id="quantity-@item.ProductId" name="quantity" type="number" value="@item.Quantity"
+                                               min="1" class="form-control" required data-val="true"
+                                               data-val-range="Số lượng phải ít nhất là 1."
+                                               data-val-range-min="1" data-val-range-max="2147483647" />
+                                    </div>
+                                    <span class="text-danger" data-valmsg-for="quantity" data-valmsg-replace="true"></span>
+                                    <button type="submit" class="btn btn-outline-warning mt-4" aria-label="Cập nhật số lượng">
+                                        <icon name="refresh-cw" size="16" />
+                                    </button>
+                                </form>
+                            </div>
+                            <div class="col-5 col-md-3 text-end">
+                                <strong class="d-block text-white mb-2">@item.Total.ToString("N0") đ</strong>
+                                <form asp-action="RemoveFromCart" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="productId" value="@item.ProductId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <icon name="trash-2" size="16" /> Xóa
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="admin-panel mt-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <span class="fs-5">Tổng tiền</span>
+                    <strong class="fs-4" style="color:var(--gold)">@total.ToString("N0") đ</strong>
+                </div>
+                <a href="/cua-hang/thanh-toan" class="btn btn-primary w-100 mt-3">Tiến hành thanh toán</a>
+            </div>
+        }
+    </div>
+</section>

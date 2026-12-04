@@ -1,0 +1,28 @@
+@model CLBVo.ViewModels.ProgressNoteInputModel
+
+<form asp-action="AddProgress" asp-route-memberId="@Model.MemberId" method="post">
+    @Html.AntiForgeryToken()
+
+    <div class="form-group mb-3">
+        <label asp-for="Note" class="form-label text-warning">Nội dung nhận xét *</label>
+        <textarea asp-for="Note" rows="5" class="form-control" required maxlength="1000"
+                  placeholder="VD: Hôm nay em đã tiến bộ rất nhiều ở kỹ thuật né đòn, cần cải thiện thêm sức bền..."></textarea>
+        <span asp-validation-for="Note" class="text-danger"></span>
+    </div>
+
+    <div class="form-group mb-4">
+        <label asp-for="NewLevel" class="form-label text-warning">Cập nhật trình độ mới (Tùy chọn)</label>
+        <select asp-for="NewLevel" class="form-select">
+            <option value="">-- Giữ nguyên --</option>
+            <option value="Cơ bản">Cơ bản</option>
+            <option value="Trung cấp">Trung cấp</option>
+            <option value="Nâng cao">Nâng cao</option>
+            <option value="VĐV tuyển">VĐV tuyển</option>
+        </select>
+        <span asp-validation-for="NewLevel" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">
+        <icon name="save" size="16" /> Lưu nhận xét
+    </button>
+</form>

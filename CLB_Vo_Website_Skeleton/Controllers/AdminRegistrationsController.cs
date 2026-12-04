@@ -2,6 +2,7 @@
 using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -16,17 +17,22 @@ public class AdminRegistrationsController : Controller
 {
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly IEmailService _emailService;
 
-    public AdminRegistrationsController(AppDbContext db, UserManager<IdentityUser> userManager)
+    public AdminRegistrationsController(
+        AppDbContext db,
+        UserManager<IdentityUser> userManager,
+        IEmailService emailService)
     {
         _db = db;
         _userManager = userManager;
+        _emailService = emailService;
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? status, string? keyword, DateTime? fromDate, DateTime? toDate)
+    public async Task<IActionResult> Index(string? status, string? keyword, DateTime? fromDate, DateTime? toDate, int page = 1)
     {
-        var query = _db.Registrations.AsQueryable();
+        var query = _db.Registrations.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrEmpty(status) && Enum.TryParse<RegistrationStatus>(status, out var st))
             query = query.Where(r => r.Status == st);
@@ -44,7 +50,8 @@ public class AdminRegistrationsController : Controller
             query = query.Where(r => r.CreatedAt <= endOfDay);
         }
 
-        var list = await query.OrderByDescending(r => r.CreatedAt).ToListAsync();
+        var list = await PagedList<Registration>.CreateAsync(
+            query.OrderByDescending(r => r.CreatedAt), page, 10, HttpContext.RequestAborted);
 
         ViewBag.StatusFilter = status;
         ViewBag.Keyword = keyword;
@@ -56,7 +63,10 @@ public class AdminRegistrationsController : Controller
         ViewBag.CountConfirmed = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.Confirmed);
         ViewBag.CountJoined = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.Joined);
         ViewBag.CountArchived = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.Archived);
-        ViewBag.TotalCount = await _db.Registrations.CountAsync();
+        ViewBag.TotalRegistrations = await _db.Registrations.CountAsync();
+        ViewBag.Page = list.Page;
+        ViewBag.TotalPages = list.TotalPages;
+        ViewBag.TotalCount = list.TotalCount;
 
         return View(list);
     }
@@ -126,7 +136,6 @@ public class AdminRegistrationsController : Controller
         
         await _db.SaveChangesAsync();
 
-        Console.WriteLine($"[INFO] ApproveMember: {email} | Pass: {defaultPassword}");
         TempData["Success"] = $"Thành công! Đã tạo tài khoản: {email}. Mật khẩu: {defaultPassword}";
 
         return RedirectToAction(nameof(Detail), new { id });
@@ -139,6 +148,10 @@ public class AdminRegistrationsController : Controller
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
         if (reg.Status == RegistrationStatus.Joined) return BadRequest("Không thể đổi trạng thái khi đã là Hội viên.");
+
+        var shouldSendTrialConfirmation = status == RegistrationStatus.Confirmed
+            && (reg.Status != RegistrationStatus.Confirmed
+                || (trialDate.HasValue && reg.TrialDate != trialDate));
 
         reg.Status = status;
         reg.UpdatedAt = TimeHelper.NowVN();
@@ -154,6 +167,21 @@ public class AdminRegistrationsController : Controller
             reg.TrialDate = trialDate;
 
         await _db.SaveChangesAsync();
+        if (shouldSendTrialConfirmation && !string.IsNullOrWhiteSpace(reg.Email))
+        {
+            var trialDateText = reg.TrialDate.HasValue
+                ? reg.TrialDate.Value.ToString("dd/MM/yyyy")
+                : "CLB sẽ liên hệ để thống nhất";
+            await _emailService.SendEmailAsync(
+                reg.Email.Trim(),
+                "Xác nhận lịch tập thử - CLB Vũ Hổ",
+                $"Chào {reg.FullName},\n\n"
+                + "CLB Vũ Hổ xác nhận đăng ký tập thử của bạn.\n"
+                + $"Ngày tập thử dự kiến: {trialDateText}\n"
+                + $"Mã đăng ký: {reg.RegistrationCode}\n\n"
+                + "Nếu cần thay đổi lịch, vui lòng liên hệ trực tiếp với CLB.");
+        }
+
         TempData["Success"] = "Đã cập nhật trạng thái và nhân viên phụ trách.";
         return RedirectToAction(nameof(Detail), new { id });
     }

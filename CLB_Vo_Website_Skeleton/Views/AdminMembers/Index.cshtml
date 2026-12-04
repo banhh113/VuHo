@@ -3,6 +3,7 @@
     ViewData["Title"] = "Quản lý thành viên";
     Layout = "_AdminLayout";
     var catFilter = ViewBag.CategoryFilter as string;
+    var keyword = ViewBag.Keyword as string;
 }
 
 <div class="admin-page-header">
@@ -17,6 +18,18 @@
 {
     <div class="alert alert-success">@TempData["Success"]</div>
 }
+
+<form method="get" class="admin-panel d-flex flex-wrap gap-2 align-items-end mb-3">
+    @if (!string.IsNullOrEmpty(catFilter))
+    {
+        <input type="hidden" name="category" value="@catFilter" />
+    }
+    <div class="flex-grow-1">
+        <label for="keyword" class="form-label">Tìm hội viên</label>
+        <input id="keyword" name="keyword" value="@keyword" class="form-control" placeholder="Họ tên, vai trò hoặc nhóm" />
+    </div>
+    <button class="btn btn-primary" type="submit">Tìm</button>
+</form>
 
 <!-- Filter tabs -->
 <div class="filter-tabs">
@@ -37,6 +50,7 @@
     </a>
 </div>
 
+<div class="table-responsive">
 <table class="admin-table">
     <thead>
         <tr>
@@ -80,7 +94,7 @@
                     @if (!string.IsNullOrEmpty(m.AvatarUrl))
                     {
                         <img src="@m.AvatarUrl" alt="@m.FullName"
-                             class="thumb" style="border-radius:50%" />
+                             class="thumb img-fluid" loading="lazy" style="border-radius:50%" />
                     }
                     else
                     {
@@ -108,26 +122,20 @@
                     </small>
                 </td>
                 <td class="actions">
-    <a asp-action="AssignPackage" asp-route-memberId="@m.Id" class="btn-sm btn-edit" style="background:#10b981;color:#fff;border-color:#10b981" title="Gán gói tập">
-        <icon name="package" size="16" />
-    </a>
-    <a asp-action="Edit" asp-route-id="@m.Id" class="btn-sm btn-edit">
-        <span class="icon"><icon name="pencil" size="16" /></span>
-        <span>Sửa</span>
-    </a>
-    <!-- ... giữ nguyên nút Xóa ... -->
-</td>
-                <td class="actions">
+                    <a asp-action="AssignPackage" asp-route-memberId="@m.Id" class="btn-sm btn-edit"
+                       style="background:#10b981;color:#fff;border-color:#10b981" title="Gán gói tập">
+                        <icon name="package" size="16" />
+                    </a>
                     <a asp-action="Edit" asp-route-id="@m.Id" class="btn-sm btn-edit">
                         <span class="icon"><icon name="pencil" size="16" /></span>
                         <span>Sửa</span>
                     </a>
                     <form asp-action="Delete" asp-route-id="@m.Id" method="post"
-                          onsubmit="return confirm('Xóa thành viên này?');">
+                          onsubmit="return confirm('Chuyển thành viên này vào thùng rác?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-sm btn-delete">
                             <span class="icon"><icon name="trash-2" size="16" /></span>
-                            <span>Xóa</span>
+                            <span>Thùng rác</span>
                         </button>
                     </form>
                     
@@ -136,3 +144,5 @@
         }
     </tbody>
 </table>
+</div>
+<partial name="_Pagination" />

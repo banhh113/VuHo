@@ -75,10 +75,10 @@
 
         <div class="hero-right">
             <div class="hero-media">
-                <img src="~/images/hero.png" alt="CLB Vũ Hổ" loading="eager"
+                <img src="~/images/hero.png" alt="CLB Vũ Hổ" class="img-fluid" loading="eager"
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
                 <div class="hero-media-fallback" style="display:none">
-                    <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="hero-logo-huge" />
+                    <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="hero-logo-huge img-fluid" loading="eager" />
                 </div>
                 <div class="hero-media-glow"></div>
             </div>
@@ -261,7 +261,7 @@
 
             <div class="sports-cards">
                 <a href="#boxing" class="sport-card">
-                    <img src="~/images/boxing.jpg" alt="Boxing" loading="lazy"
+                    <img src="~/images/boxing.jpg" alt="Boxing" class="img-fluid" loading="lazy"
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
                     <div class="sport-fallback sport-boxing" style="display:none">BOXING</div>
                     <div class="sport-overlay">
@@ -271,7 +271,7 @@
                 </a>
 
                 <a href="#kickboxing" class="sport-card">
-                    <img src="~/images/kickboxing.jpg" alt="Kickboxing" loading="lazy"
+                    <img src="~/images/kickboxing.jpg" alt="Kickboxing" class="img-fluid" loading="lazy"
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
                     <div class="sport-fallback sport-kickboxing" style="display:none">KICKBOXING</div>
                     <div class="sport-overlay">
@@ -297,12 +297,12 @@
         <div class="reveal">
             @if (!string.IsNullOrEmpty(Model.ClubInfo?.ImageUrl))
             {
-                <img src="@CloudinaryUrl.Optimize(Model.ClubInfo.ImageUrl, 800)" alt="CLB Vũ Hổ" class="about-image" />
+                <img src="@CloudinaryUrl.Optimize(Model.ClubInfo.ImageUrl, 800)" alt="CLB Vũ Hổ" class="about-image img-fluid" loading="lazy" />
             }
             else
             {
                 <div class="about-image about-image-fallback">
-                    <img src="~/images/logo.png" alt="CLB Vũ Hổ" />
+                    <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="img-fluid" loading="lazy" />
                 </div>
             }
         </div>
@@ -327,7 +327,7 @@
                             @if (!string.IsNullOrEmpty(post.ImageUrl))
                             {
                                 <a href="@CloudinaryUrl.Optimize(post.ImageUrl)" class="glightbox" data-gallery="posts" data-title="@post.Title" aria-label="@post.Title">
-                                    <img src="@CloudinaryUrl.Optimize(post.ImageUrl, 800)" alt="@post.Title" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(post.ImageUrl, 800)" alt="@post.Title" class="img-fluid" loading="lazy" />
                                 </a>
                             }
                             else
@@ -399,7 +399,7 @@
                             <div class="avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" class="img-fluid" loading="lazy" />
                                 }
                                 else
                                 {
@@ -437,7 +437,7 @@
                             <div class="avatar assistant-avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" class="img-fluid" loading="lazy" />
                                 }
                                 else
                                 {
@@ -471,7 +471,7 @@
                             <div class="avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" class="img-fluid" loading="lazy" />
                                 }
                                 else
                                 {
@@ -509,7 +509,7 @@
                             <div class="avatar">
                                 @if (!string.IsNullOrEmpty(m.AvatarUrl))
                                 {
-                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" loading="lazy" />
+                                    <img src="@CloudinaryUrl.Optimize(m.AvatarUrl, 800)" alt="@m.FullName" class="img-fluid" loading="lazy" />
                                 }
                                 else
                                 {
@@ -627,13 +627,13 @@
                        class="glightbox gallery-hero-img"
                        data-gallery="clb-gallery"
                        data-title="@featuredImg.Title" aria-label="@featuredImg.Title">
-                        <img src="@CloudinaryUrl.Optimize(featuredImg.ImageUrl, 800)" alt="@featuredImg.Title" />
+                        <img src="@CloudinaryUrl.Optimize(featuredImg.ImageUrl, 800)" alt="@featuredImg.Title" class="img-fluid" loading="lazy" />
                     </a>
                 }
                 else
                 {
                     <div class="gallery-hero-img gallery-hero-empty">
-                        <img src="~/images/logo.png" alt="CLB Vũ Hổ" />
+                        <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="img-fluid" loading="lazy" />
                     </div>
                 }
             </div>
@@ -668,7 +668,7 @@
                        data-gallery="clb-gallery"
                        data-title="@img.Title" aria-label="@img.Title"
                        data-description="@img.Title">
-                        <img src="@CloudinaryUrl.Optimize(img.ImageUrl, 800)" alt="@img.Title" loading="lazy" />
+                        <img src="@CloudinaryUrl.Optimize(img.ImageUrl, 800)" alt="@img.Title" class="img-fluid" loading="lazy" />
                         <div class="gallery-card-overlay">
                             <h4 class="gallery-card-title">@img.Title</h4>
                         </div>

@@ -2,10 +2,12 @@ using CLBVo.Data;
 using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace CLBVo.Controllers;
 
@@ -54,6 +56,194 @@ public class MemberPortalController : Controller
         return View(member);
     }
 
+    [HttpGet("booking")]
+    public async Task<IActionResult> Booking(DateTime? date)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
+        if (member == null) return NotFound();
+
+        var today = TimeHelper.NowVN().Date;
+        var selectedDate = date?.Date ?? today;
+        if (selectedDate < today)
+        {
+            TempData["Error"] = "Bạn chỉ có thể xem lịch tập từ hôm nay trở đi.";
+            selectedDate = today;
+        }
+
+        var schedules = await _db.ClassSchedules
+            .Where(schedule => schedule.IsActive && schedule.DayOfWeek == selectedDate.DayOfWeek)
+            .OrderBy(schedule => schedule.StartTime)
+            .ToListAsync();
+
+        var scheduleIds = schedules.Select(schedule => schedule.Id).ToList();
+        var bookings = scheduleIds.Count == 0
+            ? new List<ClassBooking>()
+            : await _db.ClassBookings
+                .Include(booking => booking.Schedule)
+                .Where(booking => scheduleIds.Contains(booking.ScheduleId)
+                    && booking.BookingDate >= selectedDate
+                    && booking.BookingDate < selectedDate.AddDays(1)
+                    && booking.Status == BookingStatus.Booked)
+                .ToListAsync();
+
+        var bookedCounts = bookings
+            .GroupBy(booking => booking.ScheduleId)
+            .ToDictionary(group => group.Key, group => group.Count());
+        var activeBookingIds = bookings
+            .Where(booking => booking.MemberId == member.Id)
+            .Select(booking => booking.ScheduleId)
+            .ToHashSet();
+        var memberBookings = await _db.ClassBookings
+            .Include(booking => booking.Schedule)
+            .Where(booking => booking.MemberId == member.Id
+                && booking.BookingDate >= selectedDate
+                && booking.BookingDate < selectedDate.AddDays(1)
+                && booking.Status == BookingStatus.Booked)
+            .OrderBy(booking => booking.Schedule!.StartTime)
+            .ToListAsync();
+        var hasActiveSubscription = await _db.MemberSubscriptions.AnyAsync(subscription =>
+            subscription.MemberId == member.Id
+            && subscription.Status == SubscriptionStatus.Active
+            && subscription.RemainingSessions > 0
+            && subscription.StartDate < selectedDate.AddDays(1)
+            && subscription.EndDate >= selectedDate);
+
+        var model = new MemberClassBookingViewModel
+        {
+            SelectedDate = selectedDate,
+            HasActiveSubscription = hasActiveSubscription,
+            Schedules = schedules.Select(schedule =>
+            {
+                var bookedCount = bookedCounts.TryGetValue(schedule.Id, out var count) ? count : 0;
+                var isBooked = activeBookingIds.Contains(schedule.Id);
+                return new ClassScheduleBookingOption
+                {
+                    Schedule = schedule,
+                    BookedCount = bookedCount,
+                    IsBookedByMember = isBooked,
+                    CanBook = hasActiveSubscription
+                        && !isBooked
+                        && (!schedule.Capacity.HasValue || bookedCount < schedule.Capacity.Value)
+                };
+            }).ToList(),
+            ActiveBookings = memberBookings
+        };
+
+        return View(model);
+    }
+
+    [HttpPost("booking")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BookClass(int scheduleId, DateTime bookingDate)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
+        if (member == null) return NotFound();
+
+        var selectedDate = bookingDate.Date;
+        if (selectedDate < TimeHelper.NowVN().Date)
+        {
+            TempData["Error"] = "Không thể đặt chỗ cho ngày đã qua.";
+            return RedirectToAction(nameof(Booking), new { date = selectedDate.ToString("yyyy-MM-dd") });
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
+        // Lock the recurring schedule row so concurrent bookings for its sessions serialize.
+        var schedule = await _db.ClassSchedules
+            .FromSqlInterpolated($"SELECT * FROM [ClassSchedules] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {scheduleId}")
+            .AsNoTracking()
+            .FirstOrDefaultAsync();
+
+        if (schedule == null || !schedule.IsActive || schedule.DayOfWeek != selectedDate.DayOfWeek)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Lịch tập không tồn tại hoặc không diễn ra vào ngày đã chọn.";
+            return RedirectToAction(nameof(Booking), new { date = selectedDate.ToString("yyyy-MM-dd") });
+        }
+
+        var hasActiveSubscription = await _db.MemberSubscriptions.AnyAsync(subscription =>
+            subscription.MemberId == member.Id
+            && subscription.Status == SubscriptionStatus.Active
+            && subscription.RemainingSessions > 0
+            && subscription.StartDate < selectedDate.AddDays(1)
+            && subscription.EndDate >= selectedDate);
+        if (!hasActiveSubscription)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Bạn cần có gói tập đang hoạt động và còn buổi trong ngày đã chọn để đặt chỗ.";
+            return RedirectToAction(nameof(Booking), new { date = selectedDate.ToString("yyyy-MM-dd") });
+        }
+
+        var alreadyBooked = await _db.ClassBookings.AnyAsync(booking =>
+            booking.ScheduleId == schedule.Id
+            && booking.MemberId == member.Id
+            && booking.BookingDate >= selectedDate
+            && booking.BookingDate < selectedDate.AddDays(1)
+            && booking.Status == BookingStatus.Booked);
+        if (alreadyBooked)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Bạn đã đặt chỗ cho lớp này vào ngày đã chọn.";
+            return RedirectToAction(nameof(Booking), new { date = selectedDate.ToString("yyyy-MM-dd") });
+        }
+
+        var bookedCount = await _db.ClassBookings.CountAsync(booking =>
+            booking.ScheduleId == schedule.Id
+            && booking.BookingDate >= selectedDate
+            && booking.BookingDate < selectedDate.AddDays(1)
+            && booking.Status == BookingStatus.Booked);
+        if (schedule.Capacity.HasValue && bookedCount >= schedule.Capacity.Value)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Lớp đã đủ chỗ. Vui lòng chọn lịch tập khác.";
+            return RedirectToAction(nameof(Booking), new { date = selectedDate.ToString("yyyy-MM-dd") });
+        }
+
+        _db.ClassBookings.Add(new ClassBooking
+        {
+            ScheduleId = schedule.Id,
+            MemberId = member.Id,
+            BookingDate = selectedDate,
+            Status = BookingStatus.Booked,
+            CreatedAt = TimeHelper.NowVN()
+        });
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        TempData["Success"] = "Đặt chỗ thành công.";
+        return RedirectToAction(nameof(Booking), new { date = selectedDate.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost("booking/{id:int}/cancel")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelBooking(int id, DateTime bookingDate)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
+        if (member == null) return NotFound();
+
+        var booking = await _db.ClassBookings.FirstOrDefaultAsync(item =>
+            item.Id == id && item.MemberId == member.Id && item.Status == BookingStatus.Booked);
+        if (booking == null)
+        {
+            TempData["Error"] = "Không tìm thấy lượt đặt chỗ đang hoạt động của bạn.";
+            return RedirectToAction(nameof(Booking), new { date = bookingDate.ToString("yyyy-MM-dd") });
+        }
+
+        booking.Status = BookingStatus.Cancelled;
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Đã hủy đặt chỗ.";
+        return RedirectToAction(nameof(Booking), new { date = booking.BookingDate.ToString("yyyy-MM-dd") });
+    }
+
     // ==================== BẢO LƯU GÓI TẬP ====================
 
     [HttpGet("pause-request")]
@@ -85,45 +275,55 @@ public class MemberPortalController : Controller
         }
 
         ViewBag.ActiveSub = activeSub;
-        return View();
+        var today = TimeHelper.NowVN().Date;
+        return View(new PauseRequestInputModel
+        {
+            SubscriptionId = activeSub.Id,
+            StartDate = today,
+            EndDate = today.AddDays(7)
+        });
     }
 
     [HttpPost("pause-request")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RequestPause(int subscriptionId, DateTime startDate, DateTime endDate, string reason)
+    public async Task<IActionResult> RequestPause([Bind(Prefix = "")] PauseRequestInputModel model)
     {
         var user = await _userManager.GetUserAsync(User);
-        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user!.Id);
+        if (user == null) return Challenge();
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
         if (member == null) return NotFound();
 
-        if (startDate.Date < TimeHelper.NowVN().Date)
+        var activeSub = await _db.MemberSubscriptions
+            .Include(subscription => subscription.Package)
+            .FirstOrDefaultAsync(subscription =>
+                subscription.Id == model.SubscriptionId
+                && subscription.MemberId == member.Id
+                && subscription.Status == SubscriptionStatus.Active);
+        if (activeSub == null)
         {
-            TempData["Error"] = "Ngày bắt đầu bảo lưu không được ở quá khứ.";
-            return RedirectToAction(nameof(RequestPause));
+            TempData["Error"] = "Không tìm thấy gói tập đang hoạt động để bảo lưu.";
+            return RedirectToAction(nameof(Index));
         }
 
-        if (endDate.Date < startDate.Date)
-        {
-            TempData["Error"] = "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.";
-            return RedirectToAction(nameof(RequestPause));
-        }
+        ViewBag.ActiveSub = activeSub;
+        if (!ModelState.IsValid)
+            return View(model);
 
-        if (string.IsNullOrWhiteSpace(reason))
+        var pendingRequest = await _db.PauseRequests.AnyAsync(request =>
+            request.MemberId == member.Id && request.Status == PauseStatus.Pending);
+        if (pendingRequest)
         {
-            TempData["Error"] = "Vui lòng nhập lý do bảo lưu.";
-            return RedirectToAction(nameof(RequestPause));
+            TempData["Error"] = "Bạn đã có một yêu cầu bảo lưu đang chờ xử lý.";
+            return RedirectToAction(nameof(Index));
         }
-
-        var sub = await _db.MemberSubscriptions.FindAsync(subscriptionId);
-        if (sub == null || sub.MemberId != member.Id) return NotFound();
 
         _db.PauseRequests.Add(new PauseRequest
         {
             MemberId = member.Id,
-            MemberSubscriptionId = subscriptionId,
-            StartDate = startDate,
-            EndDate = endDate,
-            Reason = reason
+            MemberSubscriptionId = activeSub.Id,
+            StartDate = model.StartDate.Date,
+            EndDate = model.EndDate.Date,
+            Reason = model.Reason.Trim()
         });
         await _db.SaveChangesAsync();
 

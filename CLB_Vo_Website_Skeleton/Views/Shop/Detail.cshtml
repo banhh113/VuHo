@@ -1,0 +1,66 @@
+@model CLBVo.Models.Product
+@{
+    ViewData["Title"] = Model.Name;
+    var detailUrl = Url.Action("Detail", "Shop", new { id = Model.Id }) ?? $"/cua-hang/chi-tiet/{Model.Id}";
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        <a href="/cua-hang" class="btn btn-secondary mb-4"><icon name="arrow-left" size="16" /> Cửa hàng</a>
+
+        <div class="row g-4 align-items-start">
+            <div class="col-12 col-lg-6">
+                @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+                {
+                    <img src="@Model.ImageUrl" alt="@Model.Name" class="img-fluid rounded-3 w-100" style="max-height:560px;object-fit:cover" loading="eager" />
+                }
+                else
+                {
+                    <div class="d-flex align-items-center justify-content-center bg-dark rounded-3 text-muted" style="height:360px">
+                        <icon name="image" size="48" />
+                    </div>
+                }
+            </div>
+            <div class="col-12 col-lg-6">
+                <small class="text-muted">@Model.Category?.Name</small>
+                <h1 class="section-title mt-2">@Model.Name</h1>
+                <p class="fs-3 fw-bold" style="color:var(--gold)">@Model.Price.ToString("N0") đ</p>
+                @if (Model.Stock > 0)
+                {
+                    <p class="text-success">Còn @Model.Stock sản phẩm</p>
+                }
+                else
+                {
+                    <p class="text-danger">Sản phẩm hiện đã hết hàng.</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <p class="text-light" style="white-space:pre-line">@Model.Description</p>
+                }
+
+                @if (Model.Stock > 0 && User.Identity?.IsAuthenticated == true)
+                {
+                    <form asp-action="AddToCart" method="post" class="admin-panel mt-4">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@Model.Id" />
+                        <div asp-validation-summary="All" class="alert alert-error mb-3"></div>
+                        <label for="quantity" class="form-label text-warning">Số lượng</label>
+                        <input id="quantity" name="quantity" type="number" value="1" min="1" max="@Model.Stock"
+                               class="form-control mb-3" required data-val="true"
+                               data-val-range="Số lượng phải từ 1 đến @Model.Stock."
+                               data-val-range-min="1" data-val-range-max="@Model.Stock" />
+                        <span class="text-danger" data-valmsg-for="quantity" data-valmsg-replace="true"></span>
+                        <button type="submit" class="btn btn-primary w-100"><icon name="inbox" size="16" /> Thêm vào giỏ</button>
+                    </form>
+                }
+                else if (Model.Stock > 0)
+                {
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@detailUrl" class="btn btn-primary mt-3">
+                        Đăng nhập để mua hàng
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</section>

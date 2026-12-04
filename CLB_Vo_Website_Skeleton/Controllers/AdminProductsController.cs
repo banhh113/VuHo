@@ -1,5 +1,6 @@
 using CLBVo.Data;
 using CLBVo.Filters;
+using CLBVo.Helpers;
 using CLBVo.Models;
 using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -16,17 +17,19 @@ public class AdminProductsController : Controller
 {
     private readonly AppDbContext _db;
     private readonly CloudinaryService _cloudinary;
+    private readonly IAuditService _auditService;
 
-    public AdminProductsController(AppDbContext db, CloudinaryService cloudinary)
+    public AdminProductsController(AppDbContext db, CloudinaryService cloudinary, IAuditService auditService)
     {
         _db = db;
         _cloudinary = cloudinary;
+        _auditService = auditService;
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? keyword, int? categoryId)
+    public async Task<IActionResult> Index(string? keyword, int? categoryId, int page = 1)
     {
-        var query = _db.Products.Include(p => p.Category).AsQueryable();
+        var query = _db.Products.AsNoTracking().Include(p => p.Category).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(keyword))
             query = query.Where(p => p.Name.Contains(keyword));
@@ -34,11 +37,15 @@ public class AdminProductsController : Controller
         if (categoryId.HasValue)
             query = query.Where(p => p.CategoryId == categoryId.Value);
 
-        var products = await query.OrderByDescending(p => p.Id).ToListAsync();
+        var products = await PagedList<Product>.CreateAsync(
+            query.OrderByDescending(p => p.Id), page, 10, HttpContext.RequestAborted);
         
         ViewBag.Categories = await _db.ProductCategories.OrderBy(c => c.SortOrder).ToListAsync();
         ViewBag.Keyword = keyword;
         ViewBag.CategoryId = categoryId;
+        ViewBag.Page = products.Page;
+        ViewBag.TotalPages = products.TotalPages;
+        ViewBag.TotalCount = products.TotalCount;
 
         return View(products);
     }
@@ -67,6 +74,7 @@ public class AdminProductsController : Controller
 
         _db.Products.Add(model);
         await _db.SaveChangesAsync();
+        await _auditService.LogAsync("Create", "Product", model.Id.ToString(), "Tạo sản phẩm.");
         TempData["Success"] = "Đã thêm sản phẩm.";
         return RedirectToAction(nameof(Index));
     }
@@ -111,6 +119,7 @@ public class AdminProductsController : Controller
         }
 
         await _db.SaveChangesAsync();
+        await _auditService.LogAsync("Update", "Product", existing.Id.ToString(), "Cập nhật sản phẩm.");
         TempData["Success"] = "Đã cập nhật sản phẩm.";
         return RedirectToAction(nameof(Index));
     }
@@ -122,18 +131,11 @@ public class AdminProductsController : Controller
         var product = await _db.Products.FindAsync(id);
         if (product == null) return NotFound();
 
-        // Kiểm tra xem sản phẩm đã có trong đơn hàng nào chưa
-        var inOrders = await _db.OrderItems.AnyAsync(oi => oi.ProductId == id);
-        if (inOrders)
-        {
-            TempData["Error"] = "Không thể xóa sản phẩm này vì đã có trong lịch sử đơn hàng. Hãy chuyển sang trạng thái 'Ngừng bán'.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        await _cloudinary.DeleteAsync(product.ImageUrl);
-        _db.Products.Remove(product);
+        product.IsDeleted = true;
+        product.DeletedAt = TimeHelper.NowVN();
         await _db.SaveChangesAsync();
-        TempData["Success"] = "Đã xóa sản phẩm.";
+        await _auditService.LogAsync("SoftDelete", "Product", product.Id.ToString(), "Đưa sản phẩm vào thùng rác.");
+        TempData["Success"] = "Đã chuyển sản phẩm vào thùng rác. Lịch sử đơn hàng được giữ nguyên.";
         return RedirectToAction(nameof(Index));
     }
 }

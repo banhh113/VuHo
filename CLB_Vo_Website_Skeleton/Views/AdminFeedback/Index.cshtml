@@ -57,11 +57,7 @@
             }
             else
             {
-                <form asp-action="Reply" asp-route-id="@fb.Id" method="post" class="d-flex gap-2">
-                    @Html.AntiForgeryToken()
-                    <input type="text" name="reply" class="form-control" placeholder="Nhập phản hồi..." required />
-                    <button type="submit" class="btn btn-primary"><icon name="send" size="16" /> Gửi</button>
-                </form>
+                @await Html.PartialAsync("_ReplyForm", new CLBVo.ViewModels.FeedbackReplyInputModel { FeedbackId = fb.Id })
             }
         </div>
     }

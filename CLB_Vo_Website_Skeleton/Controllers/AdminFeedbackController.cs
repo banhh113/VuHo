@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using CLBVo.ViewModels;
 
 namespace CLBVo.Controllers;
 
@@ -27,7 +28,7 @@ public class AdminFeedbackController : Controller
     [HttpGet("")]
     public async Task<IActionResult> Index(int? rating, bool? unread)
     {
-        var query = _db.Feedbacks.Include(f => f.Member).AsQueryable();
+        var query = _db.Feedbacks.IgnoreQueryFilters().Include(f => f.Member).AsQueryable();
 
         if (rating.HasValue)
             query = query.Where(f => f.Rating == rating.Value);
@@ -51,13 +52,22 @@ public class AdminFeedbackController : Controller
     // 2. Phản hồi đánh giá
     [HttpPost("reply/{id}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reply(int id, string reply)
+    public async Task<IActionResult> Reply(int id, [Bind(Prefix = "")] FeedbackReplyInputModel model)
     {
         var user = await _userManager.GetUserAsync(User);
         var fb = await _db.Feedbacks.FindAsync(id);
         if (fb == null) return NotFound();
 
-        fb.Reply = reply;
+        if (!ModelState.IsValid)
+        {
+            var feedbacks = await _db.Feedbacks.IgnoreQueryFilters().Include(feedback => feedback.Member)
+                .OrderByDescending(feedback => feedback.CreatedAt)
+                .ToListAsync();
+            await PopulateIndexViewDataAsync();
+            return View("Index", feedbacks);
+        }
+
+        fb.Reply = model.Reply.Trim();
         fb.RepliedBy = user?.Email?.Split('@')[0] ?? "Admin";
         fb.RepliedAt = TimeHelper.NowVN();
 
@@ -96,16 +106,20 @@ public class AdminFeedbackController : Controller
     // 5. Lưu nhận xét tiến bộ
     [HttpPost("progress/{memberId}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddProgress(int memberId, string note, string? newLevel)
+    public async Task<IActionResult> AddProgress(int memberId, [Bind(Prefix = "")] ProgressNoteInputModel model)
     {
         var user = await _userManager.GetUserAsync(User);
         var member = await _db.Members.FindAsync(memberId);
         if (member == null) return NotFound();
 
-        if (string.IsNullOrWhiteSpace(note))
+        if (!ModelState.IsValid)
         {
-            TempData["Error"] = "Vui lòng nhập nội dung nhận xét.";
-            return RedirectToAction(nameof(ProgressDetail), new { memberId });
+            ViewBag.Member = member;
+            var existingNotes = await _db.ProgressNotes
+                .Where(progress => progress.MemberId == memberId)
+                .OrderByDescending(progress => progress.Date)
+                .ToListAsync();
+            return View("ProgressDetail", existingNotes);
         }
 
         _db.ProgressNotes.Add(new ProgressNote
@@ -113,14 +127,14 @@ public class AdminFeedbackController : Controller
             MemberId = memberId,
             CoachId = user?.Id ?? "",
             CoachName = user?.Email?.Split('@')[0] ?? "HLV",
-            Note = note,
+            Note = model.Note.Trim(),
             Date = TimeHelper.NowVN()
         });
 
         // Nếu HLV có cập nhật trình độ mới
-        if (!string.IsNullOrEmpty(newLevel) && newLevel != member.Level)
+        if (!string.IsNullOrEmpty(model.NewLevel) && model.NewLevel != member.Level)
         {
-            member.Level = newLevel;
+            member.Level = model.NewLevel;
             TempData["Success"] = "Đã lưu nhận xét và cập nhật trình độ mới!";
         }
         else
@@ -130,5 +144,16 @@ public class AdminFeedbackController : Controller
 
         await _db.SaveChangesAsync();
         return RedirectToAction(nameof(ProgressDetail), new { memberId });
+    }
+
+    private async Task PopulateIndexViewDataAsync()
+    {
+        ViewBag.RatingFilter = null;
+        ViewBag.UnreadFilter = null;
+        ViewBag.TotalReviews = await _db.Feedbacks.CountAsync();
+        ViewBag.AverageRating = await _db.Feedbacks.AnyAsync()
+            ? await _db.Feedbacks.AverageAsync(feedback => (double)feedback.Rating)
+            : 0;
+        ViewBag.UnrepliedCount = await _db.Feedbacks.CountAsync(feedback => feedback.Reply == null);
     }
 }

@@ -1,0 +1,10 @@
+@model CLBVo.ViewModels.FeedbackReplyInputModel
+
+<form asp-action="Reply" asp-route-id="@Model.FeedbackId" method="post" class="d-flex flex-column flex-sm-row gap-2">
+    @Html.AntiForgeryToken()
+    <div class="flex-grow-1">
+        <input asp-for="Reply" class="form-control" placeholder="Nhập phản hồi..." maxlength="1000" required />
+        <span asp-validation-for="Reply" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-primary align-self-start"><icon name="send" size="16" /> Gửi</button>
+</form>

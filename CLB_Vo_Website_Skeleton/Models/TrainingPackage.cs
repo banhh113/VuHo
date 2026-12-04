@@ -15,6 +15,7 @@ public class TrainingPackage
     public string? SessionsPerWeek { get; set; } // VD: "3 buổi/tuần", "4 buổi/tuần"
 
     [Column(TypeName = "decimal(18,0)")]
+    [Range(0, double.MaxValue, ErrorMessage = "Học phí phải lớn hơn hoặc bằng 0")]
     public decimal PricePerMonth { get; set; } // VD: 399000
 
     public string? Benefits { get; set; } // Lưu dạng HTML hoặc text (VD: "Tập luyện bài bản; Hướng dẫn kỹ thuật...")

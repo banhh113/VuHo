@@ -19,7 +19,7 @@
 <body class="login-body">
     <div class="login-wrapper">
         <div class="login-box">
-            <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="login-logo" />
+            <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="login-logo img-fluid" loading="eager" />
             <h2>ĐĂNG NHẬP HỆ THỐNG</h2>
 
             <form asp-action="Login" method="post" autocomplete="off">
@@ -48,6 +48,7 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+                <a asp-action="ForgotPassword" class="login-back">Quên mật khẩu?</a>
                 <a href="/" class="login-back"><icon name="arrow-left" size="16" /> Về trang chủ</a>
             </form>
         </div>

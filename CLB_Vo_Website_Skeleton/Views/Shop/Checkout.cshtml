@@ -1,0 +1,61 @@
+@model List<CLBVo.ViewModels.CartItem>
+@{
+    ViewData["Title"] = "Thanh toán đơn hàng";
+    var total = Model.Sum(item => item.Total);
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:900px">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+            <h1 class="section-title mb-0">Xác nhận đơn hàng</h1>
+            <a href="/cua-hang/gio-hang" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Giỏ hàng</a>
+        </div>
+
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+        <div class="row g-4">
+            <div class="col-12 col-lg-7">
+                <div class="admin-panel">
+                    <h2 class="h5 text-warning mb-3">Sản phẩm</h2>
+                    @foreach (var item in Model)
+                    {
+                        <div class="d-flex justify-content-between gap-3 border-bottom border-secondary py-2">
+                            <span>@item.ProductName <small class="text-muted">× @item.Quantity</small></span>
+                            <strong class="text-nowrap">@item.Total.ToString("N0") đ</strong>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between align-items-center mt-3 fs-5">
+                        <span>Tổng cộng</span>
+                        <strong style="color:var(--gold)">@total.ToString("N0") đ</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-5">
+                <form asp-action="PlaceOrder" method="post" class="admin-panel">
+                    @Html.AntiForgeryToken()
+                    <h2 class="h5 text-warning mb-3">Thông tin thanh toán</h2>
+                    <div class="mb-3">
+                        <label for="paymentMethod" class="form-label">Phương thức thanh toán</label>
+                        <select id="paymentMethod" name="paymentMethod" class="form-select" required data-val="true"
+                                data-val-required="Vui lòng chọn phương thức thanh toán."
+                                data-val-regex="Phương thức thanh toán không hợp lệ."
+                                data-val-regex-pattern="^(Cash|Transfer)$">
+                            <option value="Cash">Tiền mặt khi nhận hàng</option>
+                            <option value="Transfer">Chuyển khoản</option>
+                        </select>
+                        @Html.ValidationMessage("paymentMethod", "", new { @class = "text-danger" })
+                    </div>
+                    <div class="mb-4">
+                        <label for="note" class="form-label">Ghi chú (không bắt buộc)</label>
+                        <textarea id="note" name="note" class="form-control" rows="3" maxlength="500"
+                                  data-val="true" data-val-length="Ghi chú không được vượt quá 500 ký tự."
+                                  data-val-length-max="500"></textarea>
+                        @Html.ValidationMessage("note", "", new { @class = "text-danger" })
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <icon name="circle-check" size="16" /> Đặt hàng
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>

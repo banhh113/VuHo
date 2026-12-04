@@ -7,9 +7,9 @@
 
 <style>
     /* CSS riêng cho POS để tối ưu không gian */
-    .pos-container { display: flex; gap: 20px; height: calc(100vh - 150px); }
-    .pos-products { flex: 1; overflow-y: auto; padding-right: 10px; }
-    .pos-cart { width: 400px; background: #161616; border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; }
+    .pos-container { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; height: calc(100vh - 150px); min-height: 0; }
+    .pos-products { min-width: 0; overflow-y: auto; padding-right: 10px; }
+    .pos-cart { min-width: 0; background: #161616; border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; }
     .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
     .pos-product-card { background: #1a1a1a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; cursor: pointer; transition: 0.2s; text-align: center; }
     .pos-product-card:hover { border-color: var(--gold); transform: translateY(-2px); }
@@ -17,6 +17,19 @@
     .cart-items { flex: 1; overflow-y: auto; padding: 16px; }
     .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
     .cart-footer { padding: 16px; background: #0e0e0e; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px; }
+    @@media (max-width: 900px) {
+        .pos-container { grid-template-columns: minmax(0, 1fr); height: auto; }
+        .pos-products { overflow: visible; padding: 0 0 calc(46vh + 36px); }
+        .product-grid { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
+        .pos-cart { position: fixed; z-index: 1040; left: 12px; right: 12px; bottom: 12px; width: auto; height: min(46vh, 400px); box-shadow: 0 0 28px rgba(0,0,0,.7); }
+        .cart-items { padding: 12px; }
+        .cart-footer { padding: 12px; }
+    }
+    @@media (max-width: 600px) {
+        .pos-products { padding-bottom: calc(60vh + 36px); }
+        .pos-cart { height: min(60vh, 480px); }
+        .cart-footer { max-height: 70%; overflow-y: auto; flex-shrink: 0; }
+    }
 </style>
 
 <div class="admin-page-header">
@@ -38,7 +51,7 @@
                 <div class="pos-product-card" onclick="addToCart(@p.Id, '@p.Name', @p.Price, @p.Stock)">
                     @if (!string.IsNullOrEmpty(p.ImageUrl))
                     {
-                        <img src="@p.ImageUrl" alt="@p.Name" />
+                        <img src="@p.ImageUrl" alt="@p.Name" class="img-fluid" loading="lazy" />
                     }
                     else
                     {

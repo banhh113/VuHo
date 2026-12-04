@@ -1,0 +1,43 @@
+@model CLBVo.Models.TrashViewModel
+@{
+    ViewData["Title"] = "Thùng rác";
+    Layout = "_AdminLayout";
+}
+<div class="admin-page-header"><h1><icon name="trash-2" size="24" /> Thùng rác</h1></div>
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+<section class="admin-panel mb-4">
+    <h2 class="h5">Hội viên đã xóa (@Model.Members.Count)</h2>
+    <div class="table-responsive">
+        <table class="table table-dark align-middle">
+            <thead><tr><th>Họ tên</th><th>Nhóm</th><th>Ngày chuyển</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var member in Model.Members)
+            {
+                <tr>
+                    <td>@member.FullName</td><td>@member.Category</td><td>@member.DeletedAt?.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td><form asp-action="RestoreMember" asp-route-id="@member.Id" method="post">@Html.AntiForgeryToken()<button class="btn btn-sm btn-outline-warning" type="submit">Khôi phục</button></form></td>
+                </tr>
+            }
+            @if (Model.Members.Count == 0) { <tr><td colspan="4">Thùng rác hội viên đang trống.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</section>
+<section class="admin-panel">
+    <h2 class="h5">Sản phẩm đã xóa (@Model.Products.Count)</h2>
+    <div class="table-responsive">
+        <table class="table table-dark align-middle">
+            <thead><tr><th>Sản phẩm</th><th>Giá</th><th>Ngày chuyển</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var product in Model.Products)
+            {
+                <tr>
+                    <td>@product.Name</td><td>@product.Price.ToString("N0") đ</td><td>@product.DeletedAt?.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td><form asp-action="RestoreProduct" asp-route-id="@product.Id" method="post">@Html.AntiForgeryToken()<button class="btn btn-sm btn-outline-warning" type="submit">Khôi phục</button></form></td>
+                </tr>
+            }
+            @if (Model.Products.Count == 0) { <tr><td colspan="4">Thùng rác sản phẩm đang trống.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</section>

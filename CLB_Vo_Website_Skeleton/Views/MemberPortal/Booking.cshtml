@@ -1,0 +1,138 @@
+@model CLBVo.ViewModels.MemberClassBookingViewModel
+@{
+    ViewData["Title"] = "Đặt chỗ lớp học";
+    ViewData["Robots"] = "noindex, nofollow";
+}
+
+<section class="section" style="padding-top:140px; min-height:100vh; background:#0d0d0d">
+    <div class="container">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div>
+                <h1 class="section-title mb-1" style="color:var(--gold)">Đặt chỗ lớp học</h1>
+                <p class="text-muted mb-0">Chọn ngày tập để xem lịch lớp định kỳ và số chỗ còn lại.</p>
+            </div>
+            <a href="/portal" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Trang cá nhân</a>
+        </div>
+
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">@TempData["Error"]</div>
+        }
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success">@TempData["Success"]</div>
+        }
+
+        <form method="get" asp-action="Booking" class="admin-panel mb-4">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6 col-lg-4">
+                    <label for="date" class="form-label text-light">Ngày tập</label>
+                    <input id="date" name="date" type="date" class="form-control"
+                           value="@Model.SelectedDate.ToString("yyyy-MM-dd")"
+                           min="@CLBVo.Helpers.TimeHelper.NowVN().ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-12 col-md-auto">
+                    <button type="submit" class="btn btn-primary w-100">Xem lịch</button>
+                </div>
+            </div>
+        </form>
+
+        @if (!Model.HasActiveSubscription)
+        {
+            <div class="alert alert-warning">
+                Bạn cần có gói tập đang hoạt động, còn buổi và hiệu lực vào ngày đã chọn để đặt chỗ.
+            </div>
+        }
+
+        <h2 class="h4 mb-3 text-light">Lịch tập ngày @Model.SelectedDate.ToString("dd/MM/yyyy")</h2>
+        @if (Model.Schedules.Count == 0)
+        {
+            <div class="admin-panel text-center py-4 text-muted">
+                Không có lớp định kỳ nào vào ngày này.
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var option in Model.Schedules)
+                {
+                    var schedule = option.Schedule;
+                    <div class="col-12 col-lg-6">
+                        <article class="admin-panel h-100">
+                            <div class="d-flex flex-column flex-sm-row justify-content-between gap-3">
+                                <div>
+                                    <h3 class="h5 mb-2" style="color:var(--gold)">@schedule.Name</h3>
+                                    <p class="mb-1 text-light">@schedule.StartTime.ToString(@"hh\:mm") – @schedule.EndTime.ToString(@"hh\:mm")</p>
+                                    <p class="mb-1 text-muted">HLV: @schedule.CoachName</p>
+                                    <p class="mb-0 text-muted">
+                                        @if (schedule.Capacity.HasValue)
+                                        {
+                                            <span>Số chỗ: @option.BookedCount / @schedule.Capacity</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Không giới hạn chỗ • Đã đặt: @option.BookedCount</span>
+                                        }
+                                    </p>
+                                </div>
+                                <div class="d-flex align-items-start">
+                                    @if (option.IsBookedByMember)
+                                    {
+                                        <span class="badge bg-success">Đã đặt</span>
+                                    }
+                                    else if (schedule.Capacity.HasValue && option.BookedCount >= schedule.Capacity.Value)
+                                    {
+                                        <span class="badge bg-secondary">Đã hết chỗ</span>
+                                    }
+                                    else if (!Model.HasActiveSubscription)
+                                    {
+                                        <span class="badge bg-secondary">Chưa đủ điều kiện</span>
+                                    }
+                                </div>
+                            </div>
+                            @if (option.CanBook)
+                            {
+                                <form asp-action="BookClass" method="post" class="mt-3">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="scheduleId" value="@schedule.Id" />
+                                    <input type="hidden" name="bookingDate" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" />
+                                    <button type="submit" class="btn btn-primary w-100">Đặt chỗ</button>
+                                </form>
+                            }
+                        </article>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (Model.ActiveBookings.Count > 0)
+        {
+            <div class="admin-panel mt-4">
+                <h2 class="h4 mb-3" style="color:var(--gold)">Chỗ đã đặt trong ngày</h2>
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0">
+                        <thead>
+                            <tr><th>Lớp học</th><th>Giờ tập</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var booking in Model.ActiveBookings)
+                            {
+                                <tr>
+                                    <td>@booking.Schedule?.Name</td>
+                                    <td>@booking.Schedule?.StartTime.ToString(@"hh\:mm") – @booking.Schedule?.EndTime.ToString(@"hh\:mm")</td>
+                                    <td class="text-end">
+                                        <form asp-action="CancelBooking" asp-route-id="@booking.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="bookingDate" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" />
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Hủy đặt chỗ</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</section>

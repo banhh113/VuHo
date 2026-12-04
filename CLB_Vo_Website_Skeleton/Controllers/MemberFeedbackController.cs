@@ -1,6 +1,7 @@
 using CLBVo.Data;
 using CLBVo.Filters;
 using CLBVo.Models;
+using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -26,9 +27,44 @@ public class MemberFeedbackController : Controller
     public async Task<IActionResult> Index()
     {
         var user = await _userManager.GetUserAsync(User);
-        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user!.Id);
+        if (user == null) return Challenge();
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
         if (member == null) return NotFound();
 
+        await PopulatePageAsync(member);
+        return View(new MemberFeedbackInputModel());
+    }
+
+    [HttpPost("send")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Send([Bind(Prefix = "")] MemberFeedbackInputModel model)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
+        if (member == null) return NotFound();
+
+        if (!ModelState.IsValid)
+        {
+            await PopulatePageAsync(member);
+            return View("Index", model);
+        }
+
+        _db.Feedbacks.Add(new Feedback
+        {
+            MemberId = member.Id,
+            Rating = model.Rating,
+            Comment = string.IsNullOrWhiteSpace(model.Comment) ? null : model.Comment.Trim(),
+            CoachName = string.IsNullOrWhiteSpace(model.CoachName) ? null : model.CoachName.Trim()
+        });
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = "Cảm ơn bạn đã gửi đánh giá!";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task PopulatePageAsync(Member member)
+    {
         var notes = await _db.ProgressNotes
             .Where(p => p.MemberId == member.Id)
             .OrderByDescending(p => p.Date)
@@ -39,36 +75,8 @@ public class MemberFeedbackController : Controller
             .OrderByDescending(f => f.CreatedAt)
             .ToListAsync();
 
+        ViewBag.ProgressNotes = notes;
         ViewBag.Member = member;
         ViewBag.Feedbacks = feedbacks;
-
-        return View(notes);
-    }
-
-    [HttpPost("send")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Send(int rating, string? comment, string? coachName)
-    {
-        var user = await _userManager.GetUserAsync(User);
-        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user!.Id);
-        if (member == null) return NotFound();
-
-        if (rating < 1 || rating > 5)
-        {
-            TempData["Error"] = "Điểm đánh giá phải từ 1 đến 5 sao.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        _db.Feedbacks.Add(new Feedback
-        {
-            MemberId = member.Id,
-            Rating = rating,
-            Comment = comment,
-            CoachName = coachName
-        });
-        await _db.SaveChangesAsync();
-
-        TempData["Success"] = "Cảm ơn bạn đã gửi đánh giá!";
-        return RedirectToAction(nameof(Index));
     }
 }

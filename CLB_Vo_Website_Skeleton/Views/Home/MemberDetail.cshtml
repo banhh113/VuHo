@@ -21,7 +21,7 @@
             <div class="member-detail-avatar">
                 @if (!string.IsNullOrEmpty(Model.AvatarUrl))
                 {
-                    <img src="@CloudinaryUrl.Optimize(Model.AvatarUrl, 800)" alt="@Model.FullName" />
+                    <img src="@CloudinaryUrl.Optimize(Model.AvatarUrl, 800)" alt="@Model.FullName" class="img-fluid" loading="lazy" />
                 }
                 else
                 {

@@ -1,0 +1,23 @@
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var currentPage = (int)(ViewBag.Page ?? 1);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+    var totalCount = (int)(ViewBag.TotalCount ?? 0);
+    var query = Context.Request.Query.ToDictionary(item => item.Key, item => (string?)item.Value.ToString());
+}
+@if (totalPages > 1)
+{
+    <nav aria-label="Phân trang" class="mt-3">
+        <ul class="pagination justify-content-center flex-wrap">
+            @for (var index = 1; index <= totalPages; index++)
+            {
+                query["page"] = index.ToString();
+                var href = QueryHelpers.AddQueryString(Context.Request.Path, query);
+                <li class="page-item @(index == currentPage ? "active" : "")">
+                    <a class="page-link" href="@href" aria-current="@(index == currentPage ? "page" : null)">@index</a>
+                </li>
+            }
+        </ul>
+        <p class="text-center text-muted small">Tổng @totalCount mục · Trang @currentPage/@totalPages</p>
+    </nav>
+}

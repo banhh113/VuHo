@@ -1,4 +1,5 @@
 using CLBVo.Helpers;
+using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,11 +13,16 @@ public class AdminUsersController : Controller
 {
     private readonly UserManager<IdentityUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IAuditService _auditService;
 
-    public AdminUsersController(UserManager<IdentityUser> userManager, RoleManager<IdentityRole> roleManager)
+    public AdminUsersController(
+        UserManager<IdentityUser> userManager,
+        RoleManager<IdentityRole> roleManager,
+        IAuditService auditService)
     {
         _userManager = userManager;
         _roleManager = roleManager;
+        _auditService = auditService;
     }
 
     [HttpGet("")]
@@ -110,9 +116,24 @@ public class AdminUsersController : Controller
             }
         }
 
-        await _userManager.RemoveFromRolesAsync(user, currentRoles);
-        await _userManager.AddToRoleAsync(user, newRole);
+        var removeResult = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+        if (!removeResult.Succeeded)
+        {
+            TempData["Error"] = "Không thể cập nhật quyền tài khoản.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var addResult = await _userManager.AddToRoleAsync(user, newRole);
+        if (!addResult.Succeeded)
+        {
+            if (currentRoles.Count > 0)
+                await _userManager.AddToRolesAsync(user, currentRoles);
+            TempData["Error"] = "Không thể cập nhật quyền tài khoản.";
+            return RedirectToAction(nameof(Index));
+        }
+
         await _userManager.UpdateSecurityStampAsync(user);
+        await _auditService.LogAsync("ChangeRole", "User", user.Id, $"Đổi role thành {newRole}.");
 
         TempData["Success"] = $"Đã đổi quyền của {user.Email} thành {RoleLabels.Get(newRole)}.";
         return RedirectToAction(nameof(Index));
@@ -134,12 +155,24 @@ public class AdminUsersController : Controller
 
         if (await _userManager.IsLockedOutAsync(user))
         {
-            await _userManager.SetLockoutEndDateAsync(user, null);
+            var result = await _userManager.SetLockoutEndDateAsync(user, null);
+            if (!result.Succeeded)
+            {
+                TempData["Error"] = "Không thể mở khóa tài khoản.";
+                return RedirectToAction(nameof(Index));
+            }
+            await _auditService.LogAsync("Unlock", "User", user.Id, "Mở khóa tài khoản.");
             TempData["Success"] = $"Đã mở khóa tài khoản {user.Email}.";
         }
         else
         {
-            await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
+            var result = await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
+            if (!result.Succeeded)
+            {
+                TempData["Error"] = "Không thể khóa tài khoản.";
+                return RedirectToAction(nameof(Index));
+            }
+            await _auditService.LogAsync("Lock", "User", user.Id, "Khóa tài khoản.");
             TempData["Success"] = $"Đã khóa tài khoản {user.Email}.";
         }
 
@@ -160,6 +193,7 @@ public class AdminUsersController : Controller
         if (result.Succeeded)
         {
             await _userManager.UpdateSecurityStampAsync(user);
+            await _auditService.LogAsync("ResetPassword", "User", user.Id, "Đặt lại mật khẩu.");
             TempData["Success"] = $"Đã reset mật khẩu cho {user.Email}. Mật khẩu mới là: {defaultPassword}";
         }
         else

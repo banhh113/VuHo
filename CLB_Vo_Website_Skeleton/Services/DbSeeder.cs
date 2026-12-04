@@ -15,6 +15,7 @@ public static class DbSeeder
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
 
         // 1. Seed Roles
         string[] roles = { "Admin", "Staff", "HLV", "Member" };
@@ -40,9 +41,10 @@ public static class DbSeeder
         await context.SaveChangesAsync();
 
         // 2. Seed Accounts
-        await CreateUserIfNotExists(userManager, "admin@vuhoclb.vn", "Admin@123", "Admin");
-        await CreateUserIfNotExists(userManager, "staff@vuhoclb.vn", "Staff@123", "Staff");
-        var memberUser = await CreateUserIfNotExists(userManager, "member@vuhoclb.vn", "Member@123", "Member");
+        await CreateUserIfNotExists(userManager, "admin@vuhoclb.vn", configuration["Seed:AdminPassword"], "Admin", logger);
+        await CreateUserIfNotExists(userManager, "staff@vuhoclb.vn", configuration["Seed:StaffPassword"], "Staff", logger);
+        var memberUser = await CreateUserIfNotExists(
+            userManager, "member@vuhoclb.vn", configuration["Seed:MemberPassword"], "Member", logger);
 
         // 3. Seed Member profile
         if (memberUser != null && !await context.Members.AnyAsync(m => m.UserId == memberUser.Id))
@@ -92,17 +94,23 @@ public static class DbSeeder
         if (!await context.BankAccounts.AnyAsync())
         {
             var bankCode = configuration["BankSettings:BankId"];
+            var bankName = configuration["BankSettings:BankName"];
             var accountNumber = configuration["BankSettings:AccountNo"];
             var accountName = configuration["BankSettings:AccountName"];
 
             if (!string.IsNullOrWhiteSpace(bankCode)
+                && !bankCode.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(accountNumber)
-                && !string.IsNullOrWhiteSpace(accountName))
+                && !accountNumber.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(accountName)
+                && !accountName.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
             {
                 context.BankAccounts.Add(new BankAccount
                 {
                     BankCode = bankCode,
-                    BankName = configuration["BankSettings:BankName"] ?? $"Ngân hàng {bankCode}",
+                    BankName = string.IsNullOrWhiteSpace(bankName) || bankName.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
+                        ? $"Ngân hàng {bankCode}"
+                        : bankName,
                     AccountNumber = accountNumber,
                     AccountName = accountName,
                     IsActive = true
@@ -127,18 +135,45 @@ public static class DbSeeder
         }
     }
 
-    private static async Task<IdentityUser?> CreateUserIfNotExists(UserManager<IdentityUser> userManager, string email, string password, string role)
+    private static async Task<IdentityUser?> CreateUserIfNotExists(
+        UserManager<IdentityUser> userManager,
+        string email,
+        string? configuredPassword,
+        string role,
+        ILogger logger)
     {
         var user = await userManager.FindByEmailAsync(email);
         if (user == null)
         {
+            var password = string.IsNullOrWhiteSpace(configuredPassword)
+                ? PasswordHelper.GenerateRandomPassword()
+                : configuredPassword;
+            var generatedPassword = string.IsNullOrWhiteSpace(configuredPassword);
             user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
             var result = await userManager.CreateAsync(user, password);
-            if (result.Succeeded)
+            if (!result.Succeeded)
             {
-                await userManager.AddToRoleAsync(user, role);
-                Console.WriteLine($"[SEED] Đã tạo tài khoản {email} | Pass: {password}");
+                logger.LogError("Không thể tạo tài khoản seed {Email}: {Errors}",
+                    email, string.Join("; ", result.Errors.Select(error => error.Description)));
+                return null;
             }
+
+            var roleResult = await userManager.AddToRoleAsync(user, role);
+            if (!roleResult.Succeeded)
+                logger.LogError("Không thể gán role {Role} cho tài khoản seed {Email}: {Errors}",
+                    role, email, string.Join("; ", roleResult.Errors.Select(error => error.Description)));
+
+            if (generatedPassword)
+                logger.LogWarning("Tài khoản seed {Email} đã được tạo với mật khẩu ngẫu nhiên.", email);
+            else
+                logger.LogInformation("Đã tạo tài khoản seed {Email}.", email);
+        }
+        else if (!await userManager.IsInRoleAsync(user, role))
+        {
+            var roleResult = await userManager.AddToRoleAsync(user, role);
+            if (!roleResult.Succeeded)
+                logger.LogError("Không thể gán role {Role} cho tài khoản seed {Email}: {Errors}",
+                    role, email, string.Join("; ", roleResult.Errors.Select(error => error.Description)));
         }
         return user;
     }

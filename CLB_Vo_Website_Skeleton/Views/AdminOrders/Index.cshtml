@@ -3,6 +3,7 @@
     ViewData["Title"] = "Quản lý Đơn hàng";
     Layout = "_AdminLayout";
     var statusFilter = ViewBag.StatusFilter as string;
+    var keyword = ViewBag.Keyword as string;
 }
 
 <div class="admin-page-header">
@@ -12,6 +13,18 @@
     </div>
     <a asp-action="POS" class="btn btn-primary"><icon name="shopping-cart" size="16" /> Bán hàng (POS)</a>
 </div>
+
+<form method="get" class="admin-panel d-flex flex-wrap gap-2 align-items-end mb-3">
+    @if (!string.IsNullOrEmpty(statusFilter))
+    {
+        <input type="hidden" name="status" value="@statusFilter" />
+    }
+    <div class="flex-grow-1">
+        <label for="keyword" class="form-label">Tìm đơn hàng</label>
+        <input id="keyword" name="keyword" value="@keyword" class="form-control" placeholder="Mã đơn hoặc tên hội viên" />
+    </div>
+    <button class="btn btn-primary" type="submit">Tìm</button>
+</form>
 
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
 
@@ -78,3 +91,4 @@
         </tbody>
     </table>
 </div>
+    <partial name="_Pagination" />

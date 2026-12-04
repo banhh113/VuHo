@@ -8,6 +8,7 @@ public class Product
     public int Id { get; set; }
 
     [Required(ErrorMessage = "Vui lòng chọn danh mục")]
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn danh mục")]
     public int CategoryId { get; set; }
     [ForeignKey("CategoryId")]
     public ProductCategory? Category { get; set; }
@@ -23,6 +24,7 @@ public class Product
     [Range(0, double.MaxValue, ErrorMessage = "Giá phải lớn hơn hoặc bằng 0")]
     public decimal Price { get; set; }
 
+    [Range(0, int.MaxValue, ErrorMessage = "Tồn kho phải lớn hơn hoặc bằng 0")]
     public int Stock { get; set; } = 0;
 
     [MaxLength(500)]
@@ -33,4 +35,8 @@ public class Product
     // Chống bán quá tồn kho (Optimistic Concurrency)
     [Timestamp]
     public byte[]? RowVersion { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    public DateTime? DeletedAt { get; set; }
 }

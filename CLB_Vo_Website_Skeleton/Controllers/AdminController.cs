@@ -101,7 +101,8 @@ public class AdminController : Controller
             ExpiringSubscriptions = expiringSubs.Take(5).ToList(),
             
             RecentRegistrations = await _db.Registrations.OrderByDescending(r => r.CreatedAt).Take(5).ToListAsync(),
-            RecentOrders = await _db.Orders.Include(o => o.Member).OrderByDescending(o => o.CreatedAt).Take(5).ToListAsync(),
+            RecentOrders = await _db.Orders.IgnoreQueryFilters().Include(o => o.Member)
+                .OrderByDescending(o => o.CreatedAt).Take(5).ToListAsync(),
 
             ChartMonths = months,
             ChartRevenues = revenues,

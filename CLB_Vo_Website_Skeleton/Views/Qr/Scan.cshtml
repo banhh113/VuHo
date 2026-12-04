@@ -14,7 +14,10 @@
         <p class="text-center text-muted mb-4">Đưa camera vào mã QR trên điện thoại của Võ sinh.</p>
 
         <div class="admin-panel" style="padding:20px">
-            <div id="reader" style="width:100%; border-radius:12px; overflow:hidden"></div>
+            <p class="qr-camera-help" id="cameraHelp">
+                Cho phép trình duyệt truy cập camera khi được hỏi. Quét camera yêu cầu HTTPS (hoặc localhost).
+            </p>
+            <div id="reader" class="qr-scanner-reader"></div>
             
             <div id="resultBox" style="display:none; margin-top:20px; padding:16px; border-radius:8px; text-align:center">
                 <h3 id="resultTitle" style="margin:0"></h3>
@@ -25,18 +28,24 @@
 </section>
 
 @section Scripts {
-    <!-- Nạp thư viện html5-qrcode -->
-    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
         const resultBox = document.getElementById('resultBox');
         const resultTitle = document.getElementById('resultTitle');
         const resultMessage = document.getElementById('resultMessage');
+        const cameraHelp = document.getElementById('cameraHelp');
+        let html5Qrcode;
+        let scanInProgress = false;
 
-        function onScanSuccess(decodedText, decodedResult) {
-            // Dừng quét để tránh gửi nhiều lần
-            html5QrcodeScanner.clear();
-            
-            // Gửi token lên server để xác thực
+        async function onScanSuccess(decodedText) {
+            if (scanInProgress) return;
+            scanInProgress = true;
+            try {
+                await html5Qrcode.stop();
+            } catch (error) {
+                console.warn('Không thể dừng camera sau khi quét.', error);
+            }
+
             fetch('/qr/process', {
                 method: 'POST',
                 headers: {
@@ -61,7 +70,6 @@
                 }
                 resultMessage.textContent = data.message;
 
-                // Cho phép quét lại sau 3 giây
                 setTimeout(() => {
                     resultBox.style.display = 'none';
                     startScanner();
@@ -69,23 +77,44 @@
             })
             .catch(err => {
                 console.error(err);
-                alert('Lỗi kết nối server.');
+                resultBox.style.display = 'block';
+                resultBox.style.background = 'rgba(230,57,70,0.15)';
+                resultBox.style.border = '1px solid var(--red)';
+                resultTitle.textContent = 'LỖI KẾT NỐI';
+                resultMessage.textContent = 'Không thể gửi kết quả. Vui lòng kiểm tra kết nối và thử lại.';
+                setTimeout(startScanner, 3000);
             });
         }
 
-        function onScanFailure(error) {
-            // Bỏ qua lỗi nhỏ (không tìm thấy mã trong khung hình)
-        }
-
-        let html5QrcodeScanner;
+        function onScanFailure() {}
 
         function startScanner() {
-            html5QrcodeScanner = new Html5QrcodeScanner(
-                "reader", 
-                { fps: 10, qrbox: { width: 250, height: 250 } },
-                /* verbose= */ false
-            );
-            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+            scanInProgress = false;
+            const isLocalhost = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+            if (!window.isSecureContext && !isLocalhost) {
+                cameraHelp.textContent = 'Camera bị trình duyệt chặn vì trang chưa dùng HTTPS. Hãy mở trang qua HTTPS rồi tải lại.';
+                return;
+            }
+
+            cameraHelp.textContent = 'Cho phép trình duyệt truy cập camera khi được hỏi. Nếu camera không mở, kiểm tra quyền camera trong cài đặt trình duyệt.';
+            if (!html5Qrcode) html5Qrcode = new Html5Qrcode('reader');
+            html5Qrcode.start(
+                { facingMode: 'environment' },
+                {
+                    fps: 10,
+                    qrbox: (viewfinderWidth, viewfinderHeight) => {
+                        const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72);
+                        return { width: size, height: size };
+                    }
+                },
+                onScanSuccess,
+                onScanFailure
+            ).catch(error => {
+                console.error('Không thể khởi động camera QR.', error);
+                cameraHelp.textContent = error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError'
+                    ? 'Bạn chưa cấp quyền camera. Hãy cho phép camera trong trình duyệt rồi tải lại trang.'
+                    : 'Không thể mở camera. Hãy kiểm tra quyền truy cập, kết nối HTTPS và thử lại.';
+            });
         }
 
         document.addEventListener('DOMContentLoaded', function() {
