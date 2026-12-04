@@ -5,6 +5,10 @@
 
 <section class="section" style="padding-top:140px; background: linear-gradient(180deg, #0a0a0a, #1a0508);">
     <div class="container">
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">@TempData["Error"]</div>
+        }
         
         <div class="section-header" style="text-align:center; margin-bottom:50px;">
             <p class="section-eyebrow" style="justify-content:center">BẢNG GIÁ DỊCH VỤ</p>
@@ -96,9 +100,23 @@
                                 <a href="/dang-ky" class="btn btn-secondary" style="flex:1; justify-content:center; padding:14px;">
                                     Đăng ký tư vấn
                                 </a>
-                                <a href="/thanh-toan/goi-tap/@pkg.Id" class="btn btn-primary" style="flex:1; justify-content:center; padding:14px;">
-                                    Thanh toán QR
-                                </a>
+                                @if (User.Identity?.IsAuthenticated == true)
+                                {
+                                    <form asp-controller="Payment" asp-action="StartPackagePayment" asp-route-packageId="@pkg.Id"
+                                          method="post" style="flex:1">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:14px">
+                                            Thanh toán QR
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/goi-tap"
+                                       class="btn btn-primary" style="flex:1;justify-content:center;padding:14px">
+                                        Đăng nhập để thanh toán
+                                    </a>
+                                }
                             </div>
                         </div>
                     </div>

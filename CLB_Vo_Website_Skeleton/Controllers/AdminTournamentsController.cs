@@ -1,4 +1,5 @@
 ﻿using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
 using CLBVo.Services;
@@ -8,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequireRolePermission("training-management")]
 [Route("admin/tournaments")]
 public class AdminTournamentsController : Controller
 {

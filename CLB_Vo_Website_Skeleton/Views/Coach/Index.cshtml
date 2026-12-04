@@ -1,0 +1,65 @@
+@model List<CLBVo.Models.ClassSchedule>
+@{
+    ViewData["Title"] = "Lịch dạy của tôi";
+    var coach = ViewBag.Coach as CLBVo.Models.Member;
+}
+
+<section class="section" style="padding-top:140px; background: #0d0d0d; min-height: 100vh;">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="section-title mb-1" style="color: var(--gold);">Lịch dạy của tôi</h1>
+                <p class="text-muted mb-0">Chào HLV: <strong style="color:#fff">@coach?.FullName</strong></p>
+            </div>
+            <a href="/portal" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Về trang cá nhân</a>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="admin-panel text-center py-5">
+                <icon name="calendar" size="48" style="color:var(--gray); margin-bottom:16px" />
+                <h3 style="color:#fff">Bạn chưa có lịch dạy nào.</h3>
+                <p class="text-muted">Vui lòng liên hệ Admin để được phân công lớp học.</p>
+            </div>
+        }
+        else
+        {
+            <div class="row g-4">
+                @foreach (var schedule in Model)
+                {
+                    var dayName = schedule.DayOfWeek switch
+                    {
+                        DayOfWeek.Monday => "Thứ 2",
+                        DayOfWeek.Tuesday => "Thứ 3",
+                        DayOfWeek.Wednesday => "Thứ 4",
+                        DayOfWeek.Thursday => "Thứ 5",
+                        DayOfWeek.Friday => "Thứ 6",
+                        DayOfWeek.Saturday => "Thứ 7",
+                        DayOfWeek.Sunday => "Chủ nhật",
+                        _ => ""
+                    };
+
+                    <div class="col-md-6">
+                        <div class="admin-panel" style="border-left:4px solid var(--red)">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <span class="badge bg-danger mb-2">@dayName</span>
+                                    <h3 style="color:#fff; font-size:1.2rem; margin:0">@schedule.Name</h3>
+                                </div>
+                                <div class="text-end">
+                                    <strong style="color:var(--gold)">@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</strong>
+                                </div>
+                            </div>
+                            <p class="mb-3" style="color:#a0a0a0; font-size:0.9rem">
+                                <icon name="map-pin" size="14" /> Sĩ số tối đa: @(schedule.Capacity.HasValue ? schedule.Capacity + " học viên" : "Không giới hạn")
+                            </p>
+                            <a href="/coach/class-detail/@schedule.Id" class="btn btn-primary w-100">
+                                <icon name="users" size="16" /> Xem danh sách học viên đặt chỗ
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>

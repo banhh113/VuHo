@@ -1,0 +1,54 @@
+@model List<CLBVo.Models.ClassBooking>
+@{
+    ViewData["Title"] = "Danh sách học viên";
+    var schedule = ViewBag.Schedule as CLBVo.Models.ClassSchedule;
+}
+
+<section class="section" style="padding-top:140px; background: #0d0d0d; min-height: 100vh;">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="section-title mb-1" style="color: var(--gold);">@schedule?.Name</h1>
+                <p class="text-muted mb-0">Danh sách học viên đặt chỗ trong tuần này</p>
+            </div>
+            <a href="/coach" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+        </div>
+
+        <div class="admin-panel">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Học viên</th>
+                        <th>Ngày tập</th>
+                        <th>Trạng thái</th>
+                        <th>Ngày đặt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="4" class="text-center py-4 text-muted">Chưa có học viên nào đặt chỗ cho lớp này trong tuần này.</td></tr>
+                    }
+                    @foreach (var b in Model)
+                    {
+                        var statusClass = b.Status == CLBVo.Models.BookingStatus.Booked ? "status-confirmed" : "status-cancelled";
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (!string.IsNullOrEmpty(b.Member?.AvatarUrl))
+                                    {
+                                        <img src="@b.Member.AvatarUrl" style="width:32px;height:32px;border-radius:50%;object-fit:cover" />
+                                    }
+                                    <strong style="color:#fff">@b.Member?.FullName</strong>
+                                </div>
+                            </td>
+                            <td>@b.BookingDate.ToString("dd/MM/yyyy")</td>
+                            <td><span class="badge @statusClass">Đã đặt</span></td>
+                            <td><small class="text-muted">@b.CreatedAt.ToString("HH:mm dd/MM")</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

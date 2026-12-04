@@ -30,3 +30,5 @@ Dự án website quản lý câu lạc bộ võ thuật Vũ Hổ, cung cấp gi�
    dotnet restore
    dotnet ef database update
    dotnet run
+   ```
+4. Sau khi chạy ứng dụng, đăng nhập Admin và mở **Hệ thống & Cài đặt → Phân quyền chức năng** để chọn module cho role Staff, HLV hoặc Member. Quyền mặc định được khởi tạo khi ứng dụng chạy lần đầu sau migration; Admin luôn có toàn quyền.

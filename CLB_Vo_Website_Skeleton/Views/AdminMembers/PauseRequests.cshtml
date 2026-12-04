@@ -1,0 +1,74 @@
+@model List<CLBVo.Models.PauseRequest>
+@{
+    ViewData["Title"] = "Yêu cầu bảo lưu";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="pause-circle" size="24" /> Yêu cầu bảo lưu gói tập</h1>
+        <p class="admin-subtitle">Danh sách Võ sinh xin tạm dừng tập luyện</p>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+
+<div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Võ sinh</th>
+                <th>Gói tập</th>
+                <th>Thời gian xin nghỉ</th>
+                <th>Lý do</th>
+                <th>Trạng thái</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr><td colspan="6" class="text-center py-4 text-muted">Không có yêu cầu nào.</td></tr>
+            }
+            @foreach (var req in Model)
+            {
+                var statusClass = req.Status == CLBVo.Models.PauseStatus.Pending ? "status-contacting" :
+                                  (req.Status == CLBVo.Models.PauseStatus.Approved ? "status-confirmed" : "status-cancelled");
+                var statusText = req.Status == CLBVo.Models.PauseStatus.Pending ? "Chờ duyệt" :
+                                 (req.Status == CLBVo.Models.PauseStatus.Approved ? "Đã duyệt" : "Từ chối");
+
+                <tr>
+                    <td>
+                        <strong>@req.Member?.FullName</strong><br/>
+                        <small class="text-muted">Gửi lúc: @req.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                    </td>
+                    <td>@req.MemberSubscription?.Package?.Name</td>
+                    <td>
+                        Từ <strong>@req.StartDate.ToString("dd/MM")</strong> đến <strong>@req.EndDate.ToString("dd/MM/yyyy")</strong><br/>
+                        <small style="color:var(--gold)">(@((req.EndDate - req.StartDate).Days + 1) ngày)</small>
+                    </td>
+                    <td><small>@req.Reason</small></td>
+                    <td><span class="badge @statusClass">@statusText</span></td>
+                    <td class="actions">
+                        @if (req.Status == CLBVo.Models.PauseStatus.Pending)
+                        {
+                            <form asp-action="ApprovePause" asp-route-id="@req.Id" method="post" style="display:inline" onsubmit="return confirm('Duyệt yêu cầu này? Ngày hết hạn gói tập sẽ được cộng thêm.');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-success">Duyệt</button>
+                            </form>
+                            <form asp-action="RejectPause" asp-route-id="@req.Id" method="post" style="display:inline" onsubmit="return confirm('Từ chối yêu cầu này?');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                            </form>
+                        }
+                        else if (!string.IsNullOrEmpty(req.AdminNote))
+                        {
+                            <small class="text-muted" style="font-style:italic">@req.AdminNote</small>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -1,4 +1,5 @@
 using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Models;
 using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "Admin,Staff")]
+[Authorize]
+[RequireRolePermission("shop-management")]
 [Route("admin/products")]
 public class AdminProductsController : Controller
 {

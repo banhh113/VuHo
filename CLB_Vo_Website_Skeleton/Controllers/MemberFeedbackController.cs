@@ -1,4 +1,5 @@
 using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -7,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "HLV,Member")]
+[Authorize]
+[RequireRolePermission("member-feedback")]
 [Route("portal/feedback")]
 public class MemberFeedbackController : Controller
 {

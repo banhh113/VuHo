@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const input = document.getElementById('ai-chat-input');
     const send = document.getElementById('ai-chat-send');
     const messages = document.getElementById('ai-chat-messages');
+    const history = [];
+    let isSending = false;
 
     function setOpen(open) {
         win.style.display = open ? 'flex' : 'none';
@@ -19,7 +21,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     async function sendMessage() {
         const text = input.value.trim();
-        if (!text) return;
+        if (!text || isSending) return;
+        isSending = true;
+        send.disabled = true;
 
         // Tạo DOM element an toàn chống XSS thay vì innerHTML
         const userMsgDiv = document.createElement('div');
@@ -42,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const res = await fetch('/api/AIChat/ask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: text })
+                body: JSON.stringify({ message: text, history: history.slice(-8) })
             });
             const data = await res.json();
             
@@ -51,8 +55,16 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const botMsgDiv = document.createElement('div');
             botMsgDiv.className = 'ai-msg ai-msg-bot';
-            botMsgDiv.textContent = data.reply;
+            const reply = typeof data.reply === 'string' ? data.reply : 'Mình chưa có câu trả lời phù hợp. Bạn thử hỏi lại nhé.';
+            botMsgDiv.textContent = reply;
             messages.appendChild(botMsgDiv);
+            if (res.ok) {
+                history.push(
+                    { role: 'user', text: text },
+                    { role: 'assistant', text: reply }
+                );
+                if (history.length > 8) history.splice(0, history.length - 8);
+            }
         } catch (e) {
             const elTyping = document.getElementById(typingId);
             if (elTyping) elTyping.remove();
@@ -62,6 +74,9 @@ document.addEventListener('DOMContentLoaded', function() {
             errDiv.style.color = 'var(--red)';
             errDiv.textContent = 'Lỗi kết nối. Vui lòng thử lại sau.';
             messages.appendChild(errDiv);
+        } finally {
+            isSending = false;
+            send.disabled = false;
         }
         messages.scrollTop = messages.scrollHeight;
     }

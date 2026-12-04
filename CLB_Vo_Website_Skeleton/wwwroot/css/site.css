@@ -6710,11 +6710,11 @@ header.site-header nav.main-nav a.nav-link:active {
 
 @media (max-width: 1050px) {
     /* Ẩn bớt các menu phụ để nhường chỗ cho nút Đăng ký */
-    .main-nav a:nth-child(4), 
+    .main-nav a:nth-child(4),
     .main-nav a:nth-child(5),
     .main-nav a:nth-child(6),
     .main-nav a:nth-child(7) {
-        display: none; 
+        display: none;
     }
     /* Hoặc ẩn toàn bộ menu và hiện nút hamburger nếu cần */
 }
@@ -6751,7 +6751,7 @@ header.site-header nav.main-nav a.nav-link:active {
     font-size: 0.78rem;
 }
 
-/* 4. QUAN TRỌNG: Nếu màn hình nhỏ hơn 1200px (như laptop 13 inch, zoom 100%), 
+/* 4. QUAN TRỌNG: Nếu màn hình nhỏ hơn 1200px (như laptop 13 inch, zoom 100%),
    tự động ẩn menu ngang và chuyển sang nút Hamburger (3 gạch) */
 @media (max-width: 1200px) {
     .main-nav {
@@ -6778,13 +6778,13 @@ header.site-header nav.main-nav a.nav-link:active {
     /* Ẩn menu ngang, hiện nút 3 gạch */
     .main-nav { display: none !important; }
     .menu-toggle { display: flex !important; }
-    
+
     /* Sửa Hero Section */
     .hero-inner { grid-template-columns: 1fr !important; text-align: center; gap: 30px; }
     .hero-actions { justify-content: center; }
     .hero-title { font-size: clamp(3rem, 10vw, 5rem) !important; }
     .hero-features { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-    
+
     /* Sửa Footer */
     .footer-top { grid-template-columns: 1fr !important; text-align: center; gap: 20px; }
     .footer-nav { justify-content: center; }
@@ -6811,7 +6811,7 @@ header.site-header nav.main-nav a.nav-link:active {
     /* Chuyển Grid thành 1 cột dọc */
     .stats-grid { grid-template-columns: 1fr !important; }
     .admin-two-col { grid-template-columns: 1fr !important; gap: 15px; }
-    
+
     /* Bảng Admin tự động cuộn ngang, không vỡ khung */
     .admin-table {
         display: block;
@@ -6819,7 +6819,7 @@ header.site-header nav.main-nav a.nav-link:active {
         overflow-x: auto;
         white-space: nowrap;
     }
-    
+
     /* Form nhỏ lại */
     .admin-form { padding: 20px 15px !important; }
 }
@@ -6830,9 +6830,9 @@ header.site-header nav.main-nav a.nav-link:active {
     .cards, .tournaments-list, .top-achievements, .contact-cards {
         grid-template-columns: 1fr !important;
     }
-    
+
     /* Trang gói tập: 2 cột (Quyền lợi & Quà tặng) gộp thành 1 */
-    .package-body-grid, 
+    .package-body-grid,
     div[style*="grid-template-columns: 1fr 1fr"] {
         grid-template-columns: 1fr !important;
         padding: 20px !important;

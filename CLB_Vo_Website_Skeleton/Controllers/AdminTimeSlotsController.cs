@@ -1,4 +1,5 @@
 ﻿using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequireRolePermission("training-management")]
 [Route("admin/time-slots")]
 public class AdminTimeSlotsController : Controller
 {

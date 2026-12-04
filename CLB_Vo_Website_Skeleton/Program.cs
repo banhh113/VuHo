@@ -43,6 +43,7 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<AiChatService>();
+builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();
 
 // SIGNALR
 builder.Services.AddSignalR();

@@ -1,4 +1,5 @@
 using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,8 @@ using System.Text.Json;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "Admin,Staff")]
+[Authorize]
+[RequireRolePermission("shop-management")]
 [Route("admin/orders")]
 public class AdminOrdersController : Controller
 {

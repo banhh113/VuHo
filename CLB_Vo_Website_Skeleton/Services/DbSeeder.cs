@@ -14,6 +14,7 @@ public static class DbSeeder
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
         // 1. Seed Roles
         string[] roles = { "Admin", "Staff", "HLV", "Member" };
@@ -22,6 +23,21 @@ public static class DbSeeder
             if (!await roleManager.RoleExistsAsync(role))
                 await roleManager.CreateAsync(new IdentityRole(role));
         }
+
+        foreach (var roleName in roles.Where(roleName => roleName != "Admin"))
+        {
+            if (await context.RolePermissions.AnyAsync(permission => permission.RoleName == roleName))
+                continue;
+
+            var defaultPermissions = RolePermissionCatalog.DefaultPermissionsFor(roleName);
+            context.RolePermissions.AddRange(RolePermissionCatalog.All.Select(permission => new RolePermission
+            {
+                RoleName = roleName,
+                PermissionKey = permission.Key,
+                IsEnabled = defaultPermissions.Contains(permission.Key, StringComparer.Ordinal)
+            }));
+        }
+        await context.SaveChangesAsync();
 
         // 2. Seed Accounts
         await CreateUserIfNotExists(userManager, "admin@vuhoclb.vn", "Admin@123", "Admin");
@@ -71,6 +87,28 @@ public static class DbSeeder
                 }
             );
             await context.SaveChangesAsync();
+        }
+
+        if (!await context.BankAccounts.AnyAsync())
+        {
+            var bankCode = configuration["BankSettings:BankId"];
+            var accountNumber = configuration["BankSettings:AccountNo"];
+            var accountName = configuration["BankSettings:AccountName"];
+
+            if (!string.IsNullOrWhiteSpace(bankCode)
+                && !string.IsNullOrWhiteSpace(accountNumber)
+                && !string.IsNullOrWhiteSpace(accountName))
+            {
+                context.BankAccounts.Add(new BankAccount
+                {
+                    BankCode = bankCode,
+                    BankName = configuration["BankSettings:BankName"] ?? $"Ngân hàng {bankCode}",
+                    AccountNumber = accountNumber,
+                    AccountName = accountName,
+                    IsActive = true
+                });
+                await context.SaveChangesAsync();
+            }
         }
 
         // 5. Seed Sản phẩm (Products)

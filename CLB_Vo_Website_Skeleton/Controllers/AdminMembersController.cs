@@ -1,4 +1,5 @@
 ﻿using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
 using CLBVo.Services;
@@ -9,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequireRolePermission("training-management")]
 [Route("admin/members")]
 public class AdminMembersController : Controller
 {
@@ -87,12 +89,9 @@ public class AdminMembersController : Controller
             _db.Members.Add(member);
             await _db.SaveChangesAsync();
 
-            // KHÔNG đưa mật khẩu vào TempData (cookie có thể bị đọc).
-            // Chỉ thông báo đã tạo tài khoản; mật khẩu ghi log server để admin xem.
             if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrEmpty(generatedPassword))
             {
-                Console.WriteLine($"[INFO] Đã tạo tài khoản {email} với mật khẩu: {generatedPassword}");
-                TempData["Success"] = $"Đã thêm thành viên và tạo tài khoản {email}. Mật khẩu đã ghi vào log server (xem console).";
+                TempData["Success"] = $"Đã thêm thành viên và tạo tài khoản {email}. Mật khẩu: {generatedPassword}";
             }
             else
             {
@@ -146,7 +145,6 @@ public class AdminMembersController : Controller
 
         if (!ModelState.IsValid)
         {
-            // Giữ AvatarUrl hiện tại để view preview không bị mất ảnh
             member.AvatarUrl = existing.AvatarUrl;
             await LoadEditViewBagAsync(id);
             return View(member);
@@ -264,60 +262,117 @@ public class AdminMembersController : Controller
         TempData["Success"] = "Đã xóa thành viên và thành tích liên quan.";
         return RedirectToAction(nameof(Index));
     }
+
     // ==================== QUẢN LÝ GÓI TẬP CỦA VÕ SINH ====================
 
-[HttpGet("assign-package/{memberId}")]
-public async Task<IActionResult> AssignPackage(int memberId)
-{
-    var member = await _db.Members.FindAsync(memberId);
-    if (member == null) return NotFound();
-
-    ViewBag.Member = member;
-    ViewBag.Packages = await _db.TrainingPackages.Where(p => p.IsActive).ToListAsync();
-    
-    // Lấy danh sách các gói đã đăng ký của võ sinh này
-    ViewBag.Subscriptions = await _db.MemberSubscriptions
-        .Include(s => s.Package)
-        .Where(s => s.MemberId == memberId)
-        .OrderByDescending(s => s.StartDate)
-        .ToListAsync();
-
-    return View();
-}
-
-[HttpPost("assign-package/{memberId}")]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> AssignPackage(int memberId, int packageId, int months)
-{
-    var member = await _db.Members.FindAsync(memberId);
-    var package = await _db.TrainingPackages.FindAsync(packageId);
-    
-    if (member == null || package == null) return NotFound();
-    if (months <= 0) months = 1;
-
-    var startDate = TimeHelper.NowVN().Date;
-    var endDate = startDate.AddMonths(months);
-    
-    // Giả sử 1 tháng có 12 buổi, tạm tính tổng số buổi = months * 12
-    // (Bạn có thể sửa lại công thức này tùy vào quy định CLB)
-    int totalSessions = months * 12;
-
-    var sub = new MemberSubscription
+    [HttpGet("assign-package/{memberId}")]
+    public async Task<IActionResult> AssignPackage(int memberId)
     {
-        MemberId = memberId,
-        PackageId = packageId,
-        StartDate = startDate,
-        EndDate = endDate,
-        TotalSessions = totalSessions,
-        RemainingSessions = totalSessions,
-        PriceAtPurchase = package.PricePerMonth * months, // Tính tổng tiền
-        Status = SubscriptionStatus.Active
-    };
+        var member = await _db.Members.FindAsync(memberId);
+        if (member == null) return NotFound();
 
-    _db.MemberSubscriptions.Add(sub);
-    await _db.SaveChangesAsync();
+        ViewBag.Member = member;
+        ViewBag.Packages = await _db.TrainingPackages.Where(p => p.IsActive).ToListAsync();
 
-    TempData["Success"] = $"Đã gia hạn gói '{package.Name}' ({months} tháng) cho {member.FullName}.";
-    return RedirectToAction(nameof(AssignPackage), new { memberId = memberId });
-}
+        ViewBag.Subscriptions = await _db.MemberSubscriptions
+            .Include(s => s.Package)
+            .Where(s => s.MemberId == memberId)
+            .OrderByDescending(s => s.StartDate)
+            .ToListAsync();
+
+        return View();
+    }
+
+    [HttpPost("assign-package/{memberId}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AssignPackage(int memberId, int packageId, int months)
+    {
+        var member = await _db.Members.FindAsync(memberId);
+        var package = await _db.TrainingPackages.FindAsync(packageId);
+
+        if (member == null || package == null) return NotFound();
+        if (months <= 0) months = 1;
+
+        var startDate = TimeHelper.NowVN().Date;
+        var endDate = startDate.AddMonths(months);
+
+        int totalSessions = months * 12;
+
+        var sub = new MemberSubscription
+        {
+            MemberId = memberId,
+            PackageId = packageId,
+            StartDate = startDate,
+            EndDate = endDate,
+            TotalSessions = totalSessions,
+            RemainingSessions = totalSessions,
+            PriceAtPurchase = package.PricePerMonth * months,
+            Status = SubscriptionStatus.Active
+        };
+
+        _db.MemberSubscriptions.Add(sub);
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = $"Đã gia hạn gói '{package.Name}' ({months} tháng) cho {member.FullName}.";
+        return RedirectToAction(nameof(AssignPackage), new { memberId = memberId });
+    }
+
+    // ==================== QUẢN LÝ BẢO LƯU GÓI TẬP ====================
+
+    [HttpGet("pause-requests")]
+    public async Task<IActionResult> PauseRequests()
+    {
+        var requests = await _db.PauseRequests
+            .Include(p => p.Member)
+            .Include(p => p.MemberSubscription)
+            .ThenInclude(s => s!.Package)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync();
+
+        return View(requests);
+    }
+
+    [HttpPost("approve-pause/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApprovePause(int id)
+    {
+        var req = await _db.PauseRequests
+            .Include(p => p.MemberSubscription)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (req == null || req.Status != PauseStatus.Pending) return NotFound();
+
+        int daysToAdd = (req.EndDate - req.StartDate).Days + 1;
+
+        if (req.MemberSubscription != null)
+        {
+            req.MemberSubscription.EndDate = req.MemberSubscription.EndDate.AddDays(daysToAdd);
+            if (req.MemberSubscription.Status == SubscriptionStatus.Expired)
+            {
+                req.MemberSubscription.Status = SubscriptionStatus.Active;
+            }
+        }
+
+        req.Status = PauseStatus.Approved;
+        req.AdminNote = $"Duyệt bởi {User.Identity?.Name} vào {TimeHelper.NowVN():dd/MM/yyyy}";
+
+        await _db.SaveChangesAsync();
+        TempData["Success"] = $"Đã duyệt. Đã cộng thêm {daysToAdd} ngày vào gói tập của {req.Member?.FullName}.";
+        return RedirectToAction(nameof(PauseRequests));
+    }
+
+    [HttpPost("reject-pause/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectPause(int id, string? adminNote)
+    {
+        var req = await _db.PauseRequests.FirstOrDefaultAsync(p => p.Id == id);
+        if (req == null || req.Status != PauseStatus.Pending) return NotFound();
+
+        req.Status = PauseStatus.Rejected;
+        req.AdminNote = adminNote ?? $"Từ chối bởi {User.Identity?.Name}";
+
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Đã từ chối yêu cầu.";
+        return RedirectToAction(nameof(PauseRequests));
+    }
 }

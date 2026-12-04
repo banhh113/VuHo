@@ -1,0 +1,60 @@
+@model CLBVo.Models.BankAccount
+@{
+    ViewData["Title"] = "Sửa tài khoản ngân hàng";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1>Sửa tài khoản ngân hàng</h1>
+        <p class="admin-subtitle">Cập nhật thông tin tài khoản nhận thanh toán.</p>
+    </div>
+</div>
+
+<div class="admin-panel" style="max-width:720px">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input asp-for="Id" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <div class="mb-3">
+            <label asp-for="BankName" class="form-label">Tên ngân hàng</label>
+            <input asp-for="BankName" class="form-control" />
+            <span asp-validation-for="BankName" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="BankCode" class="form-label">Mã ngân hàng VietQR</label>
+            <input asp-for="BankCode" class="form-control" />
+            <span asp-validation-for="BankCode" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="AccountNumber" class="form-label">Số tài khoản</label>
+            <input asp-for="AccountNumber" class="form-control" />
+            <span asp-validation-for="AccountNumber" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="AccountName" class="form-label">Tên chủ tài khoản</label>
+            <input asp-for="AccountName" class="form-control" />
+            <span asp-validation-for="AccountName" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label for="qrImage" class="form-label">Ảnh mã QR chuyển khoản</label>
+            @if (!string.IsNullOrWhiteSpace(Model.QrImageUrl))
+            {
+                <div class="mb-2">
+                    <img src="@Model.QrImageUrl" alt="Mã QR tài khoản hiện tại" style="max-width:220px;max-height:220px;background:#fff;padding:8px;border-radius:8px" />
+                </div>
+                <small class="form-text text-muted d-block mb-2">Đang dùng ảnh QR đã tải lên. Chọn ảnh mới để thay thế.</small>
+            }
+            else
+            {
+                <small class="form-text text-muted d-block mb-2">Chưa tải ảnh QR; website đang tự tạo mã VietQR cho từng giao dịch.</small>
+            }
+            <input id="qrImage" name="qrImage" type="file" class="form-control" accept="image/png,image/jpeg,image/webp" />
+            <small class="form-text text-muted">PNG, JPG hoặc WEBP; tối đa 5MB.</small>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+        </div>
+    </form>
+</div>

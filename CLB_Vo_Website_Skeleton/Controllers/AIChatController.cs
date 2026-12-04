@@ -1,4 +1,5 @@
 using CLBVo.Services;
+using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -10,6 +11,8 @@ namespace CLBVo.Controllers;
 public class AIChatController : ControllerBase
 {
     private const int MaxMessageLength = 500;
+    private const int MaxHistoryMessages = 8;
+    private const int MaxHistoryTextLength = 4000;
     private readonly AiChatService _aiService;
 
     public AIChatController(AiChatService aiService)
@@ -28,15 +31,33 @@ public class AIChatController : ControllerBase
         if (msg.Length > MaxMessageLength)
             return BadRequest(new { reply = $"Câu hỏi quá dài (tối đa {MaxMessageLength} ký tự)." });
 
-        // 1. Thử gọi AI thực tế
-        var aiReply = await _aiService.GetAiReplyAsync(msg);
+        var requestedHistory = request.History ?? new List<ChatHistoryMessage?>();
+        if (requestedHistory.Count > MaxHistoryMessages)
+            return BadRequest(new { reply = "Lịch sử hội thoại quá dài. Vui lòng tải lại trang và thử lại." });
+        if (requestedHistory.Count % 2 != 0)
+            return BadRequest(new { reply = "Lịch sử hội thoại không hợp lệ." });
+
+        for (var index = 0; index < requestedHistory.Count; index++)
+        {
+            var turn = requestedHistory[index];
+            var expectedRole = index % 2 == 0 ? "user" : "assistant";
+            if (turn == null
+                || !string.Equals(turn.Role, expectedRole, StringComparison.Ordinal)
+                || string.IsNullOrWhiteSpace(turn.Text)
+                || turn.Text.Length > (expectedRole == "user" ? MaxMessageLength : MaxHistoryTextLength))
+            {
+                return BadRequest(new { reply = "Lịch sử hội thoại không hợp lệ." });
+            }
+        }
+
+        var history = requestedHistory.Select(turn => turn!).ToList();
+        var aiReply = await _aiService.GetAiReplyAsync(msg, history, HttpContext.RequestAborted);
         if (!string.IsNullOrEmpty(aiReply))
         {
             return Ok(new { reply = aiReply });
         }
 
-        // 2. Fallback: Nếu AI lỗi hoặc không có key, dùng logic FAQ
-        var lowerMsg = msg.ToLower();
+        var lowerMsg = msg.ToLowerInvariant();
 
         if (lowerMsg.Contains("boxing") || lowerMsg.Contains("đấm"))
         {
@@ -48,19 +69,19 @@ public class AIChatController : ControllerBase
         }
         if (lowerMsg.Contains("đăng ký") || lowerMsg.Contains("tập thử"))
         {
-            return Ok(new { reply = "Bạn có thể đăng ký tập thử miễn phí bằng cách bấm vào nút 'Đăng ký tập thử' trên menu, hoặc truy cập đường dẫn /dang-ky. Hãy để lại SĐT, CLB sẽ liên hệ với bạn trong 24h." });
+            return Ok(new { reply = "Bạn có thể đăng ký tư vấn hoặc tập thử tại /dang-ky. CLB sẽ liên hệ theo thông tin bạn cung cấp." });
         }
         if (lowerMsg.Contains("địa chỉ") || lowerMsg.Contains("ở đâu"))
         {
-            return Ok(new { reply = "CLB có cơ sở tại Biên Hòa, Đồng Nai. Bạn vui lòng xem chi tiết địa chỉ và bản đồ ở mục 'Liên hệ' trên trang chủ nhé." });
+            return Ok(new { reply = "Bạn xem địa chỉ và bản đồ các cơ sở mới nhất tại mục Liên hệ trên trang chủ nhé." });
         }
         if (lowerMsg.Contains("giờ") || lowerMsg.Contains("lịch"))
         {
-            return Ok(new { reply = "Lịch tập của CLB được cập nhật thường xuyên. Bạn xem mục 'Lịch tập' trên trang chủ để biết khung giờ chính xác nhé." });
+            return Ok(new { reply = "Bạn xem lịch tập và giờ hoạt động mới nhất trên trang chủ nhé." });
         }
         if (lowerMsg.Contains("học phí") || lowerMsg.Contains("giá"))
         {
-            return Ok(new { reply = "Học phí tại CLB Vũ Hổ rất linh hoạt tùy theo gói tập. Vui lòng gọi hotline 0948 660 111 để được tư vấn chi tiết." });
+            return Ok(new { reply = "Bạn xem các gói tập và học phí hiện tại tại /goi-tap nhé." });
         }
 
         return Ok(new { reply = "Xin chào! Tôi là trợ lý ảo của CLB Vũ Hổ. Tôi có thể giúp bạn tìm hiểu về các bộ môn Boxing/Kickboxing, địa chỉ, lịch tập hoặc hướng dẫn đăng ký tập thử. Bạn cần hỏi gì ạ?" });
@@ -69,5 +90,7 @@ public class AIChatController : ControllerBase
     public class ChatRequest
     {
         public string Message { get; set; } = "";
+
+        public List<ChatHistoryMessage?>? History { get; set; } = new();
     }
 }

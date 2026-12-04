@@ -1,0 +1,45 @@
+namespace CLBVo.Helpers;
+
+public sealed record RolePermissionDefinition(string Key, string Name, string Description);
+
+public static class RolePermissionCatalog
+{
+    public static readonly IReadOnlyList<RolePermissionDefinition> All = new[]
+    {
+        new RolePermissionDefinition("dashboard", "Trang quản trị", "Xem bảng điều khiển quản trị."),
+        new RolePermissionDefinition("registrations", "Đăng ký tập thử", "Xem và xử lý yêu cầu đăng ký tập thử."),
+        new RolePermissionDefinition("check-in", "Điểm danh QR", "Quét mã QR và ghi nhận điểm danh."),
+        new RolePermissionDefinition("club-content", "Quản lý nội dung", "Quản lý bài viết, sự kiện, thư viện ảnh, thành tích và liên kết mạng xã hội."),
+        new RolePermissionDefinition("training-management", "Đào tạo & CLB", "Quản lý thành viên, giải đấu, lịch tập, cơ sở và gói tập."),
+        new RolePermissionDefinition("feedback-management", "Quản lý đánh giá", "Quản lý đánh giá và ghi chú tiến bộ của võ sinh."),
+        new RolePermissionDefinition("shop-management", "Cửa hàng & bán hàng", "Quản lý sản phẩm, tồn kho, đơn hàng và bán hàng tại quầy."),
+        new RolePermissionDefinition("payment-management", "Thanh toán & ngân hàng", "Quản lý yêu cầu thanh toán gói tập và tài khoản ngân hàng."),
+        new RolePermissionDefinition("club-settings", "Cài đặt CLB", "Chỉnh sửa thông tin công khai của câu lạc bộ."),
+        new RolePermissionDefinition("member-portal", "Trang cá nhân võ sinh", "Xem hồ sơ, gói tập và chức năng trang cá nhân."),
+        new RolePermissionDefinition("member-feedback", "Gửi đánh giá", "Gửi và xem đánh giá, tiến bộ cá nhân."),
+        new RolePermissionDefinition("member-payments", "Thanh toán gói tập", "Tạo yêu cầu thanh toán và xác nhận đã chuyển khoản."),
+        new RolePermissionDefinition("shop-use", "Mua hàng", "Sử dụng giỏ hàng và xem đơn mua của bản thân."),
+        new RolePermissionDefinition("coach-schedule", "Lịch dạy huấn luyện viên", "Xem lịch dạy và danh sách lớp được phân công.")
+    };
+
+    public static bool Contains(string key) => All.Any(item => item.Key == key);
+
+    public static IReadOnlyList<string> DefaultPermissionsFor(string roleName) => roleName switch
+    {
+        "Staff" => new[]
+        {
+            "dashboard", "registrations", "check-in", "feedback-management",
+            "shop-management", "member-payments", "shop-use"
+        },
+        "HLV" => new[]
+        {
+            "check-in", "feedback-management", "member-portal", "member-feedback",
+            "member-payments", "shop-use", "coach-schedule"
+        },
+        "Member" => new[]
+        {
+            "member-portal", "member-feedback", "member-payments", "shop-use"
+        },
+        _ => Array.Empty<string>()
+    };
+}

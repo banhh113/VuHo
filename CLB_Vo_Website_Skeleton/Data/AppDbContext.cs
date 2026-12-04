@@ -43,6 +43,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
     public DbSet<ProgressNote> ProgressNotes => Set<ProgressNote>();
     public DbSet<MemberSubscription> MemberSubscriptions => Set<MemberSubscription>();
+    public DbSet<PauseRequest> PauseRequests => Set<PauseRequest>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<PackagePayment> PackagePayments => Set<PackagePayment>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -98,11 +102,41 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
             .HasForeignKey(ms => ms.PackageId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<PauseRequest>()
+            .HasOne(request => request.Member)
+            .WithMany()
+            .HasForeignKey(request => request.MemberId)
+            .OnDelete(DeleteBehavior.NoAction);
+
         // CẤU HÌNH ĐIỂM DANH (ĐÃ SỬA THÀNH NoAction)
         modelBuilder.Entity<AttendanceRecord>()
             .HasOne(a => a.MemberSubscription)
             .WithMany()
             .HasForeignKey(a => a.MemberSubscriptionId)
             .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<BankAccount>()
+            .HasIndex(b => b.IsActive)
+            .IsUnique()
+            .HasFilter("[IsActive] = 1");
+
+        modelBuilder.Entity<PackagePayment>()
+            .HasIndex(p => p.ReferenceCode)
+            .IsUnique();
+
+        modelBuilder.Entity<PackagePayment>()
+            .HasOne(p => p.Member)
+            .WithMany()
+            .HasForeignKey(p => p.MemberId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<PackagePayment>()
+            .HasOne(p => p.Package)
+            .WithMany()
+            .HasForeignKey(p => p.PackageId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<RolePermission>()
+            .HasKey(permission => new { permission.RoleName, permission.PermissionKey });
     }
 }

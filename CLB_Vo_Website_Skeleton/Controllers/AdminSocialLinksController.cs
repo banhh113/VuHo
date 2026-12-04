@@ -1,4 +1,5 @@
 ﻿using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,8 @@ using CLBVo.ViewComponents;
 
 namespace CLBVo.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequireRolePermission("club-content")]
 [Route("admin/social-links")]
 public class AdminSocialLinksController : Controller
 {

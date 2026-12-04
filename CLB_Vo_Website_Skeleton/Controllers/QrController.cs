@@ -1,4 +1,5 @@
 using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -42,14 +43,14 @@ public class QrController : Controller
     }
 
     [HttpGet("scan")]
-    [Authorize(Roles = "Admin,Staff,HLV")]
+    [RequireRolePermission("check-in")]
     public IActionResult Scan()
     {
         return View();
     }
 
     [HttpPost("process")]
-    [Authorize(Roles = "Admin,Staff,HLV")]
+    [RequireRolePermission("check-in")]
     [EnableRateLimiting("RegistrationPolicy")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ProcessScan([FromBody] string token)

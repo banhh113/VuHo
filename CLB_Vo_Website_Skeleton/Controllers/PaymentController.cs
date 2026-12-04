@@ -1,54 +1,126 @@
 using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Helpers;
+using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
 [Authorize]
+[RequireRolePermission("member-payments")]
 [Route("thanh-toan")]
 public class PaymentController : Controller
 {
     private readonly AppDbContext _db;
-    private readonly IConfiguration _config;
+    private readonly UserManager<IdentityUser> _userManager;
 
-    public PaymentController(AppDbContext db, IConfiguration config)
+    public PaymentController(AppDbContext db, UserManager<IdentityUser> userManager)
     {
         _db = db;
-        _config = config;
+        _userManager = userManager;
     }
 
-    // Trang hiển thị mã QR thanh toán cho Gói tập
-    [HttpGet("goi-tap/{packageId}")]
-    public async Task<IActionResult> PayPackage(int packageId)
+    [HttpPost("goi-tap/{packageId:int}/tao")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> StartPackagePayment(int packageId)
     {
-        var package = await _db.TrainingPackages.FindAsync(packageId);
-        if (package == null) return NotFound();
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Challenge();
 
-        var bankId = _config["BankSettings:BankId"] ?? "";
-        var accountNo = _config["BankSettings:AccountNo"] ?? "";
-        var accountName = _config["BankSettings:AccountName"] ?? "";
-
-        if (string.IsNullOrEmpty(bankId) || string.IsNullOrEmpty(accountNo))
+        var member = await _db.Members.FirstOrDefaultAsync(item => item.UserId == userId);
+        if (member == null)
         {
-            TempData["Error"] = "Cấu hình ngân hàng chưa được thiết lập.";
+            TempData["Error"] = "Tài khoản chưa có hồ sơ võ sinh liên kết. Vui lòng liên hệ CLB.";
             return RedirectToAction("Index", "Packages");
         }
 
-        // Tạo nội dung chuyển khoản (Không dấu)
-        var description = $"THANH TOAN GOI TAP #{packageId}";
-        
-        // Tạo URL ảnh QR
-        var qrUrl = VietQrHelper.GenerateQrUrl(bankId, accountNo, accountName, package.PricePerMonth, description);
+        var package = await _db.TrainingPackages
+            .FirstOrDefaultAsync(item => item.Id == packageId && item.IsActive);
+        if (package == null) return NotFound();
 
-        ViewBag.Package = package;
-        ViewBag.QrUrl = qrUrl;
-        ViewBag.BankId = bankId;
-        ViewBag.AccountNo = accountNo;
-        ViewBag.AccountName = accountName;
-        ViewBag.Description = description;
+        var existingPayment = await _db.PackagePayments.FirstOrDefaultAsync(payment =>
+            payment.MemberId == member.Id
+            && payment.PackageId == package.Id
+            && (payment.Status == PackagePaymentStatus.AwaitingTransfer
+                || payment.Status == PackagePaymentStatus.AwaitingReview));
+        if (existingPayment != null)
+            return RedirectToAction(nameof(Details), new { id = existingPayment.Id });
 
-        return View();
+        var bankAccount = await _db.BankAccounts.FirstOrDefaultAsync(account => account.IsActive);
+        if (bankAccount == null)
+        {
+            TempData["Error"] = "CLB chưa thiết lập tài khoản nhận thanh toán. Vui lòng liên hệ CLB.";
+            return RedirectToAction("Index", "Packages");
+        }
+
+        var payment = new PackagePayment
+        {
+            MemberId = member.Id,
+            MemberName = member.FullName,
+            PackageId = package.Id,
+            PackageName = package.Name,
+            Amount = package.PricePerMonth,
+            ReferenceCode = $"VH{Guid.NewGuid().ToString("N")[..18].ToUpperInvariant()}",
+            BankCode = bankAccount.BankCode,
+            BankName = bankAccount.BankName,
+            AccountNumber = bankAccount.AccountNumber,
+            AccountName = bankAccount.AccountName,
+            QrImageUrl = bankAccount.QrImageUrl
+        };
+
+        _db.PackagePayments.Add(payment);
+        await _db.SaveChangesAsync();
+        return RedirectToAction(nameof(Details), new { id = payment.Id });
+    }
+
+    [HttpGet("yeu-cau/{id:int}")]
+    public async Task<IActionResult> Details(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Challenge();
+
+        var payment = await _db.PackagePayments
+            .Include(item => item.Member)
+            .FirstOrDefaultAsync(item => item.Id == id && item.Member!.UserId == userId);
+        if (payment == null) return NotFound();
+
+        ViewBag.QrUrl = string.IsNullOrWhiteSpace(payment.QrImageUrl)
+            ? VietQrHelper.GenerateQrUrl(
+                payment.BankCode,
+                payment.AccountNumber,
+                payment.AccountName,
+                payment.Amount,
+                $"THANH TOAN {payment.ReferenceCode}")
+            : payment.QrImageUrl;
+
+        return View("PayPackage", payment);
+    }
+
+    [HttpPost("yeu-cau/{id:int}/da-chuyen")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitTransfer(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Challenge();
+
+        var payment = await _db.PackagePayments
+            .Include(item => item.Member)
+            .FirstOrDefaultAsync(item => item.Id == id && item.Member!.UserId == userId);
+        if (payment == null) return NotFound();
+        if (payment.Status != PackagePaymentStatus.AwaitingTransfer)
+        {
+            TempData["Error"] = "Yêu cầu thanh toán này đã được gửi hoặc xử lý.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        payment.Status = PackagePaymentStatus.AwaitingReview;
+        payment.SubmittedAt = TimeHelper.NowVN();
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = "Đã gửi xác nhận chuyển khoản. CLB sẽ kiểm tra và phản hồi.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

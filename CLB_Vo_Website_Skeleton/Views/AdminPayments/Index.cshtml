@@ -1,0 +1,98 @@
+@model List<CLBVo.Models.PackagePayment>
+@{
+    ViewData["Title"] = "Quản lý thanh toán";
+    Layout = "_AdminLayout";
+    var statusFilter = ViewBag.StatusFilter as string;
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1>Quản lý thanh toán gói tập</h1>
+        <p class="admin-subtitle">Kiểm tra yêu cầu chuyển khoản và xác nhận sau khi đã nhận tiền.</p>
+    </div>
+    <a asp-controller="AdminBankAccounts" asp-action="Index" class="btn btn-outline-warning">Quản lý ngân hàng</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+<div class="filter-tabs mb-4">
+    <a asp-action="Index" class="@(string.IsNullOrEmpty(statusFilter) ? "active" : "")">Tất cả</a>
+    <a asp-action="Index" asp-route-status="AwaitingTransfer" class="@(statusFilter == "AwaitingTransfer" ? "active" : "")">Chờ chuyển khoản</a>
+    <a asp-action="Index" asp-route-status="AwaitingReview" class="@(statusFilter == "AwaitingReview" ? "active" : "")">Chờ duyệt</a>
+    <a asp-action="Index" asp-route-status="Confirmed" class="@(statusFilter == "Confirmed" ? "active" : "")">Đã xác nhận</a>
+    <a asp-action="Index" asp-route-status="Rejected" class="@(statusFilter == "Rejected" ? "active" : "")">Đã từ chối</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Mã giao dịch</th>
+                <th>Thành viên / Gói</th>
+                <th>Số tiền</th>
+                <th>Tài khoản nhận</th>
+                <th>Ngày gửi</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có yêu cầu thanh toán nào.</td></tr>
+            }
+            @foreach (var payment in Model)
+            {
+                var (statusText, statusClass) = payment.Status switch
+                {
+                    CLBVo.Models.PackagePaymentStatus.AwaitingTransfer => ("Chờ chuyển khoản", "bg-secondary"),
+                    CLBVo.Models.PackagePaymentStatus.AwaitingReview => ("Chờ admin duyệt", "bg-warning text-dark"),
+                    CLBVo.Models.PackagePaymentStatus.Confirmed => ("Đã xác nhận", "bg-success"),
+                    CLBVo.Models.PackagePaymentStatus.Rejected => ("Đã từ chối", "bg-danger"),
+                    _ => ("Không xác định", "bg-secondary")
+                };
+                <tr>
+                    <td>
+                        <strong>@payment.ReferenceCode</strong>
+                        <div class="small text-muted">@payment.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                    </td>
+                    <td>
+                        @payment.MemberName
+                        <div class="small text-muted">@payment.PackageName</div>
+                    </td>
+                    <td style="color:var(--gold);font-weight:700">@payment.Amount.ToString("N0") đ</td>
+                    <td>
+                        @payment.BankName
+                        <div class="small text-muted">@payment.AccountNumber · @payment.AccountName</div>
+                    </td>
+                    <td>@(payment.SubmittedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Chưa gửi xác nhận")</td>
+                    <td>
+                        <span class="badge @statusClass">@statusText</span>
+                        @if (!string.IsNullOrWhiteSpace(payment.AdminNote))
+                        {
+                            <div class="small text-muted mt-1">@payment.AdminNote</div>
+                        }
+                    </td>
+                    <td>
+                        @if (payment.Status == CLBVo.Models.PackagePaymentStatus.AwaitingReview)
+                        {
+                            <div class="d-flex flex-column gap-2">
+                                <form asp-action="Confirm" asp-route-id="@payment.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-success">Xác nhận đã nhận tiền</button>
+                                </form>
+                                <form asp-action="Reject" asp-route-id="@payment.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="text" name="adminNote" maxlength="500" class="form-control form-control-sm mb-1"
+                                           placeholder="Lý do từ chối (không bắt buộc)" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                                </form>
+                            </div>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

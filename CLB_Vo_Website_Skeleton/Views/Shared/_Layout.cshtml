@@ -1,3 +1,4 @@
+@inject CLBVo.Services.IRolePermissionService RolePermissionService
 @{
     var requestPath = Context.Request.Path.Value ?? "/";
     var isHome = requestPath == "/";
@@ -10,6 +11,16 @@
     var ogImageRaw = ViewData["OgImage"]?.ToString() ?? Url.Content("~/images/logo.png");
     var ogImage = ogImageRaw.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? ogImageRaw : baseUrl + ogImageRaw;
     var robots = ViewData["Robots"]?.ToString();
+    var currentPermissions = User.Identity?.IsAuthenticated == true
+        ? await RolePermissionService.GetPermissionsAsync(User, Context.RequestAborted)
+        : new HashSet<string>();
+    var canUseMemberPortal = User.IsInRole("Admin") || currentPermissions.Contains("member-portal");
+    var canUseCoachSchedule = User.IsInRole("Admin") || currentPermissions.Contains("coach-schedule");
+    var canUseAdminPanel = User.IsInRole("Admin") || currentPermissions.Overlaps(new[]
+    {
+        "dashboard", "registrations", "check-in", "club-content", "training-management",
+        "feedback-management", "shop-management", "payment-management", "club-settings"
+    });
 }
 
 <!DOCTYPE html>
@@ -74,15 +85,15 @@
             <div class="header-actions">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <!-- Nút Chuông thông báo (Chỉ hiện khi đã đăng nhập) -->
+                    <!-- Nút Chuông thông báo -->
                     <a href="/notifications" class="position-relative me-3" style="color:#fff;text-decoration:none;display:flex;align-items:center;" title="Thông báo">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                         <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem;padding:4px 6px">0</span>
                     </a>
                     
-                    <!-- Nút Trang quản trị (Cho Admin/Staff) HOẶC Trang cá nhân (Cho Member/HLV) -->
-                    @if (User.IsInRole("Admin") || User.IsInRole("Staff"))
+                    @if (canUseAdminPanel)
                     {
+                        <!-- Nút Trang quản trị (Cho Admin/Staff) -->
                         <a href="/admin" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
                             Trang quản trị
@@ -91,14 +102,22 @@
                             </span>
                         </a>
                     }
-                    else
+                    else if (User.IsInRole("HLV") && canUseCoachSchedule)
                     {
+                        <!-- Nút Lịch dạy (Cho HLV) -->
+                        <a href="/coach" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            Lịch dạy
+                            <span class="badge bg-warning text-dark" style="font-size:0.65rem; padding:3px 6px;">HLV</span>
+                        </a>
+                    }
+                    else if (canUseMemberPortal)
+                    {
+                        <!-- Nút Trang cá nhân (Cho Member) -->
                         <a href="/portal" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                             Trang cá nhân
-                            <span class="badge @(User.IsInRole("HLV") ? "bg-warning text-dark" : "bg-danger")" style="font-size:0.65rem; padding:3px 6px;">
-                                @(User.IsInRole("HLV") ? "HLV" : "Võ sinh")
-                            </span>
+                            <span class="badge bg-danger" style="font-size:0.65rem; padding:3px 6px;">Võ sinh</span>
                         </a>
                     }
                 }
@@ -140,11 +159,15 @@
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <a href="/notifications">Thông báo <span id="notifBadgeMobile" class="badge bg-danger" style="display:none">0</span></a>
-                    @if (User.IsInRole("Admin") || User.IsInRole("Staff"))
+                    @if (canUseAdminPanel)
                     {
                         <a href="/admin" style="color:var(--gold)">Trang quản trị</a>
                     }
-                    else
+                    else if (User.IsInRole("HLV") && canUseCoachSchedule)
+                    {
+                        <a href="/coach" style="color:var(--gold)">Lịch dạy</a>
+                    }
+                    else if (canUseMemberPortal)
                     {
                         <a href="/portal" style="color:var(--gold)">Trang cá nhân</a>
                     }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Globalization;
 
 namespace CLBVo.Helpers;
 
@@ -8,12 +9,13 @@ public static class VietQrHelper
     // Tạo URL ảnh QR từ VietQR.io
     public static string GenerateQrUrl(string bankId, string accountNo, string accountName, decimal amount, string description)
     {
-        // Làm sạch thông tin
-        var cleanAccountName = RemoveDiacritics(accountName).Replace(" ", "%20");
+        var cleanBankId = Uri.EscapeDataString(bankId);
+        var cleanAccountNo = Uri.EscapeDataString(accountNo);
+        var cleanAccountName = Uri.EscapeDataString(RemoveDiacritics(accountName));
         var cleanDescription = Uri.EscapeDataString(RemoveDiacritics(description));
+        var cleanAmount = amount.ToString("0", CultureInfo.InvariantCulture);
         
-        // URL theo chuẩn của VietQR (img.vietqr.io)
-        return $"https://img.vietqr.io/image/{bankId}-{accountNo}-compact2.png?amount={amount}&addInfo={cleanDescription}&accountName={cleanAccountName}";
+        return $"https://img.vietqr.io/image/{cleanBankId}-{cleanAccountNo}-compact2.png?amount={cleanAmount}&addInfo={cleanDescription}&accountName={cleanAccountName}";
     }
 
     // Hàm bỏ dấu tiếng Việt

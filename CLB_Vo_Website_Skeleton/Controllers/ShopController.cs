@@ -1,4 +1,5 @@
 using CLBVo.Data;
+using CLBVo.Filters;
 using CLBVo.Models;
 using CLBVo.Services;
 using CLBVo.ViewModels;
@@ -10,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CLBVo.Controllers;
 
 [Route("cua-hang")]
+[RequireRolePermission("shop-use")]
 public class ShopController : Controller
 {
     private readonly AppDbContext _db;
