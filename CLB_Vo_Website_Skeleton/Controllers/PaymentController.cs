@@ -2,6 +2,7 @@ using CLBVo.Data;
 using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -16,11 +17,16 @@ public class PaymentController : Controller
 {
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly INotificationService _notificationService;
 
-    public PaymentController(AppDbContext db, UserManager<IdentityUser> userManager)
+    public PaymentController(
+        AppDbContext db,
+        UserManager<IdentityUser> userManager,
+        INotificationService notificationService)
     {
         _db = db;
         _userManager = userManager;
+        _notificationService = notificationService;
     }
 
     [HttpPost("goi-tap/{packageId:int}/tao")]
@@ -119,6 +125,13 @@ public class PaymentController : Controller
         payment.Status = PackagePaymentStatus.AwaitingReview;
         payment.SubmittedAt = TimeHelper.NowVN();
         await _db.SaveChangesAsync();
+
+        await _notificationService.NotifyPermissionHoldersAsync(
+            "payment-management",
+            "Có khoản thanh toán chờ xác nhận",
+            $"{payment.MemberName} đã gửi xác nhận chuyển khoản gói {payment.PackageName}, số tiền {payment.Amount:N0} đ.",
+            AdminNotificationUrls.Payments,
+            HttpContext.RequestAborted);
 
         TempData["Success"] = "Đã gửi xác nhận chuyển khoản. CLB sẽ kiểm tra và phản hồi.";
         return RedirectToAction(nameof(Details), new { id });

@@ -1652,3 +1652,67 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204220000_GrantStaffPaymentManagement'
+)
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM [RolePermissions]
+        WHERE [RoleName] = N'Staff'
+          AND [PermissionKey] = N'payment-management'
+    )
+    BEGIN
+        INSERT INTO [RolePermissions] ([RoleName], [PermissionKey], [IsEnabled])
+        VALUES (N'Staff', N'payment-management', 1);
+    END
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204220000_GrantStaffPaymentManagement'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204220000_GrantStaffPaymentManagement', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261205105219_AddAttendanceQrState'
+)
+BEGIN
+    CREATE TABLE [AttendanceQrStates] (
+        [Id] nvarchar(32) NOT NULL,
+        [Nonce] nvarchar(64) NOT NULL,
+        CONSTRAINT [PK_AttendanceQrStates] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261205105219_AddAttendanceQrState'
+)
+BEGIN
+    INSERT INTO [AttendanceQrStates] ([Id], [Nonce])
+    VALUES (N'active', LOWER(REPLACE(CONVERT(nvarchar(36), NEWID()), N'-', N'')));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261205105219_AddAttendanceQrState'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261205105219_AddAttendanceQrState', N'10.0.12');
+END;
+
+COMMIT;
+GO
+

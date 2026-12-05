@@ -50,6 +50,22 @@ namespace CLBVo.Migrations
                     b.ToTable("Achievements");
                 });
 
+            modelBuilder.Entity("CLBVo.Models.AttendanceQrState", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Nonce")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AttendanceQrStates");
+                });
+
             modelBuilder.Entity("CLBVo.Models.AttendanceRecord", b =>
                 {
                     b.Property<int>("Id")

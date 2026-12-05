@@ -1,126 +1,118 @@
 @{
-    ViewData["Title"] = "Quét mã QR Điểm danh";
+    ViewData["Title"] = "Mã QR điểm danh";
+    Layout = "_AdminLayout";
 }
 
-<section class="section" style="padding-top:140px">
-    <div class="container" style="max-width:600px">
-        
-        <!-- Nút quay lại -->
-        <div class="mb-4">
-            <a href="/admin" class="back-link"><icon name="arrow-left" size="16" /> Về trang quản trị</a>
-        </div>
+<div class="admin-panel" style="max-width:760px; margin:0 auto; padding:32px; text-align:center">
+    <h1 style="color:var(--gold); margin-bottom:12px">Mã QR điểm danh cho võ sinh</h1>
+    <p class="text-muted">
+        Võ sinh dùng camera điện thoại quét mã này để điểm danh. Mỗi tài khoản cần đăng nhập trước khi quét.
+    </p>
 
-        <h1 class="section-title text-center">Điểm danh bằng QR</h1>
-        <p class="text-center text-muted mb-4">Đưa camera vào mã QR trên điện thoại của Võ sinh.</p>
-
-        <div class="admin-panel" style="padding:20px">
-            <p class="qr-camera-help" id="cameraHelp">
-                Cho phép trình duyệt truy cập camera khi được hỏi. Quét camera yêu cầu HTTPS (hoặc localhost).
-            </p>
-            <div id="reader" class="qr-scanner-reader"></div>
-            
-            <div id="resultBox" style="display:none; margin-top:20px; padding:16px; border-radius:8px; text-align:center">
-                <h3 id="resultTitle" style="margin:0"></h3>
-                <p id="resultMessage" style="margin:8px 0 0 0; font-size:1.1rem"></p>
-            </div>
-        </div>
+    <div style="position:relative; display:grid; place-items:center; width:min(340px, 100%); aspect-ratio:1; margin:24px auto; padding:16px; border-radius:12px; background:#fff">
+        <img id="attendanceQr" src="" alt="Mã QR điểm danh của CLB" style="width:100%; height:100%; object-fit:contain" hidden />
+        <span id="qrLoading" style="color:#222">Đang tạo mã QR...</span>
     </div>
-</section>
+
+    <p id="qrError" class="text-danger" role="alert" hidden></p>
+    <p class="text-muted" style="margin-bottom:0">
+        Mã không tự hết hạn. Chỉ bấm đổi khi mã cũ không còn được sử dụng.
+    </p>
+    <div style="display:flex; justify-content:flex-end; margin-top:20px">
+        <form id="rotateQrForm" style="margin:0">
+            @Html.AntiForgeryToken()
+            <button id="refreshQr" type="submit" class="btn btn-primary" style="background:var(--red)">
+                Đổi mã QR
+            </button>
+        </form>
+    </div>
+</div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
-        const resultBox = document.getElementById('resultBox');
-        const resultTitle = document.getElementById('resultTitle');
-        const resultMessage = document.getElementById('resultMessage');
-        const cameraHelp = document.getElementById('cameraHelp');
-        let html5Qrcode;
-        let scanInProgress = false;
+        document.addEventListener('DOMContentLoaded', function () {
+            const image = document.getElementById('attendanceQr');
+            const loading = document.getElementById('qrLoading');
+            const error = document.getElementById('qrError');
+            const refreshButton = document.getElementById('refreshQr');
+            let isLoading = false;
+            let currentVersion = null;
 
-        async function onScanSuccess(decodedText) {
-            if (scanInProgress) return;
-            scanInProgress = true;
-            try {
-                await html5Qrcode.stop();
-            } catch (error) {
-                console.warn('Không thể dừng camera sau khi quét.', error);
-            }
-
-            fetch('/qr/process', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
-                },
-                body: JSON.stringify(decodedText)
-            })
-            .then(res => res.json())
-            .then(data => {
-                resultBox.style.display = 'block';
-                if (data.success) {
-                    resultBox.style.background = 'rgba(16,185,129,0.15)';
-                    resultBox.style.border = '1px solid #10b981';
-                    resultTitle.style.color = '#10b981';
-                    resultTitle.innerHTML = '<icon name="check-circle" size="24" /> THÀNH CÔNG';
-                } else {
-                    resultBox.style.background = 'rgba(230,57,70,0.15)';
-                    resultBox.style.border = '1px solid var(--red)';
-                    resultTitle.style.color = 'var(--red)';
-                    resultTitle.innerHTML = '<icon name="x-circle" size="24" /> THẤT BẠI';
+            async function loadQr(silent) {
+                if (isLoading) return;
+                isLoading = true;
+                if (!silent) {
+                    loading.hidden = false;
+                    error.hidden = true;
                 }
-                resultMessage.textContent = data.message;
 
-                setTimeout(() => {
-                    resultBox.style.display = 'none';
-                    startScanner();
-                }, 3000);
-            })
-            .catch(err => {
-                console.error(err);
-                resultBox.style.display = 'block';
-                resultBox.style.background = 'rgba(230,57,70,0.15)';
-                resultBox.style.border = '1px solid var(--red)';
-                resultTitle.textContent = 'LỖI KẾT NỐI';
-                resultMessage.textContent = 'Không thể gửi kết quả. Vui lòng kiểm tra kết nối và thử lại.';
-                setTimeout(startScanner, 3000);
-            });
-        }
+                try {
+                    const response = await fetch('/qr/attendance-code', { cache: 'no-store' });
+                    if (!response.ok) throw new Error('Không thể tạo mã QR.');
 
-        function onScanFailure() {}
+                    const result = await response.json();
+                    if (!result.image) throw new Error(result.message || 'Không thể tạo mã QR.');
 
-        function startScanner() {
-            scanInProgress = false;
-            const isLocalhost = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
-            if (!window.isSecureContext && !isLocalhost) {
-                cameraHelp.textContent = 'Camera bị trình duyệt chặn vì trang chưa dùng HTTPS. Hãy mở trang qua HTTPS rồi tải lại.';
-                return;
+                    if (result.version !== currentVersion) {
+                        image.src = result.image;
+                        image.hidden = false;
+                        currentVersion = result.version;
+                    }
+                    loading.hidden = true;
+                } catch (requestError) {
+                    console.error('Không thể tải mã QR điểm danh.', requestError);
+                    if (!silent || !image.hidden) {
+                        error.textContent = 'Không tải được mã QR. Kiểm tra kết nối hoặc trạng thái cơ sở dữ liệu.';
+                        error.hidden = false;
+                    }
+                } finally {
+                    isLoading = false;
+                }
             }
 
-            cameraHelp.textContent = 'Cho phép trình duyệt truy cập camera khi được hỏi. Nếu camera không mở, kiểm tra quyền camera trong cài đặt trình duyệt.';
-            if (!html5Qrcode) html5Qrcode = new Html5Qrcode('reader');
-            html5Qrcode.start(
-                { facingMode: 'environment' },
-                {
-                    fps: 10,
-                    qrbox: (viewfinderWidth, viewfinderHeight) => {
-                        const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72);
-                        return { width: size, height: size };
-                    }
-                },
-                onScanSuccess,
-                onScanFailure
-            ).catch(error => {
-                console.error('Không thể khởi động camera QR.', error);
-                cameraHelp.textContent = error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError'
-                    ? 'Bạn chưa cấp quyền camera. Hãy cho phép camera trong trình duyệt rồi tải lại trang.'
-                    : 'Không thể mở camera. Hãy kiểm tra quyền truy cập, kết nối HTTPS và thử lại.';
-            });
-        }
+            async function checkForRotation() {
+                try {
+                    const response = await fetch('/qr/attendance-code-version', { cache: 'no-store' });
+                    if (!response.ok) throw new Error('Không kiểm tra được mã QR hiện tại.');
+                    const result = await response.json();
+                    if (result.version !== currentVersion) await loadQr(true);
+                } catch (requestError) {
+                    console.error('Không thể kiểm tra phiên bản mã QR.', requestError);
+                }
+            }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            startScanner();
+            document.getElementById('rotateQrForm').addEventListener('submit', async function (event) {
+                event.preventDefault();
+                if (!window.confirm('Đổi mã sẽ làm mã QR đang hiển thị và mọi bản in cũ mất hiệu lực. Bạn có muốn tiếp tục không?')) {
+                    return;
+                }
+
+                refreshButton.disabled = true;
+                error.hidden = true;
+                try {
+                    const response = await fetch('/qr/attendance-code', {
+                        method: 'POST',
+                        headers: {
+                            'RequestVerificationToken': this.querySelector('input[name="__RequestVerificationToken"]').value
+                        },
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) throw new Error('Không thể đổi mã QR.');
+
+                    image.hidden = true;
+                    currentVersion = null;
+                    await loadQr(false);
+                } catch (requestError) {
+                    console.error('Không thể đổi mã QR điểm danh.', requestError);
+                    error.textContent = 'Không đổi được mã QR. Vui lòng thử lại.';
+                    error.hidden = false;
+                } finally {
+                    refreshButton.disabled = false;
+                }
+            });
+
+            loadQr();
+            window.setInterval(checkForRotation, 15000);
         });
     </script>
-    
-    @Html.AntiForgeryToken()
-}   
+}

@@ -156,6 +156,10 @@ h1, h2, h3, h4 {
     flex-shrink: 0;
 }
 
+#notificationBell.has-unread {
+    color: var(--red) !important;
+}
+
 .btn-cta {
     display: inline-flex;
     align-items: center;

@@ -5,8 +5,6 @@ using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.SignalR;
-using CLBVo.Hubs;
 using CLBVo.Services;
 
 namespace CLBVo.Controllers;
@@ -15,16 +13,16 @@ namespace CLBVo.Controllers;
 public class RegistrationController : Controller
 {
     private readonly AppDbContext _db;
-    private readonly IHubContext<NotificationHub> _hubContext;
+    private readonly INotificationService _notificationService;
     private readonly IEmailService _emailService;
 
     public RegistrationController(
         AppDbContext db,
-        IHubContext<NotificationHub> hubContext,
+        INotificationService notificationService,
         IEmailService emailService)
     {
         _db = db;
-        _hubContext = hubContext;
+        _notificationService = notificationService;
         _emailService = emailService;
     }
 
@@ -99,6 +97,13 @@ public class RegistrationController : Controller
         _db.Registrations.Add(reg);
         await _db.SaveChangesAsync();
 
+        await _notificationService.NotifyPermissionHoldersAsync(
+            "registrations",
+            "Yêu cầu tư vấn mới",
+            $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu tư vấn/tập thử.",
+            AdminNotificationUrls.Registrations,
+            HttpContext.RequestAborted);
+
         if (!string.IsNullOrWhiteSpace(reg.Email))
         {
             await _emailService.SendEmailAsync(
@@ -109,31 +114,6 @@ public class RegistrationController : Controller
                 + $"Mã đăng ký của bạn: {reg.RegistrationCode}\n\n"
                 + "Cảm ơn bạn đã quan tâm đến CLB Vũ Hổ.");
         }
-
-        // === GỬI THÔNG BÁO CHO ADMIN/STAFF QUA SIGNALR ===
-        try
-        {
-            var notif = new Notification
-            {
-                UserId = null, // Gửi cho toàn bộ nhóm Admin/Staff
-                Title = "Đăng ký tập thử mới!",
-                Body = $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu đăng ký tập thử.",
-                Url = "/admin/registrations",
-                CreatedAt = TimeHelper.NowVN()
-            };
-            _db.Notifications.Add(notif);
-            await _db.SaveChangesAsync();
-
-            await _hubContext.Clients.Group("Admins").SendAsync("ReceiveNotification", 
-                "Đăng ký tập thử mới!", 
-                $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu đăng ký tập thử.", 
-                "/admin/registrations");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[WARN] Không thể gửi thông báo SignalR: {ex.Message}");
-        }
-        // =================================================
 
         HttpContext.Session.Remove(CaptchaAnswerKey);
         HttpContext.Session.Remove(CaptchaTimeKey);

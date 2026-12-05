@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace CLBVo.Controllers;
 
@@ -18,20 +19,27 @@ public class AdminRegistrationsController : Controller
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IEmailService _emailService;
+    private readonly INotificationService _notificationService;
 
     public AdminRegistrationsController(
         AppDbContext db,
         UserManager<IdentityUser> userManager,
-        IEmailService emailService)
+        IEmailService emailService,
+        INotificationService notificationService)
     {
         _db = db;
         _userManager = userManager;
         _emailService = emailService;
+        _notificationService = notificationService;
     }
 
     [HttpGet("")]
     public async Task<IActionResult> Index(string? status, string? keyword, DateTime? fromDate, DateTime? toDate, int page = 1)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(userId))
+            await _notificationService.MarkUrlAsReadAsync(userId, AdminNotificationUrls.Registrations, HttpContext.RequestAborted);
+
         var query = _db.Registrations.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrEmpty(status) && Enum.TryParse<RegistrationStatus>(status, out var st))

@@ -6,6 +6,7 @@ using CLBVo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace CLBVo.Controllers;
 
@@ -17,17 +18,27 @@ public class AdminPaymentsController : Controller
     private readonly AppDbContext _db;
     private readonly IEmailService _emailService;
     private readonly IAuditService _auditService;
+    private readonly INotificationService _notificationService;
 
-    public AdminPaymentsController(AppDbContext db, IEmailService emailService, IAuditService auditService)
+    public AdminPaymentsController(
+        AppDbContext db,
+        IEmailService emailService,
+        IAuditService auditService,
+        INotificationService notificationService)
     {
         _db = db;
         _emailService = emailService;
         _auditService = auditService;
+        _notificationService = notificationService;
     }
 
     [HttpGet("")]
     public async Task<IActionResult> Index(PackagePaymentStatus? status, string? keyword, int page = 1)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(userId))
+            await _notificationService.MarkUrlAsReadAsync(userId, AdminNotificationUrls.Payments, HttpContext.RequestAborted);
+
         var query = _db.PackagePayments
             .AsNoTracking()
             .Include(payment => payment.Member)

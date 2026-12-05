@@ -60,17 +60,18 @@
 
             @if (CanAccess("registrations"))
             {
-                <a asp-controller="AdminRegistrations" asp-action="Index" class="admin-nav-item" data-tooltip="Đăng ký tập">
+                <a asp-controller="AdminRegistrations" asp-action="Index" class="admin-nav-item admin-nav-notification-link" data-tooltip="Đăng ký tập">
                     <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
                     <span class="nav-label">Đăng ký tập thử</span>
+                    <span id="adminRegistrationUnreadDot" class="admin-nav-unread-dot" title="Có đăng ký mới chưa xem" hidden></span>
                 </a>
             }
 
             @if (CanAccess("check-in"))
             {
-                <a asp-controller="Qr" asp-action="Scan" class="admin-nav-item" data-tooltip="Điểm danh QR">
+                <a asp-controller="Qr" asp-action="Scan" class="admin-nav-item" data-tooltip="Mã QR điểm danh">
                     <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="5" height="5" x="7" y="7" rx="1"/><rect width="5" height="5" x="7" y="14" rx="1"/><rect width="5" height="5" x="14" y="7" rx="1"/></svg></span>
-                    <span class="nav-label">Điểm danh QR</span>
+                    <span class="nav-label">Mã QR điểm danh</span>
                 </a>
             }
 
@@ -146,7 +147,10 @@
                         <span class="nav-label">Thanh toán & Ngân hàng</span>
                     </summary>
                     <div class="admin-nav-sub">
-                        <a asp-controller="AdminPayments" asp-action="Index" class="admin-nav-item">Yêu cầu thanh toán</a>
+                        <a asp-controller="AdminPayments" asp-action="Index" class="admin-nav-item admin-nav-notification-link">
+                            Yêu cầu thanh toán
+                            <span id="adminPaymentUnreadDot" class="admin-nav-unread-dot" title="Có thanh toán chưa xem" hidden></span>
+                        </a>
                         <a asp-controller="AdminBankAccounts" asp-action="Index" class="admin-nav-item">Tài khoản ngân hàng</a>
                     </div>
                 </details>
@@ -220,6 +224,10 @@
                 </svg>
             </button>
             <div class="topbar-title">@ViewData["Title"]</div>
+            <a href="/notifications" id="adminNotificationBell" class="admin-notification-bell" title="Thông báo" aria-label="Thông báo">
+                <icon name="bell" size="21" />
+                <span id="adminNotificationBadge" class="admin-notification-badge" hidden></span>
+            </a>
             <div class="topbar-actions">
                 <a asp-controller="Home" asp-action="Index" target="_blank">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px">
@@ -281,22 +289,75 @@
                 .withAutomaticReconnect()
                 .build();
 
-            connection.on("ReceiveNotification", function (title, message, url) {
-                const toast = document.createElement('div');
-                toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#161616;border:1px solid var(--gold);padding:16px;border-radius:8px;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.8);max-width:350px;animation:slideUp 0.3s ease';
-                toast.innerHTML = `
-                    <h4 style="color:var(--gold);margin:0 0 8px 0;font-size:1rem">${title}</h4>
-                    <p style="color:#ccc;margin:0;font-size:0.9rem">${message}</p>
-                    ${url ? `<a href="${url}" style="display:inline-block;margin-top:12px;color:#fff;background:var(--red);padding:6px 12px;border-radius:4px;text-decoration:none;font-size:0.85rem">Xem chi tiết</a>` : ''}
-                    <button onclick="this.parentElement.remove()" style="position:absolute;top:8px;right:8px;background:none;border:none;color:#888;cursor:pointer;font-size:1.2rem">&times;</button>
-                `;
+            function setCount(elementId, count) {
+                const badge = document.getElementById(elementId);
+                if (!badge) return;
+                badge.textContent = count > 99 ? "99+" : String(count);
+                badge.hidden = count < 1;
+            }
+
+            function setDot(elementId, count) {
+                const dot = document.getElementById(elementId);
+                if (dot) dot.hidden = count < 1;
+            }
+
+            function refreshAdminNotificationCounts() {
+                return fetch("/notifications/admin-unread-counts", { cache: "no-store" })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error("Không tải được số lượng thông báo quản trị.");
+                        return response.json();
+                    })
+                    .then(function (counts) {
+                        setCount("adminNotificationBadge", counts.total);
+                        setDot("adminPaymentUnreadDot", counts.payments);
+                        setDot("adminRegistrationUnreadDot", counts.registrations);
+                        const bell = document.getElementById("adminNotificationBell");
+                        if (bell) bell.classList.toggle("has-unread", counts.total > 0);
+                    })
+                    .catch(function (error) {
+                        console.error(error);
+                    });
+            }
+
+            function showAdminToast(title, message, url) {
+                const toast = document.createElement("div");
+                toast.className = "admin-notification-toast";
+
+                const heading = document.createElement("h4");
+                heading.textContent = title || "Thông báo mới";
+
+                const body = document.createElement("p");
+                body.textContent = message || "";
+
+                const close = document.createElement("button");
+                close.type = "button";
+                close.className = "admin-notification-toast-close";
+                close.setAttribute("aria-label", "Đóng thông báo");
+                close.textContent = "×";
+                close.addEventListener("click", function () { toast.remove(); });
+
+                toast.append(heading, body, close);
+                if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) {
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.className = "admin-notification-toast-link";
+                    link.textContent = "Xem chi tiết";
+                    toast.appendChild(link);
+                }
+
                 document.body.appendChild(toast);
-                setTimeout(() => { if (toast.parentElement) toast.remove(); }, 5000);
+                setTimeout(function () { toast.remove(); }, 8000);
+            }
+
+            connection.on("ReceiveNotification", function (title, message, url) {
+                showAdminToast(title, message, url);
+                refreshAdminNotificationCounts();
             });
 
             connection.start().catch(function (err) {
                 return console.error(err.toString());
             });
+            refreshAdminNotificationCounts();
         });
     </script>
 

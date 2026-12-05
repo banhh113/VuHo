@@ -94,7 +94,7 @@
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <!-- Nút Chuông thông báo -->
-                    <a href="/notifications" class="position-relative me-3" style="color:#fff;text-decoration:none;display:flex;align-items:center;" title="Thông báo">
+                    <a href="/notifications" id="notificationBell" class="position-relative me-3" style="color:#fff;text-decoration:none;display:flex;align-items:center;" title="Thông báo">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                         <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem;padding:4px 6px">0</span>
                     </a>
@@ -275,19 +275,7 @@
                 .build();
 
             connection.on("ReceiveNotification", function (title, message, url) {
-                const badge = document.getElementById('notifBadge');
-                if (badge) {
-                    let count = parseInt(badge.textContent) || 0;
-                    badge.textContent = count + 1;
-                    badge.style.display = 'inline-block';
-                }
-                const badgeMobile = document.getElementById('notifBadgeMobile');
-                if (badgeMobile) {
-                    let count = parseInt(badgeMobile.textContent) || 0;
-                    badgeMobile.textContent = count + 1;
-                    badgeMobile.style.display = 'inline-block';
-                }
-
+                refreshUnreadCount();
                 showToast(title, message, url);
             });
 
@@ -298,32 +286,56 @@
             function showToast(title, message, url) {
                 const toast = document.createElement('div');
                 toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#161616;border:1px solid var(--gold);padding:16px;border-radius:8px;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.8);max-width:350px;animation:slideUp 0.3s ease';
-                toast.innerHTML = `
-                    <h4 style="color:var(--gold);margin:0 0 8px 0;font-size:1rem">${title}</h4>
-                    <p style="color:#ccc;margin:0;font-size:0.9rem">${message}</p>
-                    ${url ? `<a href="${url}" style="display:inline-block;margin-top:12px;color:#fff;background:var(--red);padding:6px 12px;border-radius:4px;text-decoration:none;font-size:0.85rem">Xem chi tiết</a>` : ''}
-                    <button onclick="this.parentElement.remove()" style="position:absolute;top:8px;right:8px;background:none;border:none;color:#888;cursor:pointer;font-size:1.2rem">&times;</button>
-                `;
+
+                const heading = document.createElement('h4');
+                heading.textContent = title || 'Thông báo mới';
+                heading.style.cssText = 'color:var(--gold);margin:0 0 8px 0;font-size:1rem';
+
+                const body = document.createElement('p');
+                body.textContent = message || '';
+                body.style.cssText = 'color:#ccc;margin:0;font-size:0.9rem';
+
+                const close = document.createElement('button');
+                close.type = 'button';
+                close.textContent = '×';
+                close.setAttribute('aria-label', 'Đóng thông báo');
+                close.style.cssText = 'position:absolute;top:8px;right:8px;background:none;border:none;color:#888;cursor:pointer;font-size:1.2rem';
+                close.addEventListener('click', function () { toast.remove(); });
+
+                toast.append(heading, body, close);
+                if (typeof url === 'string' && url.startsWith('/') && !url.startsWith('//')) {
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.textContent = 'Xem chi tiết';
+                    link.style.cssText = 'display:inline-block;margin-top:12px;color:#fff;background:var(--red);padding:6px 12px;border-radius:4px;text-decoration:none;font-size:0.85rem';
+                    toast.appendChild(link);
+                }
                 document.body.appendChild(toast);
                 setTimeout(() => { if (toast.parentElement) toast.remove(); }, 5000);
             }
 
-            fetch('/notifications/unread-count')
-                .then(res => res.json())
-                .then(count => {
-                    if (count > 0) {
-                        const badge = document.getElementById('notifBadge');
-                        if (badge) {
-                            badge.textContent = count;
-                            badge.style.display = 'inline-block';
-                        }
-                        const badgeMobile = document.getElementById('notifBadgeMobile');
-                        if (badgeMobile) {
-                            badgeMobile.textContent = count;
-                            badgeMobile.style.display = 'inline-block';
-                        }
-                    }
-                });
+            function refreshUnreadCount() {
+                fetch('/notifications/unread-count', { cache: 'no-store' })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error('Không tải được số lượng thông báo.');
+                        return response.json();
+                    })
+                    .then(function (count) {
+                        const bell = document.getElementById('notificationBell');
+                        if (bell) bell.classList.toggle('has-unread', count > 0);
+                        ['notifBadge', 'notifBadgeMobile'].forEach(function (id) {
+                            const badge = document.getElementById(id);
+                            if (!badge) return;
+                            badge.textContent = count > 99 ? '99+' : String(count);
+                            badge.style.display = count > 0 ? 'inline-block' : 'none';
+                        });
+                    })
+                    .catch(function (error) {
+                        console.error(error);
+                    });
+            }
+
+            refreshUnreadCount();
         });
     </script>
 

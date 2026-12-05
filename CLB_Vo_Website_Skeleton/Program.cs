@@ -55,6 +55,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<AiChatService>();
 builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
 // SIGNALR
 builder.Services.AddSignalR();

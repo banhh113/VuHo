@@ -8,7 +8,7 @@ public static class RolePermissionCatalog
     {
         new RolePermissionDefinition("dashboard", "Trang quản trị", "Xem bảng điều khiển quản trị."),
         new RolePermissionDefinition("registrations", "Đăng ký tập thử", "Xem và xử lý yêu cầu đăng ký tập thử."),
-        new RolePermissionDefinition("check-in", "Điểm danh QR", "Quét mã QR và ghi nhận điểm danh."),
+        new RolePermissionDefinition("check-in", "Điểm danh QR", "Tạo mã QR để võ sinh quét và ghi nhận điểm danh."),
         new RolePermissionDefinition("club-content", "Quản lý nội dung", "Quản lý bài viết, sự kiện, thư viện ảnh, thành tích và liên kết mạng xã hội."),
         new RolePermissionDefinition("training-management", "Đào tạo & CLB", "Quản lý thành viên, giải đấu, lịch tập, cơ sở và gói tập."),
         new RolePermissionDefinition("feedback-management", "Quản lý đánh giá", "Quản lý đánh giá và ghi chú tiến bộ của võ sinh."),
@@ -29,7 +29,7 @@ public static class RolePermissionCatalog
         "Staff" => new[]
         {
             "dashboard", "registrations", "check-in", "feedback-management",
-            "shop-management", "member-payments", "shop-use"
+            "shop-management", "payment-management", "member-payments", "shop-use"
         },
         "HLV" => new[]
         {

@@ -5,8 +5,8 @@ using CLBVo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace CLBVo.Controllers;
 
@@ -14,112 +14,179 @@ namespace CLBVo.Controllers;
 [Route("qr")]
 public class QrController : Controller
 {
+    private const string ActiveAttendanceQrId = "active";
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IConfiguration _config;
+    private readonly ILogger<QrController> _logger;
 
-    public QrController(AppDbContext db, UserManager<IdentityUser> userManager, IConfiguration config)
+    public QrController(
+        AppDbContext db,
+        UserManager<IdentityUser> userManager,
+        IConfiguration config,
+        ILogger<QrController> logger)
     {
         _db = db;
         _userManager = userManager;
         _config = config;
-    }
-
-    [HttpGet("my-code")]
-    public async Task<IActionResult> MyCode()
-    {
-        var user = await _userManager.GetUserAsync(User);
-        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user!.Id);
-        if (member == null) return NotFound("Không tìm thấy hồ sơ.");
-
-        var secret = _config["JwtSecret"];
-        if (string.IsNullOrEmpty(secret))
-            return StatusCode(500, "Lỗi cấu hình: Chưa thiết lập JwtSecret.");
-
-        var token = QrHelper.GenerateToken(member.Id, secret);
-        var qrImage = QrHelper.GenerateQrBase64(token);
-
-        return Json(new { image = qrImage, token = token });
+        _logger = logger;
     }
 
     [HttpGet("scan")]
     [RequireRolePermission("check-in")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Scan()
     {
         return View();
     }
 
-    [HttpPost("process")]
+    [HttpGet("attendance-code")]
     [RequireRolePermission("check-in")]
-    [EnableRateLimiting("RegistrationPolicy")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ProcessScan([FromBody] string token)
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> AttendanceCode()
     {
         var secret = _config["JwtSecret"];
-        if (string.IsNullOrEmpty(secret)) 
+        if (string.IsNullOrWhiteSpace(secret))
+            return StatusCode(500, new { message = "Lỗi cấu hình máy chủ." });
+
+        var state = await _db.AttendanceQrStates
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == ActiveAttendanceQrId);
+        if (state == null)
+            return StatusCode(503, new { message = "Cần áp dụng migration tạo mã QR điểm danh." });
+
+        var token = QrHelper.GenerateAttendanceToken(state.Nonce, secret);
+        var checkInUrl = Url.Action(
+            nameof(CheckIn),
+            "Qr",
+            values: null,
+            protocol: Request.Scheme,
+            host: Request.Host.Value);
+
+        if (string.IsNullOrWhiteSpace(checkInUrl))
+            return StatusCode(500, new { message = "Không thể tạo địa chỉ điểm danh." });
+
+        var url = $"{checkInUrl}#token={Uri.EscapeDataString(token)}";
+        return Json(new
+        {
+            image = QrHelper.GenerateQrBase64(url),
+            version = state.Nonce
+        });
+    }
+
+    [HttpGet("attendance-code-version")]
+    [RequireRolePermission("check-in")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> AttendanceCodeVersion()
+    {
+        var state = await _db.AttendanceQrStates
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == ActiveAttendanceQrId);
+        if (state == null)
+            return StatusCode(503, new { message = "Cần áp dụng migration tạo mã QR điểm danh." });
+
+        return Json(new { version = state.Nonce });
+    }
+
+    [HttpPost("attendance-code")]
+    [RequireRolePermission("check-in")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegenerateAttendanceCode()
+    {
+        var state = await _db.AttendanceQrStates
+            .SingleOrDefaultAsync(item => item.Id == ActiveAttendanceQrId);
+        if (state == null)
+            return StatusCode(503, new { message = "Cần áp dụng migration tạo mã QR điểm danh." });
+
+        state.Nonce = QrHelper.GenerateAttendanceNonce();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+
+        return Json(new { success = true });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("check-in")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult CheckIn()
+    {
+        return View();
+    }
+
+    [HttpPost("check-in")]
+    [RequireRolePermission("member-portal")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProcessCheckIn([FromBody] string token)
+    {
+        var secret = _config["JwtSecret"];
+        if (string.IsNullOrWhiteSpace(secret))
             return Json(new { success = false, message = "Lỗi cấu hình máy chủ." });
 
-        var (isValid, memberId) = QrHelper.ValidateToken(token, secret, 60);
+        var state = await _db.AttendanceQrStates
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == ActiveAttendanceQrId);
+        if (state == null)
+            return Json(new { success = false, message = "Mã điểm danh chưa được khởi tạo. Hãy báo Admin." });
 
-        if (!isValid)
+        if (!QrHelper.ValidateAttendanceToken(token, state.Nonce, secret))
         {
-            return Json(new { success = false, message = "Mã QR không hợp lệ hoặc đã hết hạn (quá 60 giây)." });
+            return Json(new { success = false, message = "Mã QR này đã được đổi hoặc không hợp lệ. Hãy quét mã mới trên màn hình CLB." });
         }
 
-        var member = await _db.Members.FindAsync(memberId);
-        if (member == null) return Json(new { success = false, message = "Không tìm thấy hội viên." });
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
 
-        // 1. Chống điểm danh trùng trong ngày
+        var member = await _db.Members.FirstOrDefaultAsync(item => item.UserId == user.Id);
+        if (member == null)
+            return Json(new { success = false, message = "Tài khoản này chưa được liên kết với hồ sơ võ sinh." });
+
         var today = TimeHelper.NowVN().Date;
-        var existing = await _db.AttendanceRecords
-            .FirstOrDefaultAsync(a => a.MemberId == memberId && a.CheckInTime.Date == today);
-
-        if (existing != null)
-        {
-            return Json(new { success = false, message = $"{member.FullName} đã điểm danh hôm nay lúc {existing.CheckInTime:HH:mm}." });
-        }
-
-        // 2. Tìm gói tập đang hoạt động của Võ sinh
-        var activeSub = await _db.MemberSubscriptions
-            .Include(s => s.Package)
-            .Where(s => s.MemberId == memberId && s.Status == SubscriptionStatus.Active)
-            .OrderByDescending(s => s.EndDate) // Ưu tiên gói sắp hết hạn trước
-            .FirstOrDefaultAsync();
-
-        if (activeSub == null)
-        {
-            return Json(new { success = false, message = $"{member.FullName} chưa có gói tập nào đang hoạt động." });
-        }
-
-        // 3. Kiểm tra hạn sử dụng
-        if (activeSub.EndDate.Date < today)
-        {
-            activeSub.Status = SubscriptionStatus.Expired;
-            await _db.SaveChangesAsync();
-            return Json(new { success = false, message = $"Gói tập '{activeSub.Package?.Name}' của {member.FullName} đã hết hạn vào ngày {activeSub.EndDate:dd/MM/yyyy}." });
-        }
-
-        // 4. Kiểm tra số buổi còn lại
-        if (activeSub.RemainingSessions <= 0)
-        {
-            return Json(new { success = false, message = $"Gói tập '{activeSub.Package?.Name}' của {member.FullName} đã hết số buổi." });
-        }
-
-        // 5. Thực hiện trừ buổi và ghi nhận điểm danh (Dùng Transaction để đảm bảo an toàn)
-        using var transaction = await _db.Database.BeginTransactionAsync();
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         try
         {
-            activeSub.RemainingSessions -= 1;
-            
-            // Nếu trừ xong mà hết buổi thì đánh dấu hết hạn
-            if (activeSub.RemainingSessions == 0)
+            var lockedMember = await _db.Members
+                .FromSqlInterpolated($"SELECT * FROM [Members] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {member.Id}")
+                .AsNoTracking()
+                .FirstOrDefaultAsync();
+
+            if (lockedMember == null)
+                return Json(new { success = false, message = "Không tìm thấy hồ sơ võ sinh." });
+
+            var existing = await _db.AttendanceRecords
+                .FirstOrDefaultAsync(record => record.MemberId == member.Id
+                    && record.CheckInTime >= today
+                    && record.CheckInTime < today.AddDays(1));
+
+            if (existing != null)
+                return Json(new { success = false, message = $"{member.FullName} đã điểm danh hôm nay lúc {existing.CheckInTime:HH:mm}." });
+
+            var activeSub = await _db.MemberSubscriptions
+                .Include(subscription => subscription.Package)
+                .Where(subscription => subscription.MemberId == member.Id
+                    && subscription.Status == SubscriptionStatus.Active)
+                .OrderByDescending(subscription => subscription.EndDate)
+                .FirstOrDefaultAsync();
+
+            if (activeSub == null)
+                return Json(new { success = false, message = $"{member.FullName} chưa có gói tập nào đang hoạt động." });
+
+            if (activeSub.EndDate.Date < today)
             {
                 activeSub.Status = SubscriptionStatus.Expired;
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return Json(new { success = false, message = $"Gói tập '{activeSub.Package?.Name}' của {member.FullName} đã hết hạn vào ngày {activeSub.EndDate:dd/MM/yyyy}." });
             }
+
+            if (activeSub.RemainingSessions <= 0)
+                return Json(new { success = false, message = $"Gói tập '{activeSub.Package?.Name}' của {member.FullName} đã hết số buổi." });
+
+            activeSub.RemainingSessions -= 1;
+            if (activeSub.RemainingSessions == 0)
+                activeSub.Status = SubscriptionStatus.Expired;
 
             _db.AttendanceRecords.Add(new AttendanceRecord
             {
-                MemberId = memberId,
+                MemberId = member.Id,
                 MemberSubscriptionId = activeSub.Id,
                 CheckInTime = TimeHelper.NowVN(),
                 Note = $"Điểm danh QR. Gói: {activeSub.Package?.Name}"
@@ -128,15 +195,17 @@ public class QrController : Controller
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            return Json(new { 
-                success = true, 
-                message = $"Điểm danh thành công cho {member.FullName}. Còn lại: {activeSub.RemainingSessions} buổi." 
+            return Json(new
+            {
+                success = true,
+                message = $"Điểm danh thành công cho {member.FullName}. Còn lại: {activeSub.RemainingSessions} buổi."
             });
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await transaction.RollbackAsync();
-            return Json(new { success = false, message = "Lỗi hệ thống khi điểm danh: " + ex.Message });
+            _logger.LogError(exception, "Không thể ghi nhận điểm danh QR cho MemberId {MemberId}.", member.Id);
+            return Json(new { success = false, message = "Lỗi hệ thống khi ghi nhận điểm danh. Vui lòng thử lại." });
         }
     }
 }

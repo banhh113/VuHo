@@ -1,0 +1,80 @@
+@{
+    ViewData["Title"] = "Điểm danh";
+    ViewData["Robots"] = "noindex, nofollow";
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var loginUrl = Url.Action("Login", "Account", new { returnUrl = "/qr/check-in" });
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:560px">
+        <div class="admin-panel text-center" style="padding:36px 24px">
+            <icon name="qr-code" size="42" />
+            <h1 class="section-title" style="margin:16px 0">Điểm danh tại CLB</h1>
+            <p id="checkInMessage" class="text-muted" role="status" aria-live="polite">
+                Đang xác nhận điểm danh...
+            </p>
+        </div>
+    </div>
+</section>
+
+<div id="checkInConfig"
+     data-authenticated="@(isAuthenticated ? "true" : "false")"
+     data-login-url="@loginUrl"
+     hidden></div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', async function () {
+            const message = document.getElementById('checkInMessage');
+            const config = document.getElementById('checkInConfig');
+            const tokenKey = 'clbQrCheckInToken';
+            const fragment = new URLSearchParams(window.location.hash.slice(1));
+            const token = fragment.get('token') || sessionStorage.getItem(tokenKey);
+
+            if (window.location.hash) {
+                history.replaceState(null, document.title, window.location.pathname + window.location.search);
+            }
+
+            if (!token) {
+                message.textContent = 'Không tìm thấy mã điểm danh. Hãy quét lại mã QR đang hiển thị tại CLB.';
+                return;
+            }
+
+            sessionStorage.setItem(tokenKey, token);
+            if (config.dataset.authenticated !== 'true') {
+                message.textContent = 'Vui lòng đăng nhập tài khoản võ sinh. Sau khi đăng nhập, hệ thống sẽ tiếp tục điểm danh.';
+                window.location.replace(config.dataset.loginUrl);
+                return;
+            }
+
+            try {
+                const response = await fetch('/qr/check-in', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    },
+                    body: JSON.stringify(token),
+                    cache: 'no-store'
+                });
+
+                if (!response.ok) {
+                    throw new Error('Không thể gửi yêu cầu điểm danh.');
+                }
+
+                const result = await response.json();
+                message.textContent = result.message;
+                message.classList.toggle('text-success', result.success);
+                message.classList.toggle('text-danger', !result.success);
+            } catch (error) {
+                console.error('Không thể hoàn tất điểm danh QR.', error);
+                message.textContent = 'Không thể xác nhận điểm danh. Mã có thể đã được đổi; hãy quét mã đang hiển thị trên màn hình CLB.';
+                message.classList.add('text-danger');
+            } finally {
+                sessionStorage.removeItem(tokenKey);
+            }
+        });
+    </script>
+}

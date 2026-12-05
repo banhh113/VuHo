@@ -57,3 +57,126 @@ body.admin-body .admin-table tbody tr {
     color: #111;
     background: #9ec5fe;
 }
+
+.admin-notification-bell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--gray);
+    text-decoration: none;
+}
+
+.admin-notification-bell:hover,
+.admin-notification-bell.has-unread {
+    color: var(--red);
+    border-color: rgba(230, 57, 70, .5);
+}
+
+.admin-notification-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    display: grid;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: .68rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.admin-notification-badge[hidden],
+.admin-nav-unread-dot[hidden] {
+    display: none !important;
+}
+
+.admin-nav-notification-link {
+    position: relative;
+}
+
+.admin-nav-unread-dot {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ef3340;
+    box-shadow: 0 0 0 2px #151515, 0 0 10px rgba(239, 51, 64, .75);
+}
+
+.admin-notification-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 9999;
+    width: min(350px, calc(100vw - 32px));
+    padding: 16px 42px 16px 16px;
+    border: 1px solid var(--red);
+    border-radius: 8px;
+    background: #161616;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .8);
+}
+
+.admin-notification-toast h4 {
+    margin: 0 0 8px;
+    color: var(--gold);
+    font-size: 1rem;
+}
+
+.admin-notification-toast p {
+    margin: 0;
+    color: #e2e8f0;
+    font-size: .9rem;
+}
+
+.admin-notification-toast-link {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    background: var(--red);
+    color: #fff;
+    font-size: .85rem;
+    text-decoration: none;
+}
+
+.admin-notification-toast-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    border: 0;
+    background: none;
+    color: #c2cbd6;
+    font-size: 1.2rem;
+    cursor: pointer;
+}
+
+body.admin-body {
+    color: #e2e8f0;
+}
+
+body.admin-body .text-muted,
+body.admin-body .text-secondary,
+body.admin-body .form-text {
+    color: #c2cbd6 !important;
+}
+
+body.admin-body .form-label {
+    color: #e2e8f0;
+}
+
+.validation-summary-valid,
+.alert:empty {
+    display: none !important;
+}

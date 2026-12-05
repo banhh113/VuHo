@@ -45,15 +45,9 @@ public class MemberPortalController : Controller
     }
 
     [HttpGet("my-qr")]
-    public async Task<IActionResult> MyQr()
+    public IActionResult MyQr()
     {
-        var user = await _userManager.GetUserAsync(User);
-        if (user == null) return Challenge();
-
-        var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
-        if (member == null) return NotFound();
-
-        return View(member);
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet("booking")]

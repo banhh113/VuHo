@@ -48,6 +48,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<PackagePayment> PackagePayments => Set<PackagePayment>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<AttendanceQrState> AttendanceQrStates => Set<AttendanceQrState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

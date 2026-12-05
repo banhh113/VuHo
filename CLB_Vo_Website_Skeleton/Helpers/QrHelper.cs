@@ -6,52 +6,47 @@ namespace CLBVo.Helpers;
 
 public static class QrHelper
 {
-    // 1. Tạo token bảo mật: memberId_thờiGian_ChữKý
-    public static string GenerateToken(int memberId, string secretKey)
+    public static string GenerateAttendanceNonce()
     {
-        long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        string payload = $"{memberId}_{timestamp}";
-        
+        return Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+    }
+
+    public static string GenerateAttendanceToken(string nonce, string secretKey)
+    {
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secretKey));
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
-        string signature = Convert.ToHexString(hash).ToLower();
+        var signature = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(nonce)))
+            .ToLowerInvariant();
 
-        return $"{payload}_{signature}";
+        return $"{nonce}_{signature}";
     }
 
-    // 2. Kiểm tra token (có hiệu lực trong 60 giây)
-    public static (bool IsValid, int MemberId) ValidateToken(string token, string secretKey, int validSeconds = 60)
+    public static bool ValidateAttendanceToken(string? token, string activeNonce, string secretKey)
     {
-        try
+        if (string.IsNullOrWhiteSpace(token)) return false;
+
+        var parts = token.Split('_');
+        if (parts.Length != 2
+            || parts[0].Length != 32
+            || parts[1].Length != 64
+            || activeNonce.Length != 32
+            || !parts[0].All(Uri.IsHexDigit)
+            || !parts[1].All(Uri.IsHexDigit)
+            || !activeNonce.All(Uri.IsHexDigit))
         {
-            var parts = token.Split('_');
-            if (parts.Length != 3) return (false, 0);
-
-            int memberId = int.Parse(parts[0]);
-            long timestamp = long.Parse(parts[1]);
-            string signature = parts[2];
-
-            // Kiểm tra hết hạn
-            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            if (now - timestamp > validSeconds) return (false, 0);
-
-            // Kiểm tra chữ ký
-            string payload = $"{memberId}_{timestamp}";
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secretKey));
-            var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
-            string expectedSignature = Convert.ToHexString(hash).ToLower();
-
-            if (signature != expectedSignature) return (false, 0);
-
-            return (true, memberId);
+            return false;
         }
-        catch
-        {
-            return (false, 0);
-        }
+
+        var tokenNonce = Encoding.ASCII.GetBytes(parts[0]);
+        var currentNonce = Encoding.ASCII.GetBytes(activeNonce);
+        if (!CryptographicOperations.FixedTimeEquals(tokenNonce, currentNonce)) return false;
+
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secretKey));
+        var expectedSignature = hmac.ComputeHash(Encoding.UTF8.GetBytes(activeNonce));
+        var actualSignature = Convert.FromHexString(parts[1]);
+
+        return CryptographicOperations.FixedTimeEquals(expectedSignature, actualSignature);
     }
 
-    // 3. Tạo ảnh QR dạng Base64 để hiển thị lên thẻ <img>
     public static string GenerateQrBase64(string text)
     {
         using var qrGenerator = new QRCodeGenerator();
