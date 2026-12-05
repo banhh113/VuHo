@@ -23,3 +23,37 @@ body.admin-body textarea {
 body.admin-body .admin-table tbody tr {
     transition: background-color var(--dur-fast) var(--ease-out);
 }
+
+.admin-report-page {
+    color: #e2e8f0;
+}
+
+.admin-report-page h1,
+.admin-report-page h2 {
+    color: #f8fafc !important;
+}
+
+.admin-report-page .text-muted {
+    color: #c2cbd6 !important;
+}
+
+.admin-report-page .card {
+    background: #151515;
+    border: 1px solid rgba(255, 255, 255, .12);
+    color: #e2e8f0;
+}
+
+.admin-report-page .btn-outline-secondary {
+    color: #e2e8f0;
+    border-color: #7b8490;
+}
+
+.admin-report-page .btn-outline-primary {
+    color: #9ec5fe;
+    border-color: #6ea8fe;
+}
+
+.admin-report-page .btn-outline-primary:hover {
+    color: #111;
+    background: #9ec5fe;
+}

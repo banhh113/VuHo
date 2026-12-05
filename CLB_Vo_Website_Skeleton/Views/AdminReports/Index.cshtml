@@ -7,10 +7,10 @@
     var end = Model.EndDate.ToString("yyyy-MM-dd");
 }
 
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 admin-report-page">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
-            <h1 class="h3 mb-1">Báo cáo hoạt động</h1>
+            <h1 class="h3 mb-1"><icon name="chart-line" size="24" /> Báo cáo hoạt động</h1>
             <p class="text-muted mb-0">Thống kê doanh thu, sản phẩm, gia hạn, điểm danh và hội viên mới.</p>
         </div>
         <a class="btn btn-outline-secondary" asp-controller="Admin" asp-action="Index">Quay lại Dashboard</a>
@@ -126,6 +126,9 @@
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>
+        Chart.defaults.color = '#d1d5db';
+        Chart.defaults.borderColor = 'rgba(255, 255, 255, .12)';
+
         const chartData = {
             revenueLabels: @Html.Raw(JsonSerializer.Serialize(Model.RevenueLabels)),
             packageRevenue: @Html.Raw(JsonSerializer.Serialize(Model.PackageRevenue)),
