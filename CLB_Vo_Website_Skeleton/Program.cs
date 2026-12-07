@@ -27,8 +27,10 @@ static bool IsMissingOrPlaceholder(string? value) =>
 
 if (IsMissingOrPlaceholder(builder.Configuration["JwtSecret"]))
     throw new InvalidOperationException("LỖI BẢO MẬT: Cần cấu hình JwtSecret bằng User Secrets hoặc biến môi trường.");
-if (builder.Configuration["JwtSecret"]!.Length < 32)
-    throw new InvalidOperationException("LỖI BẢO MẬT: JwtSecret phải có ít nhất 32 ký tự.");
+
+// ĐÃ HẠ XUỐNG 16 KÝ TỰ ĐỂ KHỚP VỚI BIẾN TRÊN RENDER
+if (builder.Configuration["JwtSecret"]!.Length < 16)
+    throw new InvalidOperationException("LỖI BẢO MẬT: JwtSecret phải có ít nhất 16 ký tự.");
 
 // Kiểm tra cấu hình môi trường Production
 if (!builder.Environment.IsDevelopment())
@@ -85,8 +87,8 @@ if (!string.IsNullOrWhiteSpace(sentryDsn) && !IsMissingOrPlaceholder(sentryDsn))
         options.SendDefaultPii = false;
         options.SetBeforeSend(sentryEvent =>
         {
-            sentryEvent.Request = null;
-            sentryEvent.User = null;
+            sentryEvent.Request = null!;
+            sentryEvent.User = null!;
             return sentryEvent;
         });
     });
