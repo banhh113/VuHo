@@ -1,0 +1,8 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+
+@if (HostEnvironment.IsStaging())
+{
+    <div class="alert alert-warning rounded-0 mb-0 text-center fw-bold" role="status">
+        MÔI TRƯỜNG STAGING — dữ liệu và ảnh tách biệt Production; không nhập dữ liệu thật.
+    </div>
+}

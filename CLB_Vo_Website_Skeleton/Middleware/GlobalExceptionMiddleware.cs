@@ -26,8 +26,10 @@ public class GlobalExceptionMiddleware
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Unhandled exception processing {Method} {Path}",
-                context.Request.Method, context.Request.Path);
+            var referenceId = context.TraceIdentifier;
+            _logger.LogError(exception,
+                "Unhandled exception. ReferenceId={ReferenceId} Method={Method} Path={Path}",
+                referenceId, context.Request.Method, context.Request.Path);
 
             if (context.Response.HasStarted)
             {
@@ -38,6 +40,7 @@ public class GlobalExceptionMiddleware
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
             context.Response.Headers["Cache-Control"] = "no-store";
+            context.Response.Headers["X-Reference-Id"] = referenceId;
 
             if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
             {
@@ -45,7 +48,7 @@ public class GlobalExceptionMiddleware
                 var message = _environment.IsDevelopment()
                     ? exception.Message
                     : "Đã xảy ra lỗi. Vui lòng thử lại sau.";
-                await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = message }));
+                await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = message, referenceId }));
                 return;
             }
 
@@ -58,6 +61,7 @@ public class GlobalExceptionMiddleware
                 + "<title>Có lỗi xảy ra</title></head><body>"
                 + "<main><h1>Rất tiếc, đã có lỗi xảy ra</h1>"
                 + "<p>Hệ thống chưa thể xử lý yêu cầu. Vui lòng thử lại sau.</p>"
+                + $"<p>Mã tham chiếu: <code>{System.Net.WebUtility.HtmlEncode(referenceId)}</code></p>"
                 + detail
                 + "<a href=\"/\">Về trang chủ</a></main></body></html>";
             await context.Response.WriteAsync(html);

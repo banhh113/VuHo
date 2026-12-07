@@ -1,4 +1,5 @@
 @inject CLBVo.Services.IRolePermissionService RolePermissionService
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
     var requestPath = Context.Request.Path.Value ?? "/";
     var isHome = requestPath == "/";
@@ -10,7 +11,9 @@
     var canonicalUrl = baseUrl + requestPath;
     var ogImageRaw = ViewData["OgImage"]?.ToString() ?? Url.Content("~/images/logo.png");
     var ogImage = ogImageRaw.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? ogImageRaw : baseUrl + ogImageRaw;
-    var robots = ViewData["Robots"]?.ToString();
+    var robots = HostEnvironment.IsStaging()
+        ? "noindex, nofollow, noarchive"
+        : ViewData["Robots"]?.ToString();
     var currentPermissions = User.Identity?.IsAuthenticated == true
         ? await RolePermissionService.GetPermissionsAsync(User, Context.RequestAborted)
         : new HashSet<string>();
@@ -61,6 +64,7 @@
     <link rel="icon" type="image/png" href="~/images/logo.png" />
 </head>
 <body>
+    @await Html.PartialAsync("_EnvironmentBanner")
     <a href="#main" class="skip-link">Bỏ qua điều hướng, đến nội dung chính</a>
 
     <header class="site-header" id="siteHeader">
@@ -299,7 +303,7 @@
                 close.type = 'button';
                 close.textContent = '×';
                 close.setAttribute('aria-label', 'Đóng thông báo');
-                close.style.cssText = 'position:absolute;top:8px;right:8px;background:none;border:none;color:#888;cursor:pointer;font-size:1.2rem';
+                close.style.cssText = 'position:absolute;top:8px;right:8px;background:none;border:none;color:#c2cbd6;cursor:pointer;font-size:1.2rem';
                 close.addEventListener('click', function () { toast.remove(); });
 
                 toast.append(heading, body, close);

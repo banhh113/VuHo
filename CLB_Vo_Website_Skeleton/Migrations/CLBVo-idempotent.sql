@@ -1716,3 +1716,340 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206210037_AddDataProtectionKeys'
+)
+BEGIN
+    CREATE TABLE [DataProtectionKeys] (
+        [Id] int NOT NULL IDENTITY,
+        [FriendlyName] nvarchar(max) NULL,
+        [Xml] nvarchar(max) NULL,
+        CONSTRAINT [PK_DataProtectionKeys] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206210037_AddDataProtectionKeys'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261206210037_AddDataProtectionKeys', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [Phone] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [ContactEmail] nvarchar(150) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [DateOfBirth] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [Gender] nvarchar(30) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [Address] nvarchar(300) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [GuardianName] nvarchar(150) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [GuardianPhone] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [EmergencyContactName] nvarchar(150) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [EmergencyContactPhone] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [HealthNote] nvarchar(2000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [DateOfBirth] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [Gender] nvarchar(30) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [Address] nvarchar(300) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [GuardianName] nvarchar(150) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [GuardianPhone] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [EmergencyContactName] nvarchar(150) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [EmergencyContactPhone] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    ALTER TABLE [Registrations] ADD [HealthNote] nvarchar(2000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    CREATE TABLE [ConsentRecords] (
+        [Id] bigint NOT NULL IDENTITY,
+        [ConsentType] nvarchar(40) NOT NULL,
+        [PolicyVersion] nvarchar(40) NOT NULL,
+        [AcceptedAt] datetime2 NOT NULL,
+        [IpAddress] nvarchar(45) NULL,
+        [RegistrationId] int NULL,
+        [MemberId] int NULL,
+        [TransferredFromConsentRecordId] bigint NULL,
+        CONSTRAINT [PK_ConsentRecords] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ConsentRecords_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]),
+        CONSTRAINT [FK_ConsentRecords_Registrations_RegistrationId] FOREIGN KEY ([RegistrationId]) REFERENCES [Registrations] ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    CREATE INDEX [IX_ConsentRecords_MemberId_ConsentType_PolicyVersion] ON [ConsentRecords] ([MemberId], [ConsentType], [PolicyVersion]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    CREATE INDEX [IX_ConsentRecords_RegistrationId] ON [ConsentRecords] ([RegistrationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    CREATE TRIGGER [TR_ConsentRecords_AppendOnly]
+    ON [ConsentRecords]
+    INSTEAD OF UPDATE, DELETE
+    AS
+    BEGIN
+        SET NOCOUNT ON;
+        THROW 51000, N'Consent records are append-only and cannot be changed or deleted.', 1;
+    END;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207031612_AddMemberProfileAndConsents'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207031612_AddMemberProfileAndConsents', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100000_AlignMemberConsentSchema'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [JoinDate] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100000_AlignMemberConsentSchema'
+)
+BEGIN
+    ALTER TABLE [ConsentRecords] ADD [AcceptedByName] nvarchar(150) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100000_AlignMemberConsentSchema'
+)
+BEGIN
+    ALTER TABLE [ConsentRecords] ADD [UserId] nvarchar(450) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100000_AlignMemberConsentSchema'
+)
+BEGIN
+    EXEC sp_rename N'[ConsentRecords].[IpAddress]', N'Ip', 'COLUMN';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207100000_AlignMemberConsentSchema'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207100000_AlignMemberConsentSchema', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207110000_LinkPackagePaymentToOrder'
+)
+BEGIN
+    ALTER TABLE [PackagePayments] ADD [LinkedOrderId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207110000_LinkPackagePaymentToOrder'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_PackagePayments_LinkedOrderId] ON [PackagePayments] ([LinkedOrderId]) WHERE [LinkedOrderId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207110000_LinkPackagePaymentToOrder'
+)
+BEGIN
+    ALTER TABLE [PackagePayments] ADD CONSTRAINT [FK_PackagePayments_Orders_LinkedOrderId] FOREIGN KEY ([LinkedOrderId]) REFERENCES [Orders] ([Id]) ON DELETE SET NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207110000_LinkPackagePaymentToOrder'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207110000_LinkPackagePaymentToOrder', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207120000_AddMemberPublicVisibility'
+)
+BEGIN
+    ALTER TABLE [Members] ADD [IsPublic] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207120000_AddMemberPublicVisibility'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207120000_AddMemberPublicVisibility', N'10.0.12');
+END;
+
+COMMIT;
+GO
+

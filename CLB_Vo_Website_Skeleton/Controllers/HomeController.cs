@@ -1,5 +1,6 @@
 using CLBVo.Data;
 using CLBVo.Helpers;
+using CLBVo.Filters;
 using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,7 @@ using System.Xml.Linq;
 
 namespace CLBVo.Controllers;
 
+[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
 public class HomeController : Controller
 {
     private readonly AppDbContext _db;
@@ -18,27 +20,30 @@ public class HomeController : Controller
 {
     // Filter ở DB thay vì load toàn bộ rồi filter trong memory
     var boxingMembers = await _db.Members.AsNoTracking()
-        .Where(m => m.Category == "Boxing")
+        .Where(m => m.IsPublic && m.Category == "Boxing")
         .OrderBy(m => m.Id)
         .ToListAsync();
 
     var kickboxingMembers = await _db.Members.AsNoTracking()
-        .Where(m => m.Category == "Kickboxing")
+        .Where(m => m.IsPublic && m.Category == "Kickboxing")
         .OrderBy(m => m.Id)
         .ToListAsync();
 
     var coaches = await _db.Members.AsNoTracking()
-        .Where(m => m.Category == "HLV")
+        .Where(m => m.IsPublic && m.Category == "HLV")
         .OrderBy(m => m.Id)
         .ToListAsync();
 
     var assistantCoaches = await _db.Members.AsNoTracking()
-        .Where(m => m.Category == "Trợ giảng")
+        .Where(m => m.IsPublic && m.Category == "Trợ giảng")
         .OrderBy(m => m.Id)
         .ToListAsync();
 
     // Chỉ lấy cột Medal để đếm (không tải cả bảng)
-    var resultMedals = await _db.TournamentResults.AsNoTracking().Select(r => r.Medal).ToListAsync();
+    var resultMedals = await _db.TournamentResults.AsNoTracking()
+        .Where(r => !r.MemberId.HasValue || (r.Member != null && r.Member.IsPublic))
+        .Select(r => r.Medal)
+        .ToListAsync();
 
     var goldCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "gold");
     var silverCount = resultMedals.Count(m => MedalHelper.GetMedalType(m) == "silver");
@@ -57,7 +62,8 @@ public class HomeController : Controller
     var topAchievements = await _db.TournamentResults
         .AsNoTracking()
         .Include(r => r.Tournament)
-        .Where(r => !string.IsNullOrEmpty(r.Medal))
+        .Where(r => !string.IsNullOrEmpty(r.Medal)
+            && (!r.MemberId.HasValue || (r.Member != null && r.Member.IsPublic)))
         .OrderByDescending(r => r.Tournament!.Year)
         .ThenByDescending(r => r.Id)
         .Take(6)
@@ -103,7 +109,7 @@ public class HomeController : Controller
     [HttpGet("/members/{id:int}/data")]
     public async Task<IActionResult> MemberData(int id)
     {
-        var member = await _db.Members.FindAsync(id);
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.Id == id && m.IsPublic);
         if (member == null) return NotFound();
 
         var achievements = await _db.TournamentResults
@@ -165,7 +171,7 @@ public class HomeController : Controller
     [HttpGet("/members/{id:int}")]
     public async Task<IActionResult> MemberDetail(int id)
     {
-        var member = await _db.Members.FindAsync(id);
+        var member = await _db.Members.FirstOrDefaultAsync(m => m.Id == id && m.IsPublic);
         if (member == null) return NotFound();
 
         ViewData["Description"] = SeoHelper.Excerpt($"{member.FullName} — {member.Role} tại CLB Vũ Hổ. {member.Description}", 160);
@@ -197,6 +203,15 @@ public class HomeController : Controller
             .ThenBy(t => t.Name)
             .Include(t => t.Results)
             .ToListAsync();
+
+        var publicMemberIds = await _db.Members.AsNoTracking()
+            .Where(member => member.IsPublic)
+            .Select(member => member.Id)
+            .ToHashSetAsync();
+        foreach (var tournament in list)
+            tournament.Results = tournament.Results
+                .Where(result => !result.MemberId.HasValue || publicMemberIds.Contains(result.MemberId.Value))
+                .ToList();
 
         var allResults = list.SelectMany(t => t.Results).ToList();
         ViewData["Description"] = "Huy chương và thành tích thi đấu của CLB võ thuật Vũ Hổ qua các giải đấu.";
@@ -232,6 +247,14 @@ public class HomeController : Controller
             .Include(t => t.Results)
             .FirstOrDefaultAsync(t => t.Id == id);
         if (tournament == null) return NotFound();
+
+        var publicMemberIds = await _db.Members.AsNoTracking()
+            .Where(member => member.IsPublic)
+            .Select(member => member.Id)
+            .ToHashSetAsync();
+        tournament.Results = tournament.Results
+            .Where(result => !result.MemberId.HasValue || publicMemberIds.Contains(result.MemberId.Value))
+            .ToList();
 
         var tIntro = $"{tournament.Name} {tournament.Year}";
         if (!string.IsNullOrWhiteSpace(tournament.Location)) tIntro += $" tại {tournament.Location}";
@@ -282,7 +305,7 @@ public class HomeController : Controller
             Add($"/events/{e.Id}", e.EventDate);
         foreach (var t in await _db.Tournaments.AsNoTracking().OrderByDescending(t => t.Year).Select(t => t.Id).ToListAsync())
             Add($"/thanh-tich/{t}");
-        foreach (var m in await _db.Members.AsNoTracking().OrderBy(m => m.Id).Select(m => m.Id).ToListAsync())
+        foreach (var m in await _db.Members.AsNoTracking().Where(m => m.IsPublic).OrderBy(m => m.Id).Select(m => m.Id).ToListAsync())
             Add($"/members/{m}");
 
         var doc = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement(ns + "urlset", urls));

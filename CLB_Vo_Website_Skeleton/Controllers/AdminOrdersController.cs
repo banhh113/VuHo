@@ -3,9 +3,11 @@ using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
 using CLBVo.Services;
+using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
@@ -19,12 +21,18 @@ public class AdminOrdersController : Controller
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IAuditService _auditService;
+    private readonly IEmailService _emailService;
 
-    public AdminOrdersController(AppDbContext db, UserManager<IdentityUser> userManager, IAuditService auditService)
+    public AdminOrdersController(
+        AppDbContext db,
+        UserManager<IdentityUser> userManager,
+        IAuditService auditService,
+        IEmailService emailService)
     {
         _db = db;
         _userManager = userManager;
         _auditService = auditService;
+        _emailService = emailService;
     }
 
     // ==================== DANH SÁCH ĐƠN HÀNG ====================
@@ -67,7 +75,195 @@ public class AdminOrdersController : Controller
         return View(order);
     }
 
+    [HttpGet("edit/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var order = await _db.Orders.IgnoreQueryFilters()
+            .Include(item => item.Items)
+            .FirstOrDefaultAsync(item => item.Id == id);
+        if (order == null) return NotFound();
+
+        var model = new AdminOrderEditViewModel
+        {
+            Id = order.Id,
+            MemberId = order.MemberId,
+            PaymentMethod = order.PaymentMethod,
+            Note = order.Note,
+            IsCancelled = order.Status == OrderStatus.Cancelled,
+            Items = order.Items.Select(item => new AdminOrderItemEditViewModel
+            {
+                Id = item.Id,
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                UnitPrice = item.UnitPrice,
+                Quantity = item.Quantity
+            }).ToList()
+        };
+
+        await PopulateOrderEditOptionsAsync(model);
+        return View(model);
+    }
+
+    [HttpPost("edit/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, AdminOrderEditViewModel model)
+    {
+        if (id != model.Id) return NotFound();
+
+        var items = model.Items ?? new List<AdminOrderItemEditViewModel>();
+        model.Items = items;
+        if (items.Count == 0)
+            ModelState.AddModelError(nameof(model.Items), "Đơn hàng cần có ít nhất một sản phẩm.");
+        if (string.IsNullOrWhiteSpace(model.PaymentMethod))
+            ModelState.AddModelError(nameof(model.PaymentMethod), "Vui lòng chọn phương thức thanh toán.");
+
+        if (model.MemberId.HasValue
+            && !await _db.Members.IgnoreQueryFilters().AnyAsync(member => member.Id == model.MemberId.Value))
+            ModelState.AddModelError(nameof(model.MemberId), "Hội viên không tồn tại.");
+
+        var productIds = items.Select(item => item.ProductId).Distinct().ToArray();
+        var products = await _db.Products.IgnoreQueryFilters()
+            .Where(product => productIds.Contains(product.Id))
+            .ToDictionaryAsync(product => product.Id);
+        var existingItemProductIds = await _db.OrderItems
+            .Where(item => item.OrderId == id)
+            .Select(item => item.ProductId)
+            .ToArrayAsync();
+
+        foreach (var item in items)
+        {
+            if (!products.TryGetValue(item.ProductId, out var product))
+            {
+                ModelState.AddModelError(nameof(model.Items), "Có sản phẩm không còn tồn tại.");
+                continue;
+            }
+
+            if ((!product.IsActive || product.IsDeleted) && !existingItemProductIds.Contains(product.Id))
+                ModelState.AddModelError(nameof(model.Items), $"Sản phẩm '{product.Name}' đã ngừng bán.");
+        }
+
+        var order = await _db.Orders.IgnoreQueryFilters()
+            .Include(item => item.Items)
+            .FirstOrDefaultAsync(item => item.Id == id);
+        if (order == null) return NotFound();
+
+        if (!ModelState.IsValid)
+        {
+            model.IsCancelled = order.Status == OrderStatus.Cancelled;
+            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            return View(model);
+        }
+
+        var requestedQuantities = items
+            .GroupBy(item => item.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Quantity));
+        if (requestedQuantities.Values.Any(quantity => quantity > int.MaxValue))
+        {
+            ModelState.AddModelError(nameof(model.Items), "Tổng số lượng một sản phẩm vượt quá giới hạn.");
+            model.IsCancelled = order.Status == OrderStatus.Cancelled;
+            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            return View(model);
+        }
+
+        var oldQuantities = order.Items
+            .GroupBy(item => item.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Quantity));
+
+        decimal totalAmount;
+        try
+        {
+            totalAmount = items.Aggregate(
+                0m,
+                (total, item) => checked(total + checked(item.UnitPrice * item.Quantity)));
+        }
+        catch (OverflowException)
+        {
+            ModelState.AddModelError(nameof(model.Items), "Tổng tiền đơn hàng vượt quá giới hạn.");
+            model.IsCancelled = order.Status == OrderStatus.Cancelled;
+            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            return View(model);
+        }
+
+        if (totalAmount > 999999999999999999m)
+        {
+            ModelState.AddModelError(nameof(model.Items), "Tổng tiền đơn hàng vượt quá giới hạn.");
+            model.IsCancelled = order.Status == OrderStatus.Cancelled;
+            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            return View(model);
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            if (order.Status != OrderStatus.Cancelled)
+            {
+                var allProductIds = oldQuantities.Keys.Union(requestedQuantities.Keys).ToArray();
+                var inventoryProducts = await _db.Products.IgnoreQueryFilters()
+                    .Where(product => allProductIds.Contains(product.Id))
+                    .ToDictionaryAsync(product => product.Id);
+
+                foreach (var productId in allProductIds)
+                {
+                    var product = inventoryProducts[productId];
+                    var oldQuantity = oldQuantities.TryGetValue(productId, out var oldValue) ? oldValue : 0;
+                    var newQuantity = requestedQuantities.TryGetValue(productId, out var newValue) ? newValue : 0;
+                    var adjustedStock = checked((long)product.Stock + oldQuantity - newQuantity);
+                    if (adjustedStock < 0)
+                    {
+                        await transaction.RollbackAsync();
+                        ModelState.AddModelError(nameof(model.Items),
+                            $"Sản phẩm '{product.Name}' không đủ tồn kho cho số lượng mới.");
+                        model.IsCancelled = false;
+                        await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+                        return View(model);
+                    }
+
+                    if (adjustedStock > int.MaxValue)
+                        throw new OverflowException();
+                    product.Stock = (int)adjustedStock;
+                }
+            }
+
+            order.MemberId = model.MemberId;
+            order.PaymentMethod = model.PaymentMethod.Trim();
+            order.Note = string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim();
+            order.TotalAmount = totalAmount;
+
+            _db.OrderItems.RemoveRange(order.Items);
+            order.Items = items.Select(item => new OrderItem
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName.Trim(),
+                UnitPrice = item.UnitPrice,
+                Quantity = item.Quantity
+            }).ToList();
+
+            await _db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Sản phẩm vừa hết hàng hoặc đã thay đổi, vui lòng thử lại.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+        catch (OverflowException)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Số lượng tồn kho hoặc tổng tiền vượt quá giới hạn.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        await _auditService.LogAsync("Update", "Order", id.ToString(),
+            "Admin đã cập nhật thông tin và sản phẩm đơn hàng.");
+        TempData["Success"] = "Đã cập nhật đơn hàng.";
+        return RedirectToAction(nameof(Detail), new { id });
+    }
+
     [HttpPost("update-status/{id}")]
+    [Authorize(Roles = "Admin,Staff")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, OrderStatus status)
     {
@@ -77,7 +273,19 @@ public class AdminOrdersController : Controller
             return RedirectToAction(nameof(Detail), new { id });
         }
 
-        var result = await OrderStatusService.UpdateStatusAsync(_db, id, status);
+        PackagePayment? linkedPayment = null;
+        var shouldNotifyPaymentConfirmation = false;
+        if (status is OrderStatus.Paid or OrderStatus.Completed)
+        {
+            linkedPayment = await _db.PackagePayments
+                .Include(payment => payment.Member)
+                .FirstOrDefaultAsync(payment => payment.LinkedOrderId == id);
+            shouldNotifyPaymentConfirmation =
+                linkedPayment != null && linkedPayment.Status != PackagePaymentStatus.Confirmed;
+        }
+
+        var result = await OrderStatusService.UpdateStatusAsync(
+            _db, id, status, syncPackagePayment: true);
         switch (result)
         {
             case OrderStatusUpdateResult.NotFound:
@@ -89,17 +297,66 @@ public class AdminOrdersController : Controller
                 TempData["Error"] = "Tồn kho vừa được cập nhật bởi thao tác khác. Trạng thái đơn chưa đổi; vui lòng thử lại.";
                 break;
             case OrderStatusUpdateResult.InvalidTransition:
-                TempData["Error"] = "Không thể cập nhật trạng thái đơn hàng.";
+                TempData["Error"] = "Không thể cập nhật trạng thái đơn hàng hoặc thanh toán liên kết.";
                 break;
             default:
                 await _auditService.LogAsync("UpdateStatus", "Order", id.ToString(),
                     status == OrderStatus.Cancelled ? "Hủy đơn và hoàn kho." : $"Đổi trạng thái đơn thành {status}.");
+                if (shouldNotifyPaymentConfirmation && linkedPayment != null)
+                {
+                    await _auditService.LogAsync("Confirm", "PackagePayment", linkedPayment.Id.ToString(),
+                        "Xác nhận thanh toán thông qua đơn hàng liên kết.");
+                    await SendPaymentConfirmationEmailAsync(linkedPayment);
+                }
                 TempData["Success"] = status == OrderStatus.Cancelled
                     ? "Đã hủy đơn hàng và hoàn lại tồn kho."
                     : "Đã cập nhật trạng thái đơn hàng.";
                 break;
         }
         return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    private async Task PopulateOrderEditOptionsAsync(
+        AdminOrderEditViewModel model,
+        IEnumerable<int>? existingProductIds = null)
+    {
+        model.Members = await _db.Members.IgnoreQueryFilters()
+            .OrderBy(member => member.FullName)
+            .Select(member => new SelectListItem(member.FullName, member.Id.ToString()))
+            .ToListAsync();
+
+        var existingIds = existingProductIds?.ToArray() ?? Array.Empty<int>();
+        var products = await _db.Products.IgnoreQueryFilters()
+            .Where(product => (product.IsActive && !product.IsDeleted) || existingIds.Contains(product.Id))
+            .OrderBy(product => product.Name)
+            .Select(product => new { product.Id, product.Name, product.Price })
+            .ToListAsync();
+        model.Products = products
+            .Select(product => new SelectListItem(
+                $"{product.Name} · {product.Price:N0} đ",
+                product.Id.ToString()))
+            .ToList();
+    }
+
+    private async Task SendPaymentConfirmationEmailAsync(PackagePayment payment)
+    {
+        var userId = payment.Member?.UserId;
+        if (string.IsNullOrWhiteSpace(userId))
+            return;
+
+        var email = await _db.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.Email)
+            .FirstOrDefaultAsync();
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            await _emailService.SendEmailAsync(
+                email,
+                "Xác nhận thanh toán gói tập - CLB Vũ Hổ",
+                $"Chào {payment.MemberName},\n\n"
+                + $"CLB Vũ Hổ đã xác nhận khoản thanh toán {payment.Amount:N0} đ "
+                + $"cho gói tập {payment.PackageName}.\nMã giao dịch: {payment.ReferenceCode}");
+        }
     }
 
     // ==================== POS BÁN HÀNG ====================
@@ -212,6 +469,12 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
         
         TempData["Success"] = $"Thanh toán thành công! Mã đơn: #{order.Id}.";
         return RedirectToAction(nameof(PrintBill), new { id = order.Id });
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        await transaction.RollbackAsync();
+        TempData["Error"] = "Sản phẩm vừa hết hàng hoặc đã thay đổi, vui lòng thử lại";
+        return RedirectToAction(nameof(POS));
     }
     catch (Exception ex)
     {

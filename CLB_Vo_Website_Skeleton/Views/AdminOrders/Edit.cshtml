@@ -1,0 +1,178 @@
+@model CLBVo.ViewModels.AdminOrderEditViewModel
+@{
+    ViewData["Title"] = $"Sửa đơn hàng #{Model.Id}";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1>Sửa đơn hàng #@Model.Id</h1>
+        <p class="admin-subtitle">Chỉnh thông tin, sản phẩm, số lượng và đơn giá; tổng tiền được tính lại khi lưu.</p>
+    </div>
+    <a asp-action="Detail" asp-route-id="@Model.Id" class="btn btn-secondary">
+        <icon name="arrow-left" size="16" /> Quay lại
+    </a>
+</div>
+
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+@if (Model.IsCancelled)
+{
+    <div class="alert alert-warning">Đơn đã hủy. Có thể sửa thông tin lưu trữ nhưng tồn kho sẽ không thay đổi.</div>
+}
+
+<div class="admin-form">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+
+        <div class="row">
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="MemberId" class="form-label text-warning">Hội viên</label>
+                <select asp-for="MemberId" asp-items="Model.Members" class="form-select">
+                    <option value="">Khách lẻ (vãng lai)</option>
+                </select>
+                <span asp-validation-for="MemberId" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="PaymentMethod" class="form-label text-warning">Phương thức thanh toán</label>
+                <select asp-for="PaymentMethod" class="form-select" required>
+                    <option value="Cash">Tiền mặt</option>
+                    <option value="Transfer">Chuyển khoản</option>
+                </select>
+                <span asp-validation-for="PaymentMethod" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="form-group mb-4">
+            <label asp-for="Note" class="form-label text-warning">Ghi chú</label>
+            <textarea asp-for="Note" class="form-control" rows="2" maxlength="500"></textarea>
+            <span asp-validation-for="Note" class="text-danger"></span>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Sản phẩm trong đơn</h2>
+            <button type="button" class="btn btn-outline-warning btn-sm" id="add-order-item">
+                <icon name="plus" size="14" /> Thêm sản phẩm
+            </button>
+        </div>
+
+        <div id="order-items">
+            @for (var index = 0; index < Model.Items.Count; index++)
+            {
+                <div class="admin-panel order-item-row mb-3">
+                    <input type="hidden" asp-for="Items[index].Id" />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-lg-4">
+                            <label asp-for="Items[index].ProductId" class="form-label">Sản phẩm</label>
+                            <select asp-for="Items[index].ProductId" asp-items="Model.Products" class="form-select" required>
+                                <option value="">-- Chọn sản phẩm --</option>
+                            </select>
+                            <span asp-validation-for="Items[index].ProductId" class="text-danger"></span>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <label asp-for="Items[index].ProductName" class="form-label">Tên hiển thị</label>
+                            <input asp-for="Items[index].ProductName" class="form-control" maxlength="200" required />
+                            <span asp-validation-for="Items[index].ProductName" class="text-danger"></span>
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <label asp-for="Items[index].UnitPrice" class="form-label">Đơn giá</label>
+                            <input asp-for="Items[index].UnitPrice" type="number" min="0" step="1" class="form-control" required />
+                            <span asp-validation-for="Items[index].UnitPrice" class="text-danger"></span>
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <label asp-for="Items[index].Quantity" class="form-label">Số lượng</label>
+                            <input asp-for="Items[index].Quantity" type="number" min="1" step="1" class="form-control" required />
+                            <span asp-validation-for="Items[index].Quantity" class="text-danger"></span>
+                        </div>
+                        <div class="col-12 col-lg-1">
+                            <button type="button" class="btn btn-outline-danger w-100 remove-order-item" aria-label="Xóa sản phẩm">
+                                <icon name="trash-2" size="16" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <template id="order-item-template">
+            <div class="admin-panel order-item-row mb-3">
+                <input type="hidden" name="Items[__index__].Id" value="0" />
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-lg-4">
+                        <label class="form-label">Sản phẩm</label>
+                        <select name="Items[__index__].ProductId" class="form-select" required>
+                            <option value="">-- Chọn sản phẩm --</option>
+                            @foreach (var product in Model.Products)
+                            {
+                                <option value="@product.Value">@product.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label">Tên hiển thị</label>
+                        <input name="Items[__index__].ProductName" class="form-control" maxlength="200" required />
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label">Đơn giá</label>
+                        <input name="Items[__index__].UnitPrice" type="number" min="0" step="1" class="form-control" required />
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label class="form-label">Số lượng</label>
+                        <input name="Items[__index__].Quantity" type="number" min="1" step="1" value="1" class="form-control" required />
+                    </div>
+                    <div class="col-12 col-lg-1">
+                        <button type="button" class="btn btn-outline-danger w-100 remove-order-item" aria-label="Xóa sản phẩm">
+                            <icon name="trash-2" size="16" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <div class="form-actions mt-4">
+            <button type="submit" class="btn btn-primary">
+                <icon name="save" size="16" /> Lưu thay đổi
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (() => {
+        const container = document.getElementById("order-items");
+        const template = document.getElementById("order-item-template");
+        const reindexRows = () => {
+            container.querySelectorAll(".order-item-row").forEach((row, index) => {
+                row.querySelectorAll("[name]").forEach(field => {
+                    field.name = field.name.replace(/Items\[\d+\]/, `Items[${index}]`);
+                });
+                row.querySelectorAll("[id], label[for]").forEach(element => {
+                    if (element.id) element.id = element.id.replace(/Items_\d+__/, `Items_${index}__`);
+                    if (element.htmlFor) element.htmlFor = element.htmlFor.replace(/Items_\d+__/, `Items_${index}__`);
+                });
+            });
+        };
+        document.getElementById("add-order-item").addEventListener("click", () => {
+            const index = container.querySelectorAll(".order-item-row").length;
+            const html = template.innerHTML.split("__index__").join(index);
+            container.insertAdjacentHTML("beforeend", html);
+        });
+        container.addEventListener("click", event => {
+            const button = event.target.closest(".remove-order-item");
+            if (button) {
+                button.closest(".order-item-row").remove();
+                reindexRows();
+            }
+        });
+        container.addEventListener("change", event => {
+            if (!event.target.matches("select[name$='.ProductId']")) return;
+            const row = event.target.closest(".order-item-row");
+            if (event.target.selectedIndex === 0) return;
+            const selectedText = event.target.options[event.target.selectedIndex].text.split(" · ")[0];
+            const nameInput = row.querySelector("input[name$='.ProductName']");
+            nameInput.value = selectedText;
+        });
+        container.closest("form").addEventListener("submit", reindexRows);
+    })();
+</script>

@@ -72,6 +72,15 @@ public class AdminMembersController : Controller
             member.Role = member.Role ?? "";
             member.Description = member.Description ?? "";
             member.Category = string.IsNullOrEmpty(member.Category) ? "Boxing" : member.Category;
+            member.Phone = CleanPhone(member.Phone);
+            member.DateOfBirth = member.DateOfBirth?.Date;
+            member.JoinDate = member.JoinDate?.Date ?? TimeHelper.NowVN().Date;
+            member.Address = member.Address?.Trim();
+            member.GuardianName = member.GuardianName?.Trim();
+            member.GuardianPhone = CleanPhone(member.GuardianPhone);
+            member.EmergencyContactName = member.EmergencyContactName?.Trim();
+            member.EmergencyContactPhone = CleanPhone(member.EmergencyContactPhone);
+            member.HealthNote = string.IsNullOrWhiteSpace(member.HealthNote) ? null : member.HealthNote.Trim();
 
             uploadedUrl = await _cloudinary.UploadAsync(imageFile, "clb-vo/members");
             member.AvatarUrl = uploadedUrl;
@@ -167,6 +176,16 @@ public class AdminMembersController : Controller
             existing.Role = member.Role ?? "";
             existing.Description = member.Description ?? "";
             existing.Category = string.IsNullOrEmpty(member.Category) ? "Boxing" : member.Category;
+            existing.Phone = CleanPhone(member.Phone);
+            existing.DateOfBirth = member.DateOfBirth?.Date;
+            existing.JoinDate = member.JoinDate?.Date;
+            existing.Gender = member.Gender;
+            existing.Address = member.Address;
+            existing.GuardianName = member.GuardianName;
+            existing.GuardianPhone = CleanPhone(member.GuardianPhone);
+            existing.EmergencyContactName = member.EmergencyContactName;
+            existing.EmergencyContactPhone = CleanPhone(member.EmergencyContactPhone);
+            existing.HealthNote = member.HealthNote;
 
             if (imageFile != null && imageFile.Length > 0)
             {
@@ -190,8 +209,36 @@ public class AdminMembersController : Controller
         }
     }
 
+    [HttpPost("toggle-public/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TogglePublic(int id)
+    {
+        var member = await _db.Members.FindAsync(id);
+        if (member == null) return NotFound();
+
+        member.IsPublic = !member.IsPublic;
+        await _db.SaveChangesAsync();
+        await _auditService.LogAsync(
+            "TogglePublicVisibility",
+            "Member",
+            member.Id.ToString(),
+            $"Đã {(member.IsPublic ? "bật" : "tắt")} hiển thị hồ sơ trên website.");
+
+        TempData["Success"] = member.IsPublic
+            ? "Đã bật hiển thị hồ sơ trên website."
+            : "Đã tắt hiển thị hồ sơ trên website.";
+        return RedirectToAction(nameof(Index));
+    }
+
     private async Task LoadEditViewBagAsync(int id)
     {
+        ViewBag.Consents = await _db.ConsentRecords
+            .AsNoTracking()
+            .Where(consent => consent.MemberId == id)
+            .OrderByDescending(consent => consent.AcceptedAt)
+            .ThenByDescending(consent => consent.Id)
+            .ToListAsync();
+
         ViewBag.Achievements = await _db.TournamentResults
             .Include(r => r.Tournament)
             .Where(r => r.MemberId == id)
@@ -384,5 +431,11 @@ public class AdminMembersController : Controller
         await _db.SaveChangesAsync();
         TempData["Success"] = "Đã từ chối yêu cầu.";
         return RedirectToAction(nameof(PauseRequests));
+    }
+
+    private static string? CleanPhone(string? phone)
+    {
+        var clean = phone?.Replace(" ", "").Trim();
+        return string.IsNullOrEmpty(clean) ? null : clean;
     }
 }

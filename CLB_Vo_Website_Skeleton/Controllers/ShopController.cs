@@ -258,6 +258,12 @@ public async Task<IActionResult> PlaceOrder([Bind(Prefix = "")] CheckoutInputMod
         TempData["Success"] = "Đặt hàng thành công! Vui lòng chờ CLB liên hệ giao hàng.";
         return RedirectToAction(nameof(MyOrders));
     }
+    catch (DbUpdateConcurrencyException)
+    {
+        await transaction.RollbackAsync();
+        TempData["Error"] = "Sản phẩm vừa hết hàng hoặc đã thay đổi, vui lòng thử lại";
+        return RedirectToAction(nameof(Cart));
+    }
     catch (Exception ex)
     {
         await transaction.RollbackAsync();

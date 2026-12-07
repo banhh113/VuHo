@@ -3,8 +3,10 @@ using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
 using CLBVo.Services;
+using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -63,15 +65,18 @@ public class AdminPaymentsController : Controller
         ViewBag.Page = payments.Page;
         ViewBag.TotalPages = payments.TotalPages;
         ViewBag.TotalCount = payments.TotalCount;
+        ViewBag.IsAdmin = User.IsInRole("Admin");
         return View(payments);
     }
 
     [HttpPost("confirm/{id:int}")]
+    [Authorize(Roles = "Admin,Staff")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Confirm(int id)
     {
         var payment = await _db.PackagePayments
             .Include(item => item.Member)
+            .Include(item => item.LinkedOrder)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (payment == null) return NotFound();
         if (payment.Status != PackagePaymentStatus.AwaitingReview)
@@ -80,10 +85,28 @@ public class AdminPaymentsController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        if (payment.LinkedOrder != null && payment.LinkedOrder.Status != OrderStatus.Completed)
+        {
+            var updatedOrderCount = await _db.Orders
+                .Where(order => order.Id == payment.LinkedOrderId && order.Status != OrderStatus.Cancelled)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.Status, OrderStatus.Paid));
+            if (updatedOrderCount == 0)
+            {
+                await transaction.RollbackAsync();
+                TempData["Error"] = "Đơn hàng liên kết đã hủy hoặc không còn tồn tại. Hãy gỡ liên kết trước khi xác nhận thanh toán.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
         payment.Status = PackagePaymentStatus.Confirmed;
         payment.ReviewedAt = TimeHelper.NowVN();
         await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
         await _auditService.LogAsync("Confirm", "PackagePayment", payment.Id.ToString(), "Xác nhận thanh toán.");
+        if (payment.LinkedOrder != null)
+            await _auditService.LogAsync("UpdateStatus", "Order", payment.LinkedOrder.Id.ToString(),
+                "Đơn hàng được tự động chuyển sang đã thanh toán từ thanh toán liên kết.");
 
         await SendPaymentStatusEmailAsync(
             payment,
@@ -98,6 +121,7 @@ public class AdminPaymentsController : Controller
     }
 
     [HttpPost("reject/{id:int}")]
+    [Authorize(Roles = "Admin,Staff")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reject(int id, string? adminNote)
     {
@@ -136,6 +160,146 @@ public class AdminPaymentsController : Controller
 
         TempData["Success"] = $"Đã từ chối giao dịch {payment.ReferenceCode}.";
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet("edit/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var payment = await _db.PackagePayments.FirstOrDefaultAsync(item => item.Id == id);
+        if (payment == null) return NotFound();
+
+        var model = new AdminPaymentEditViewModel
+        {
+            Id = payment.Id,
+            MemberId = payment.MemberId,
+            PackageId = payment.PackageId,
+            LinkedOrderId = payment.LinkedOrderId,
+            MemberName = payment.MemberName,
+            PackageName = payment.PackageName,
+            Amount = payment.Amount,
+            ReferenceCode = payment.ReferenceCode,
+            BankCode = payment.BankCode,
+            BankName = payment.BankName,
+            AccountNumber = payment.AccountNumber,
+            AccountName = payment.AccountName,
+            QrImageUrl = payment.QrImageUrl,
+            SubmittedAt = payment.SubmittedAt,
+            ReviewedAt = payment.ReviewedAt,
+            AdminNote = payment.AdminNote,
+            Status = payment.Status.ToString(),
+            IsConfirmed = payment.Status == PackagePaymentStatus.Confirmed
+        };
+
+        await PopulatePaymentEditOptionsAsync(model);
+        return View(model);
+    }
+
+    [HttpPost("edit/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, AdminPaymentEditViewModel model)
+    {
+        if (id != model.Id) return NotFound();
+
+        var payment = await _db.PackagePayments.FirstOrDefaultAsync(item => item.Id == id);
+        if (payment == null) return NotFound();
+
+        if (payment.Status == PackagePaymentStatus.Confirmed && model.LinkedOrderId != payment.LinkedOrderId)
+            ModelState.AddModelError(nameof(model.LinkedOrderId), "Không thể đổi liên kết sau khi đã xác nhận thanh toán.");
+
+        var normalizedReferenceCode = model.ReferenceCode?.Trim();
+        if (!string.IsNullOrWhiteSpace(normalizedReferenceCode)
+            && await _db.PackagePayments.AnyAsync(other =>
+                other.Id != id && other.ReferenceCode == normalizedReferenceCode))
+            ModelState.AddModelError(nameof(model.ReferenceCode), "Mã giao dịch này đã được sử dụng.");
+
+        if (model.MemberId.HasValue
+            && !await _db.Members.IgnoreQueryFilters().AnyAsync(member => member.Id == model.MemberId.Value))
+            ModelState.AddModelError(nameof(model.MemberId), "Hội viên không tồn tại.");
+        if (model.PackageId.HasValue
+            && !await _db.TrainingPackages.AnyAsync(package => package.Id == model.PackageId.Value))
+            ModelState.AddModelError(nameof(model.PackageId), "Gói tập không tồn tại.");
+
+        Order? linkedOrder = null;
+        if (model.LinkedOrderId.HasValue)
+        {
+            linkedOrder = await _db.Orders.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(order => order.Id == model.LinkedOrderId.Value);
+            if (linkedOrder == null)
+                ModelState.AddModelError(nameof(model.LinkedOrderId), "Đơn hàng liên kết không tồn tại.");
+            else if (!model.MemberId.HasValue || linkedOrder.MemberId != model.MemberId)
+                ModelState.AddModelError(nameof(model.LinkedOrderId), "Chỉ liên kết đơn hàng của cùng hội viên.");
+            else if (linkedOrder.Status == OrderStatus.Cancelled
+                && !(payment.Status == PackagePaymentStatus.Confirmed && linkedOrder.Id == payment.LinkedOrderId))
+                ModelState.AddModelError(nameof(model.LinkedOrderId), "Không thể liên kết đơn hàng đã hủy.");
+            else if (await _db.PackagePayments.AnyAsync(other =>
+                other.Id != id && other.LinkedOrderId == model.LinkedOrderId))
+                ModelState.AddModelError(nameof(model.LinkedOrderId), "Đơn hàng đã được liên kết với thanh toán khác.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            model.Status = payment.Status.ToString();
+            model.IsConfirmed = payment.Status == PackagePaymentStatus.Confirmed;
+            await PopulatePaymentEditOptionsAsync(model);
+            return View(model);
+        }
+
+        payment.MemberId = model.MemberId;
+        payment.PackageId = model.PackageId;
+        payment.LinkedOrderId = model.LinkedOrderId;
+        payment.MemberName = model.MemberName.Trim();
+        payment.PackageName = model.PackageName.Trim();
+        payment.Amount = model.Amount;
+        payment.ReferenceCode = normalizedReferenceCode
+            ?? throw new InvalidOperationException("Mã giao dịch đã kiểm tra nhưng không còn giá trị.");
+        payment.BankCode = model.BankCode.Trim();
+        payment.BankName = model.BankName.Trim();
+        payment.AccountNumber = model.AccountNumber.Trim();
+        payment.AccountName = model.AccountName.Trim();
+        payment.QrImageUrl = string.IsNullOrWhiteSpace(model.QrImageUrl) ? null : model.QrImageUrl.Trim();
+        payment.SubmittedAt = model.SubmittedAt;
+        payment.ReviewedAt = model.ReviewedAt;
+        payment.AdminNote = string.IsNullOrWhiteSpace(model.AdminNote) ? null : model.AdminNote.Trim();
+
+        await _db.SaveChangesAsync();
+        await _auditService.LogAsync("Update", "PackagePayment", payment.Id.ToString(),
+            "Admin đã cập nhật thông tin thanh toán.");
+        TempData["Success"] = "Đã cập nhật thông tin thanh toán.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task PopulatePaymentEditOptionsAsync(AdminPaymentEditViewModel model)
+    {
+        model.Members = await _db.Members.IgnoreQueryFilters()
+            .OrderBy(member => member.FullName)
+            .Select(member => new SelectListItem(member.FullName, member.Id.ToString()))
+            .ToListAsync();
+        model.Packages = await _db.TrainingPackages
+            .OrderBy(package => package.Name)
+            .Select(package => new SelectListItem(package.Name, package.Id.ToString()))
+            .ToListAsync();
+
+        var linkedOrderIds = await _db.PackagePayments
+            .Where(payment => payment.LinkedOrderId != null && payment.Id != model.Id)
+            .Select(payment => payment.LinkedOrderId!.Value)
+            .ToArrayAsync();
+        var orders = await _db.Orders.IgnoreQueryFilters()
+            .Where(order => ((model.MemberId.HasValue && order.MemberId == model.MemberId) || order.Id == model.LinkedOrderId)
+                && (order.Status != OrderStatus.Cancelled || (model.IsConfirmed && order.Id == model.LinkedOrderId))
+                && !linkedOrderIds.Contains(order.Id))
+            .OrderByDescending(order => order.CreatedAt)
+            .Select(order => new
+            {
+                order.Id,
+                MemberName = order.Member == null ? null : order.Member.FullName,
+                order.TotalAmount
+            })
+            .ToListAsync();
+        model.Orders = orders.Select(order => new SelectListItem(
+            $"#{order.Id} · {order.MemberName ?? "Khách lẻ"} · {order.TotalAmount:N0} đ",
+            order.Id.ToString())).ToList();
     }
 
     private async Task SendPaymentStatusEmailAsync(PackagePayment payment, string subject, string body)

@@ -3,10 +3,14 @@ using CLBVo.Middleware;
 using CLBVo.Models;
 using CLBVo.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Sentry;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +27,8 @@ static bool IsMissingOrPlaceholder(string? value) =>
 
 if (IsMissingOrPlaceholder(builder.Configuration["JwtSecret"]))
     throw new InvalidOperationException("LỖI BẢO MẬT: Cần cấu hình JwtSecret bằng User Secrets hoặc biến môi trường.");
+if (builder.Configuration["JwtSecret"]!.Length < 32)
+    throw new InvalidOperationException("LỖI BẢO MẬT: JwtSecret phải có ít nhất 32 ký tự.");
 
 // Kiểm tra cấu hình môi trường Production
 if (!builder.Environment.IsDevelopment())
@@ -56,6 +62,35 @@ builder.Services.AddHttpClient<AiChatService>();
 builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<LegacyUploadMigrationService>();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseReadinessHealthCheck>("database", tags: new[] { "ready" });
+
+builder.Services.AddDataProtection()
+    .SetApplicationName("CLBVo")
+    .PersistKeysToDbContext<AppDbContext>();
+
+var sentryDsn = builder.Configuration["Sentry:Dsn"];
+if (!string.IsNullOrWhiteSpace(sentryDsn) && !IsMissingOrPlaceholder(sentryDsn))
+{
+    if (!Uri.TryCreate(sentryDsn, UriKind.Absolute, out var sentryUri)
+        || sentryUri.Scheme != Uri.UriSchemeHttps)
+    {
+        throw new InvalidOperationException("Sentry:Dsn phải là một URL HTTPS hợp lệ.");
+    }
+
+    builder.WebHost.UseSentry((Sentry.AspNetCore.SentryAspNetCoreOptions options) =>
+    {
+        options.Dsn = sentryDsn;
+        options.SendDefaultPii = false;
+        options.SetBeforeSend(sentryEvent =>
+        {
+            sentryEvent.Request = null;
+            sentryEvent.User = null;
+            return sentryEvent;
+        });
+    });
+}
 
 // SIGNALR
 builder.Services.AddSignalR();
@@ -138,6 +173,22 @@ app.UseForwardedHeaders();
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 
+if (app.Environment.IsStaging())
+{
+    app.Use(async (context, next) =>
+    {
+        context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+        if (string.Equals(context.Request.Path.Value, "/robots.txt", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.ContentType = "text/plain; charset=utf-8";
+            await context.Response.WriteAsync("User-agent: *\nDisallow: /\n");
+            return;
+        }
+
+        await next();
+    });
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -150,26 +201,36 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
-app.Use(async (ctx, next) =>
-{
-    if (string.Equals(ctx.Request.Path.Value, "/health", StringComparison.OrdinalIgnoreCase))
-    {
-        ctx.Response.ContentType = "application/json";
-        ctx.Response.StatusCode = StatusCodes.Status200OK;
-        await ctx.Response.WriteAsync("{\"status\":\"ok\"}");
-        return;
-    }
-
-    await next();
-});
 app.UseAuthorization();
+app.UseMiddleware<AccountSecurityMiddleware>();
 
 // MAP SIGNALR HUB
 app.MapHub<CLBVo.Hubs.NotificationHub>("/notificationHub");
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
 
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+if (args.Contains("--migrate-uploads-to-cloudinary", StringComparer.OrdinalIgnoreCase))
+{
+    var executeMigration = args.Contains("--execute", StringComparer.OrdinalIgnoreCase);
+    using var scope = app.Services.CreateScope();
+    var migration = scope.ServiceProvider.GetRequiredService<LegacyUploadMigrationService>();
+    await migration.RunAsync(executeMigration);
+    return;
+}
 
 // SEED TRAINING PACKAGES (Từ hình ảnh Poster)
 try

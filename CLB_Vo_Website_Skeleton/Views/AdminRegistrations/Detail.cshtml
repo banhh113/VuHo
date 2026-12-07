@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Chi tiết đăng ký";
     Layout = "_AdminLayout";
+    var convertedMemberId = ViewData["ConvertedMemberId"] as int? ?? Model.ConvertedMemberId;
 
     // Tính countdown
     int? daysLeft = null;
@@ -24,6 +25,7 @@
     }
 }
 
+<div class="registration-detail-page">
 <div class="admin-page-header">
     <div>
         <h1><icon name="user" size="24" /> @Model.FullName</h1>
@@ -45,11 +47,19 @@
         <div class="panel-header" style="border-bottom:none; margin-bottom:10px; padding-bottom:0">
             <h2 style="color:#10b981; display:flex; align-items:center; gap:8px"><icon name="party-popper" size="20" /> Duyệt vào tập chính thức</h2>
         </div>
-        <p style="color:#ccc; font-size:0.9rem; margin-bottom:16px">
+        <p style="color:#e2e8f0; font-size:0.9rem; margin-bottom:16px">
             Bấm nút bên dưới để hệ thống tự động tạo tài khoản Đăng nhập cho Võ sinh này (Dựa trên Email hoặc SĐT). Thao tác này không thể hoàn tác.
         </p>
         <form asp-action="ApproveMember" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Tạo tài khoản Hội viên cho khách hàng này?');">
             @Html.AntiForgeryToken()
+            <div class="form-group" style="max-width:320px">
+                <label for="approvalGender">Giới tính võ sinh *</label>
+                <select id="approvalGender" name="gender" required>
+                    <option value="">-- Chọn giới tính --</option>
+                    <option value="Nam" selected="@(Model.Gender == "Nam" ? "selected" : null)">Nam</option>
+                    <option value="Nữ" selected="@(Model.Gender == "Nữ" ? "selected" : null)">Nữ</option>
+                </select>
+            </div>
             <button type="submit" class="btn" style="background:#10b981; border-color:#10b981; color:white">Tạo tài khoản Võ sinh</button>
         </form>
     </div>
@@ -58,9 +68,20 @@ else if (Model.Status == RegistrationStatus.Joined)
 {
     <div class="alert alert-success" style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center">
         <div>
-            <strong>Đã chuyển đổi thành Hội viên!</strong> (Mã hội viên: #@Model.ConvertedMemberId)
+            <strong>Đã chuyển đổi thành Hội viên!</strong>
+            @if (convertedMemberId.HasValue)
+            {
+                <span>(Mã hội viên: #@convertedMemberId.Value)</span>
+            }
+            else
+            {
+                <span>Hồ sơ hội viên liên kết chưa được tìm thấy.</span>
+            }
         </div>
-        <a asp-controller="AdminMembers" asp-action="Edit" asp-route-id="@Model.ConvertedMemberId" class="btn btn-sm btn-outline-success">Xem hồ sơ Võ sinh</a>
+        @if (convertedMemberId.HasValue)
+        {
+            <a asp-controller="AdminMembers" asp-action="Edit" asp-route-id="@convertedMemberId.Value" class="btn btn-sm btn-outline-success">Xem hồ sơ Võ sinh</a>
+        }
     </div>
 }
 
@@ -93,6 +114,9 @@ else if (Model.Status == RegistrationStatus.Joined)
             <li><strong>SĐT:</strong> <a href="tel:@Model.Phone" style="color:var(--gold)">@Model.Phone</a></li>
             @if (!string.IsNullOrEmpty(Model.Email)) { <li><strong>Email:</strong> <a href="mailto:@Model.Email" style="color:var(--gold)">@Model.Email</a></li> }
             @if (Model.Age.HasValue) { <li><strong>Tuổi:</strong> @Model.Age</li> }
+            @if (Model.DateOfBirth.HasValue) { <li><strong>Ngày sinh:</strong> @Model.DateOfBirth.Value.ToString("dd/MM/yyyy")</li> }
+            @if (!string.IsNullOrEmpty(Model.Gender)) { <li><strong>Giới tính:</strong> @Model.Gender</li> }
+            @if (!string.IsNullOrEmpty(Model.GuardianName)) { <li><strong>Người giám hộ:</strong> @Model.GuardianName (@Model.GuardianPhone)</li> }
             @if (!string.IsNullOrEmpty(Model.PreferredTime)) { <li><strong>Khung giờ mong muốn:</strong> @Model.PreferredTime</li> }
             @if (!string.IsNullOrEmpty(Model.Experience)) { <li><strong>Kinh nghiệm:</strong> @Model.Experience</li> }
             @if (!string.IsNullOrEmpty(Model.Message)) { <li><strong>Lời nhắn:</strong> @Model.Message</li> }
@@ -132,7 +156,7 @@ else if (Model.Status == RegistrationStatus.Joined)
                 <input type="date" name="trialDate" id="trialDateInput" value="@(Model.TrialDate?.ToString("yyyy-MM-dd"))" />
             </div>
 
-            <button type="submit" class="btn" @(Model.Status == RegistrationStatus.Joined ? "disabled" : "")><icon name="save" size="16" /> Lưu cập nhật</button>
+            <button type="submit" class="btn btn-primary" @(Model.Status == RegistrationStatus.Joined ? "disabled" : "")><icon name="save" size="16" /> Lưu cập nhật</button>
         </form>
     </div>
 </div>
@@ -147,6 +171,7 @@ else if (Model.Status == RegistrationStatus.Joined)
         <div class="form-group">
             <textarea name="adminNote" rows="5" placeholder="Ghi chú về quá trình tư vấn...">@Model.AdminNote</textarea>
         </div>
-        <button type="submit" class="btn"><icon name="save" size="16" /> Lưu ghi chú</button>
+        <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu ghi chú</button>
     </form>
+</div>
 </div>

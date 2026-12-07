@@ -10,6 +10,12 @@
         <p class="admin-subtitle">Tạo lúc @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</p>
     </div>
     <div>
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-warning">
+                <icon name="edit" size="16" /> Sửa đơn
+            </a>
+        }
         <a asp-action="PrintBill" asp-route-id="@Model.Id" target="_blank" class="btn btn-primary">
             <icon name="printer" size="16" /> In hóa đơn
         </a>
@@ -18,6 +24,7 @@
 </div>
 
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
 
 <div class="admin-two-col">
     <!-- Cột trái: Chi tiết món hàng -->
@@ -71,26 +78,41 @@
         <div class="panel-header mt-4">
             <h2>Cập nhật trạng thái</h2>
         </div>
-        <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
-            @Html.AntiForgeryToken()
-            <div class="form-group mb-3">
-                <select name="status" class="form-select">
-                    @foreach (CLBVo.Models.OrderStatus st in Enum.GetValues(typeof(CLBVo.Models.OrderStatus)))
-                    {
-                        var label = st switch
+        @if (Model.Status == CLBVo.Models.OrderStatus.Cancelled)
+        {
+            <div class="alert alert-secondary">Đơn đã hủy và không thể đổi trạng thái.</div>
+        }
+        else
+        {
+            <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="form-group mb-3">
+                    <select name="status" class="form-select">
+                        @foreach (CLBVo.Models.OrderStatus st in Enum.GetValues(typeof(CLBVo.Models.OrderStatus)))
                         {
-                            CLBVo.Models.OrderStatus.Pending => "Chờ xử lý (Pending)",
-                            CLBVo.Models.OrderStatus.Paid => "Đã thanh toán (Paid)",
-                            CLBVo.Models.OrderStatus.Completed => "Hoàn thành (Completed)",
-                            CLBVo.Models.OrderStatus.Cancelled => "Đã hủy (Cancelled)",
-                            _ => st.ToString()
-                        };
-                        if (st == Model.Status) { <option value="@st" selected>@label</option> }
-                        else { <option value="@st">@label</option> }
-                    }
-                </select>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Cập nhật trạng thái</button>
-        </form>
+                            var label = st switch
+                            {
+                                CLBVo.Models.OrderStatus.Pending => "Chờ xử lý",
+                                CLBVo.Models.OrderStatus.Paid => "Đã thanh toán",
+                                CLBVo.Models.OrderStatus.Completed => "Hoàn thành",
+                                CLBVo.Models.OrderStatus.Cancelled => "Đã hủy",
+                                _ => st.ToString()
+                            };
+                            if (st == Model.Status) { <option value="@st" selected>@label</option> }
+                            else { <option value="@st">@label</option> }
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline-primary w-100">Cập nhật trạng thái</button>
+            </form>
+            @if (Model.Status != CLBVo.Models.OrderStatus.Paid)
+            {
+                <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post" class="mt-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="status" value="@CLBVo.Models.OrderStatus.Paid" />
+                    <button type="submit" class="btn btn-success w-100">Xác nhận đã thanh toán</button>
+                </form>
+            }
+        }
     </div>
 </div>

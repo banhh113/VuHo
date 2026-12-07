@@ -1,0 +1,127 @@
+@model CLBVo.ViewModels.AdminPaymentEditViewModel
+@{
+    ViewData["Title"] = $"Sửa thanh toán #{Model.Id}";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1>Sửa thanh toán #@Model.Id</h1>
+        <p class="admin-subtitle">Trạng thái hiện tại: <strong>@Model.Status</strong>. Dùng thao tác xác nhận/từ chối trên danh sách để chuyển trạng thái.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+<div class="admin-form">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+
+        <div class="row">
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="MemberId" class="form-label text-warning">Hội viên liên kết</label>
+                <select asp-for="MemberId" asp-items="Model.Members" class="form-select">
+                    <option value="">-- Không liên kết hội viên --</option>
+                </select>
+                <span asp-validation-for="MemberId" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="MemberName" class="form-label text-warning">Tên người thanh toán</label>
+                <input asp-for="MemberName" class="form-control" maxlength="150" required />
+                <span asp-validation-for="MemberName" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="PackageId" class="form-label text-warning">Gói tập liên kết</label>
+                <select asp-for="PackageId" asp-items="Model.Packages" class="form-select">
+                    <option value="">-- Không liên kết gói --</option>
+                </select>
+                <span asp-validation-for="PackageId" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="PackageName" class="form-label text-warning">Tên gói hiển thị</label>
+                <input asp-for="PackageName" class="form-control" maxlength="200" required />
+                <span asp-validation-for="PackageName" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="LinkedOrderId" class="form-label text-warning">Đơn hàng cửa hàng liên kết (tùy chọn)</label>
+            @if (Model.IsConfirmed)
+            {
+                <input type="hidden" asp-for="LinkedOrderId" />
+                <select asp-for="LinkedOrderId" asp-items="Model.Orders" class="form-select" disabled>
+                    <option value="">Không liên kết</option>
+                </select>
+                <small class="form-text text-muted">Không thể đổi liên kết sau khi xác nhận thanh toán.</small>
+            }
+            else
+            {
+                <select asp-for="LinkedOrderId" asp-items="Model.Orders" class="form-select">
+                    <option value="">Không liên kết</option>
+                </select>
+            }
+            <span asp-validation-for="LinkedOrderId" class="text-danger"></span>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="Amount" class="form-label text-warning">Số tiền (VNĐ)</label>
+                <input asp-for="Amount" type="number" min="0" step="1" class="form-control" required />
+                <span asp-validation-for="Amount" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="ReferenceCode" class="form-label text-warning">Mã giao dịch</label>
+                <input asp-for="ReferenceCode" class="form-control" maxlength="20" required />
+                <span asp-validation-for="ReferenceCode" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="BankCode" class="form-label text-warning">Mã ngân hàng</label>
+                <input asp-for="BankCode" class="form-control" maxlength="20" required />
+                <span asp-validation-for="BankCode" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="BankName" class="form-label text-warning">Tên ngân hàng</label>
+                <input asp-for="BankName" class="form-control" maxlength="100" required />
+                <span asp-validation-for="BankName" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="AccountNumber" class="form-label text-warning">Số tài khoản nhận</label>
+                <input asp-for="AccountNumber" class="form-control" maxlength="50" required />
+                <span asp-validation-for="AccountNumber" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="AccountName" class="form-label text-warning">Tên chủ tài khoản</label>
+                <input asp-for="AccountName" class="form-control" maxlength="150" required />
+                <span asp-validation-for="AccountName" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="QrImageUrl" class="form-label text-warning">URL mã QR</label>
+            <input asp-for="QrImageUrl" class="form-control" maxlength="1000" />
+            <span asp-validation-for="QrImageUrl" class="text-danger"></span>
+        </div>
+        <div class="row">
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="SubmittedAt" class="form-label text-warning">Thời điểm gửi xác nhận</label>
+                <input asp-for="SubmittedAt" type="datetime-local" class="form-control" />
+            </div>
+            <div class="col-md-6 form-group mb-3">
+                <label asp-for="ReviewedAt" class="form-label text-warning">Thời điểm xử lý</label>
+                <input asp-for="ReviewedAt" type="datetime-local" class="form-control" />
+            </div>
+        </div>
+        <div class="form-group mb-4">
+            <label asp-for="AdminNote" class="form-label text-warning">Ghi chú Admin</label>
+            <textarea asp-for="AdminNote" class="form-control" rows="3" maxlength="500"></textarea>
+            <span asp-validation-for="AdminNote" class="text-danger"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu thanh toán</button>
+        </div>
+    </form>
+</div>

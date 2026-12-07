@@ -43,10 +43,41 @@
                 </div>
 
                 <div class="form-group">
-                    <label asp-for="Age">Tuổi</label>
-                    <input asp-for="Age" type="number" min="5" max="80" autocomplete="off" placeholder="VD: 18" />
-                    <span asp-validation-for="Age" class="text-danger"></span>
+                    <label asp-for="DateOfBirth">Ngày sinh *</label>
+                    <input asp-for="DateOfBirth" type="date" required />
+                    <span asp-validation-for="DateOfBirth" class="text-danger"></span>
                 </div>
+
+                <div class="form-group">
+                    <label asp-for="Gender">Giới tính *</label>
+                    <select asp-for="Gender" required>
+                        <option value="">-- Chọn giới tính --</option>
+                        <option value="Nam">Nam</option>
+                        <option value="Nữ">Nữ</option>
+                    </select>
+                    <span asp-validation-for="Gender" class="text-danger"></span>
+                </div>
+
+                <fieldset id="guardianFields" hidden>
+                    <legend>Thông tin người giám hộ (bắt buộc với người dưới 18 tuổi)</legend>
+                    <div class="form-group">
+                        <label asp-for="GuardianName">Họ tên người giám hộ</label>
+                        <input asp-for="GuardianName" maxlength="150" />
+                        <span asp-validation-for="GuardianName" class="text-danger"></span>
+                    </div>
+                    <div class="form-group">
+                        <label asp-for="GuardianPhone">Số điện thoại người giám hộ</label>
+                        <input asp-for="GuardianPhone" type="tel" maxlength="20" inputmode="tel" />
+                        <span asp-validation-for="GuardianPhone" class="text-danger"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input asp-for="AcceptGuardianConsent" type="checkbox" />
+                            Tôi là người giám hộ và đồng ý cho người chưa thành niên đăng ký. *
+                        </label>
+                        <span asp-validation-for="AcceptGuardianConsent" class="text-danger"></span>
+                    </div>
+                </fieldset>
 
                 <div class="form-group">
                     <label asp-for="PreferredTime">Thời gian muốn tập</label>
@@ -86,6 +117,21 @@
                     <small>Giải phép tính đơn giản để xác nhận bạn là người thật.</small>
                 </div>
 
+                <div class="form-group">
+                    <label>
+                        <input asp-for="AcceptDataProcessing" type="checkbox" required />
+                        Tôi đã đọc và đồng ý với <a href="/chinh-sach-bao-mat" target="_blank" rel="noopener">Chính sách bảo mật</a>. *
+                    </label>
+                    <span asp-validation-for="AcceptDataProcessing" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input asp-for="AcceptWaiver" type="checkbox" required />
+                        Tôi đã đọc và đồng ý với <a href="/dieu-khoan" target="_blank" rel="noopener">Điều khoản và miễn trừ trách nhiệm</a>. *
+                    </label>
+                    <span asp-validation-for="AcceptWaiver" class="text-danger"></span>
+                </div>
+
                 <button type="submit" class="btn btn-primary btn-block">
                     <svg class="ico ico-sm" viewBox="0 0 24 24">
                         <line x1="22" y1="2" x2="11" y2="13"/>
@@ -95,7 +141,7 @@
                 </button>
 
                 <p class="register-note">
-                    Bằng việc gửi đăng ký, bạn đồng ý để CLB liên hệ qua SĐT/Email.
+                    Đồng ý xử lý dữ liệu và điều khoản là bắt buộc. Người đăng ký dưới 18 tuổi cần người giám hộ xác nhận.
                 </p>
             </form>
         </div>
@@ -108,6 +154,31 @@
             const reloadBtn = document.getElementById('captchaReload');
             const exprEl = document.querySelector('.captcha-expr');
             const input = document.getElementById('captchaAnswer');
+            const dateOfBirth = document.getElementById('DateOfBirth');
+            const guardianFields = document.getElementById('guardianFields');
+            const guardianName = document.getElementById('GuardianName');
+            const guardianPhone = document.getElementById('GuardianPhone');
+            const guardianConsent = document.getElementById('AcceptGuardianConsent');
+
+            function updateGuardianFields() {
+                if (!dateOfBirth || !guardianFields) return;
+                const dob = new Date(dateOfBirth.value + 'T00:00:00');
+                const today = new Date();
+                let age = today.getFullYear() - dob.getFullYear();
+                const beforeBirthday = today.getMonth() < dob.getMonth()
+                    || (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate());
+                if (beforeBirthday) age--;
+                const isMinor = Number.isFinite(dob.getTime()) && age < 18;
+                guardianFields.hidden = !isMinor;
+                if (guardianName) guardianName.required = isMinor;
+                if (guardianPhone) guardianPhone.required = isMinor;
+                if (guardianConsent) guardianConsent.required = isMinor;
+            }
+
+            if (dateOfBirth) {
+                dateOfBirth.addEventListener('change', updateGuardianFields);
+                updateGuardianFields();
+            }
 
             if (!reloadBtn || !exprEl) return;
 

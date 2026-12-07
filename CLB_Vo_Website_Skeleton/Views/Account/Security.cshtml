@@ -1,0 +1,97 @@
+@model CLBVo.ViewModels.AccountSecurityViewModel
+@{
+    ViewData["Title"] = "Bảo mật tài khoản";
+    ViewData["Robots"] = "noindex, nofollow";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bảo mật tài khoản - CLB Vũ Hổ</title>
+    <link rel="stylesheet" href="~/css/site.css" />
+    <style>
+        .security-qr { display: block; width: min(240px, 100%); margin: 1rem auto; background: #fff; padding: 10px; border-radius: 8px; }
+        .security-key { display: block; overflow-wrap: anywhere; padding: .75rem; background: rgba(255,255,255,.08); border-radius: 6px; text-align: center; font-weight: 700; letter-spacing: .12em; }
+        .recovery-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; list-style: none; padding: 0; }
+        .recovery-codes li { padding: .5rem; background: rgba(255,255,255,.08); border-radius: 4px; text-align: center; font-family: monospace; }
+    </style>
+</head>
+<body class="login-body">
+    <div class="login-wrapper">
+        <div class="login-box">
+            <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="login-logo img-fluid" loading="eager" />
+            <h2>Bảo mật tài khoản</h2>
+
+            @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+            {
+                <div class="alert @(Model.AdminDeadlineExpired ? "alert-error" : "alert-success")">@Model.StatusMessage</div>
+            }
+
+            @if (Model.IsAdmin)
+            {
+                @if (Model.AdminDeadline.HasValue)
+                {
+                    <p>Hạn bật xác thực hai bước: <strong>@Model.AdminDeadline.Value.ToLocalTime().ToString("dd/MM/yyyy")</strong>.</p>
+                }
+                else
+                {
+                    <p>Tài khoản quản trị cần bật xác thực hai bước trong thời hạn cấu hình.</p>
+                }
+            }
+            else
+            {
+                <p>Nên bật xác thực hai bước để bảo vệ tài khoản nhân viên. Đây là khuyến nghị, không bắt buộc.</p>
+            }
+
+            @if (Model.TwoFactorEnabled)
+            {
+                <div class="alert alert-success">Xác thực hai bước đang được bật cho tài khoản này.</div>
+            }
+
+            @if (Model.RecoveryCodes.Count > 0)
+            {
+                <div class="alert alert-error">
+                    <strong>Lưu các mã khôi phục này ở nơi an toàn.</strong> Mỗi mã chỉ dùng được một lần và sẽ không hiển thị lại.
+                </div>
+                <ul class="recovery-codes">
+                    @foreach (var code in Model.RecoveryCodes)
+                    {
+                        <li>@code</li>
+                    }
+                </ul>
+            }
+
+            @if (!Model.TwoFactorEnabled && Model.QrCodeDataUri != null)
+            {
+                <p>1. Quét mã QR bằng Google Authenticator, Microsoft Authenticator hoặc ứng dụng TOTP tương thích.</p>
+                <img class="security-qr" src="@Model.QrCodeDataUri" alt="Mã QR thiết lập xác thực hai bước" />
+                <p>Nếu không quét được, nhập khóa thiết lập này:</p>
+                <code class="security-key">@Model.SharedKey</code>
+
+                <form asp-action="EnableTwoFactor" method="post" class="mt-3">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                    <div class="form-group">
+                        <label asp-for="Code">2. Nhập mã 6 chữ số từ ứng dụng</label>
+                        <input asp-for="Code" inputmode="numeric" autocomplete="one-time-code" />
+                        <span asp-validation-for="Code" class="text-danger"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Xác nhận và bật</button>
+                </form>
+            }
+
+            @if (Model.IsAdmin || Model.IsStaff)
+            {
+                <a asp-controller="Admin" asp-action="Index" class="login-back">Về Dashboard</a>
+            }
+            else
+            {
+                <a asp-controller="MemberPortal" asp-action="Index" class="login-back">Tiếp tục</a>
+            }
+        </div>
+    </div>
+</body>
+</html>

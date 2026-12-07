@@ -51,7 +51,7 @@
 </div>
 
 <div class="table-responsive">
-<table class="admin-table">
+<table class="admin-table admin-member-table">
     <thead>
         <tr>
             <th style="width:100px">Ảnh</th>
@@ -59,6 +59,7 @@
             <th style="width:140px">Nhóm</th>
             <th style="width:180px">Vai trò</th>
             <th>Mô tả</th>
+            <th style="width:160px">Hiển thị web</th>
             <th style="width:180px">Hành động</th>
         </tr>
     </thead>
@@ -66,7 +67,7 @@
         @if (!Model.Any())
         {
             <tr>
-                <td colspan="6" class="empty">
+                <td colspan="7" class="empty">
                     Chưa có thành viên nào trong nhóm này.
                 </td>
             </tr>
@@ -85,12 +86,12 @@
                 "Boxing" => "#f5c518",
                 "Kickboxing" => "#60a5fa",
                 "HLV" => "#34d399",
-                _ => "#888"
+                _ => "#c4ccd5"
             };
             var catLabel = m.Category ?? "Chưa phân loại";
 
-            <tr>
-                <td>
+            <tr class="admin-member-row">
+                <td class="member-avatar-col">
                     @if (!string.IsNullOrEmpty(m.AvatarUrl))
                     {
                         <img src="@m.AvatarUrl" alt="@m.FullName"
@@ -101,30 +102,46 @@
                         <div class="thumb-empty" style="border-radius:50%">—</div>
                     }
                 </td>
-                <td><strong>@m.FullName</strong></td>
-                <td>
+                <td class="member-name-col">
+                    <strong>@m.FullName</strong>
+                    <small class="member-mobile-meta">@catLabel · @m.Role</small>
+                </td>
+                <td class="member-group-col">
                     <span class="status-badge"
                           style="background:@(catColor)20;color:@catColor;border:1px solid @(catColor)60">
                         <icon name="@catIcon" size="14" /> @catLabel
                     </span>
                 </td>
-                <td>
+                <td class="member-role-col">
                     <span style="color:#f5c518;font-weight:600;font-size:.85rem;letter-spacing:1px">
                         @m.Role
                     </span>
                 </td>
-                <td>
-                    <small style="color:#a0a0a0;font-size:.85rem">
+                <td class="member-description-col">
+                    <small style="color:#c2cbd6;font-size:.85rem">
                         @{
                             var desc = m.Description ?? "";
                             @(desc.Length > 80 ? desc.Substring(0, 80) + "..." : desc)
                         }
                     </small>
                 </td>
+                <td class="member-public-col">
+                    <span class="badge @(m.IsPublic ? "bg-success" : "bg-secondary")">
+                        @(m.IsPublic ? "Đang hiển thị" : "Đang ẩn")
+                    </span>
+                    <form asp-action="TogglePublic" asp-route-id="@m.Id" method="post" class="mt-2">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm @(m.IsPublic ? "btn-outline-warning" : "btn-outline-success")">
+                            <icon name="@(m.IsPublic ? "eye-off" : "eye")" size="14" />
+                            @(m.IsPublic ? "Tắt hiển thị" : "Bật hiển thị")
+                        </button>
+                    </form>
+                </td>
                 <td class="actions">
                     <a asp-action="AssignPackage" asp-route-memberId="@m.Id" class="btn-sm btn-edit"
-                       style="background:#10b981;color:#fff;border-color:#10b981" title="Gán gói tập">
+                       style="background:#10b981;color:#fff;border-color:#10b981;white-space:nowrap;display:inline-flex;align-items:center;gap:6px" title="Gán gói tập">
                         <icon name="package" size="16" />
+                        <span>Gán gói tập</span>
                     </a>
                     <a asp-action="Edit" asp-route-id="@m.Id" class="btn-sm btn-edit">
                         <span class="icon"><icon name="pencil" size="16" /></span>

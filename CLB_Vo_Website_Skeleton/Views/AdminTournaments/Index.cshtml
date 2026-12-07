@@ -42,7 +42,7 @@
             <tr>
                 <td><span class="achievement-year">@t.Year</span></td>
                 <td><strong>@t.Name</strong></td>
-                <td><small style="color:#a0a0a0">@(string.IsNullOrEmpty(t.Location) ? "—" : t.Location)</small></td>
+                <td><small style="color:#c2cbd6">@(string.IsNullOrEmpty(t.Location) ? "—" : t.Location)</small></td>
                 <td>
                     <div class="tournament-medals" style="border-top:none;padding-top:0;margin:0">
                         @if (gold > 0) { <span class="medal-gold"><icon name="medal" size="16" /> @gold</span> }
@@ -50,7 +50,7 @@
                         @if (bronze > 0) { <span class="medal-bronze"><icon name="medal" size="16" /> @bronze</span> }
                         @if (gold + silver + bronze == 0)
                         {
-                            <span style="color:#666;font-size:.8rem">—</span>
+                            <span style="color:#c2cbd6;font-size:.8rem">—</span>
                         }
                     </div>
                 </td>

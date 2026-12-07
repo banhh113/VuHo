@@ -1,0 +1,39 @@
+@model CLBVo.ViewModels.PolicyAcceptanceInputModel
+@{
+    ViewData["Title"] = "Đồng ý chính sách";
+    ViewData["Robots"] = "noindex, nofollow";
+}
+
+<section class="section" style="padding-top:140px">
+    <div class="container" style="max-width:760px">
+        <div class="admin-panel">
+            <p class="section-eyebrow">CẬP NHẬT CHÍNH SÁCH</p>
+            <h1>Vui lòng xác nhận chính sách mới</h1>
+            <p>Chính sách đã được cập nhật. Bạn cần xem và xác nhận phiên bản hiện hành để tiếp tục sử dụng các chức năng hội viên.</p>
+            <ul>
+                <li>Chính sách bảo mật — phiên bản @ViewBag.PrivacyPolicyVersion</li>
+                <li>Điều khoản sử dụng — phiên bản @ViewBag.TermsOfServiceVersion</li>
+            </ul>
+
+            <form asp-action="Accept" method="post" class="admin-form">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+                <div class="form-group">
+                    <label>
+                        <input asp-for="AcceptPrivacyPolicy" type="checkbox" required />
+                        Tôi đã đọc và đồng ý với <a href="/chinh-sach-bao-mat" target="_blank" rel="noopener">Chính sách bảo mật</a>. *
+                    </label>
+                    <span asp-validation-for="AcceptPrivacyPolicy" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input asp-for="AcceptTermsOfService" type="checkbox" required />
+                        Tôi đã đọc và đồng ý với <a href="/dieu-khoan" target="_blank" rel="noopener">Điều khoản sử dụng</a>. *
+                    </label>
+                    <span asp-validation-for="AcceptTermsOfService" class="text-danger"></span>
+                </div>
+                <button type="submit" class="btn">Xác nhận và tiếp tục</button>
+            </form>
+        </div>
+    </div>
+</section>

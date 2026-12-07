@@ -27,3 +27,11 @@ Thumbs.db
 appsettings.json
 appsettings.Development.json
 appsettings.Production.json
+appsettings.Staging.json
+
+# Local uploads and persistent runtime key rings
+wwwroot/uploads/
+
+# SQL Server backups
+backups/
+*.bacpac

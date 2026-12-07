@@ -22,6 +22,9 @@ public class PackagePayment
     public int? PackageId { get; set; }
     public TrainingPackage? Package { get; set; }
 
+    public int? LinkedOrderId { get; set; }
+    public Order? LinkedOrder { get; set; }
+
     [Required]
     [MaxLength(150)]
     public string MemberName { get; set; } = "";

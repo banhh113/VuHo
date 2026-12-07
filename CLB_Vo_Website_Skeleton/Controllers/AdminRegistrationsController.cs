@@ -20,17 +20,20 @@ public class AdminRegistrationsController : Controller
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IEmailService _emailService;
     private readonly INotificationService _notificationService;
+    private readonly IAuditService _auditService;
 
     public AdminRegistrationsController(
         AppDbContext db,
         UserManager<IdentityUser> userManager,
         IEmailService emailService,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        IAuditService auditService)
     {
         _db = db;
         _userManager = userManager;
         _emailService = emailService;
         _notificationService = notificationService;
+        _auditService = auditService;
     }
 
     [HttpGet("")]
@@ -84,16 +87,53 @@ public class AdminRegistrationsController : Controller
     {
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
+
+        int? convertedMemberId = reg.ConvertedMemberId;
+        if (reg.Status == RegistrationStatus.Joined)
+        {
+            if (convertedMemberId.HasValue
+                && !await _db.Members.AnyAsync(member => member.Id == convertedMemberId.Value))
+                convertedMemberId = null;
+
+            if (!convertedMemberId.HasValue)
+            {
+                var email = reg.Email?.Trim();
+                if (string.IsNullOrEmpty(email) || !email.Contains('@'))
+                {
+                    var safePhone = (reg.Phone ?? "").Replace(" ", "").Replace(".", "").Replace("-", "");
+                    email = $"{safePhone}@vuhoclb.vn";
+                }
+
+                var normalizedEmail = email.ToUpperInvariant();
+                var matchingMemberIds = await (
+                    from member in _db.Members.AsNoTracking()
+                    join user in _db.Users.AsNoTracking() on member.UserId equals user.Id
+                    where user.NormalizedEmail == normalizedEmail
+                    select member.Id)
+                    .Take(2)
+                    .ToListAsync();
+
+                if (matchingMemberIds.Count == 1)
+                    convertedMemberId = matchingMemberIds[0];
+            }
+        }
+
+        ViewData["ConvertedMemberId"] = convertedMemberId;
         return View(reg);
     }
 
     [HttpPost("approve-member/{id}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ApproveMember(int id)
+    public async Task<IActionResult> ApproveMember(int id, string? gender)
     {
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
         if (reg.Status == RegistrationStatus.Joined) return BadRequest("Khách hàng này đã được chuyển đổi thành hội viên.");
+        if (gender is not ("Nam" or "Nữ"))
+        {
+            TempData["Error"] = "Vui lòng chọn giới tính Nam hoặc Nữ trước khi tạo tài khoản.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
 
         // Chuẩn hóa email (nếu không có email, tạo email từ SĐT)
         var rawEmail = reg.Email?.Trim();
@@ -126,6 +166,12 @@ public class AdminRegistrationsController : Controller
         {
             FullName = reg.FullName,
             UserId = user.Id,
+            Phone = reg.Phone,
+            DateOfBirth = reg.DateOfBirth,
+            Gender = gender,
+            GuardianName = reg.GuardianName,
+            GuardianPhone = reg.GuardianPhone,
+            JoinDate = TimeHelper.NowVN().Date,
             Category = "Boxing", // Mặc định, HLV sẽ phân lớp sau
             Role = "Võ sinh",
             Description = $"Kinh nghiệm: {reg.Experience ?? "Chưa có"}. Lời nhắn: {reg.Message}",
@@ -134,7 +180,27 @@ public class AdminRegistrationsController : Controller
         _db.Members.Add(newMember);
         await _db.SaveChangesAsync(); // Lưu để lấy newMember.Id
 
+        var registrationConsents = await _db.ConsentRecords
+            .AsNoTracking()
+            .Where(consent => consent.RegistrationId == reg.Id)
+            .ToListAsync();
+        foreach (var consent in registrationConsents)
+        {
+            _db.ConsentRecords.Add(new ConsentRecord
+            {
+                Type = consent.Type,
+                PolicyVersion = consent.PolicyVersion,
+                AcceptedAt = consent.AcceptedAt,
+                AcceptedByName = consent.AcceptedByName,
+                Ip = consent.Ip,
+                UserId = user.Id,
+                MemberId = newMember.Id,
+                TransferredFromConsentRecordId = consent.Id
+            });
+        }
+
         // Cập nhật trạng thái Registration
+        reg.Gender = gender;
         reg.Status = RegistrationStatus.Joined;
         reg.UpdatedAt = TimeHelper.NowVN();
         reg.ConvertedMemberId = newMember.Id; // Lưu lại ID hội viên
@@ -143,6 +209,11 @@ public class AdminRegistrationsController : Controller
         reg.AdminNote += $"\n[{TimeHelper.NowVN():dd/MM/yyyy}] Đã chuyển đổi thành Hội viên. Tài khoản: {email}";
         
         await _db.SaveChangesAsync();
+        await _auditService.LogAsync(
+            "RegistrationApproved",
+            "Registration",
+            reg.Id.ToString(),
+            $"Đã tạo hồ sơ hội viên #{newMember.Id} và chuyển liên kết các bản ghi đồng ý.");
 
         TempData["Success"] = $"Thành công! Đã tạo tài khoản: {email}. Mật khẩu: {defaultPassword}";
 
@@ -236,9 +307,23 @@ public class AdminRegistrationsController : Controller
         var reg = await _db.Registrations.FindAsync(id);
         if (reg == null) return NotFound();
 
-        _db.Registrations.Remove(reg);
+        var hasConsentHistory = await _db.ConsentRecords.AnyAsync(consent => consent.RegistrationId == reg.Id);
+        if (hasConsentHistory)
+        {
+            reg.Status = RegistrationStatus.Archived;
+            reg.UpdatedAt = TimeHelper.NowVN();
+        }
+        else
+        {
+            _db.Registrations.Remove(reg);
+        }
         await _db.SaveChangesAsync();
-        TempData["Success"] = "Đã xóa đăng ký.";
+        await _auditService.LogAsync(
+            hasConsentHistory ? "Archive" : "Delete",
+            "Registration",
+            reg.Id.ToString(),
+            hasConsentHistory ? "Đã lưu trữ đăng ký để bảo toàn lịch sử đồng ý." : "Đã xóa đăng ký không có lịch sử đồng ý.");
+        TempData["Success"] = hasConsentHistory ? "Đã lưu trữ đăng ký để bảo toàn lịch sử đồng ý." : "Đã xóa đăng ký.";
         return RedirectToAction(nameof(Index));
     }
 }

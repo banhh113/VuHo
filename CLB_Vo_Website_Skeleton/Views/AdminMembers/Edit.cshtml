@@ -4,6 +4,7 @@
     Layout = "_AdminLayout";
     var achievements = ViewBag.Achievements as List<CLBVo.Models.TournamentResult> ?? new();
     var tournaments = ViewBag.Tournaments as List<CLBVo.Models.Tournament> ?? new();
+    var consents = ViewBag.Consents as List<CLBVo.Models.ConsentRecord> ?? new();
 }
 
 <div class="admin-page-header">
@@ -58,6 +59,68 @@
             </div>
 
             <div class="form-group">
+                <label asp-for="Phone">Số điện thoại liên hệ</label>
+                <input asp-for="Phone" type="tel" maxlength="20" />
+                <span asp-validation-for="Phone" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="DateOfBirth">Ngày sinh</label>
+                <input asp-for="DateOfBirth" type="date" />
+                <span asp-validation-for="DateOfBirth" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="JoinDate">Ngày gia nhập CLB</label>
+                <input asp-for="JoinDate" type="date" />
+                <span asp-validation-for="JoinDate" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Gender">Giới tính *</label>
+                <select asp-for="Gender" required>
+                    <option value="">-- Chọn giới tính --</option>
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                </select>
+                <span asp-validation-for="Gender" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Address">Địa chỉ</label>
+                <input asp-for="Address" maxlength="300" />
+                <span asp-validation-for="Address" class="text-danger"></span>
+            </div>
+            <fieldset>
+                <legend>Người giám hộ (bắt buộc với hội viên dưới 18 tuổi)</legend>
+                <div class="form-group">
+                    <label asp-for="GuardianName">Họ tên</label>
+                    <input asp-for="GuardianName" maxlength="150" />
+                    <span asp-validation-for="GuardianName" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="GuardianPhone">Số điện thoại</label>
+                    <input asp-for="GuardianPhone" type="tel" maxlength="20" />
+                    <span asp-validation-for="GuardianPhone" class="text-danger"></span>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Liên hệ khẩn cấp</legend>
+                <div class="form-group">
+                    <label asp-for="EmergencyContactName">Họ tên</label>
+                    <input asp-for="EmergencyContactName" maxlength="150" />
+                    <span asp-validation-for="EmergencyContactName" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="EmergencyContactPhone">Số điện thoại</label>
+                    <input asp-for="EmergencyContactPhone" type="tel" maxlength="20" />
+                    <span asp-validation-for="EmergencyContactPhone" class="text-danger"></span>
+                </div>
+            </fieldset>
+            <div class="form-group">
+                <label asp-for="HealthNote">Thông tin sức khỏe (chỉ dành cho nhân sự được phân quyền)</label>
+                <textarea asp-for="HealthNote" rows="3" maxlength="2000"></textarea>
+                <small>Không hiển thị trên hồ sơ công khai, nhật ký ứng dụng hoặc gửi cho trợ lý AI.</small>
+                <span asp-validation-for="HealthNote" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
                 <label asp-for="Description">Mô tả ngắn</label>
                 <textarea asp-for="Description" rows="4"></textarea>
             </div>
@@ -82,6 +145,37 @@
                 <a asp-action="Index" class="btn btn-secondary">Hủy</a>
             </div>
         </form>
+
+        <div style="margin-top:24px">
+            <div class="panel-header">
+                <h2><icon name="shield-check" size="20" /> Lịch sử đồng ý chính sách</h2>
+            </div>
+            @if (consents.Any())
+            {
+                <ul class="panel-list">
+                    @foreach (var consent in consents)
+                    {
+                        var consentName = consent.Type switch
+                        {
+                            CLBVo.Models.ConsentTypes.DataProcessing => "Xử lý dữ liệu",
+                            CLBVo.Models.ConsentTypes.Waiver => "Điều khoản / miễn trừ",
+                            CLBVo.Models.ConsentTypes.Guardian => "Xác nhận người giám hộ",
+                            _ => consent.Type
+                        };
+                        <li>
+                            <div style="flex:1;min-width:0">
+                                <div class="list-title">@consentName</div>
+                                <div class="list-meta">Phiên bản @consent.PolicyVersion • @consent.AcceptedAt.ToString("dd/MM/yyyy HH:mm") • @consent.AcceptedByName</div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="empty-state">Chưa có bản ghi đồng ý được liên kết với hồ sơ này.</p>
+            }
+        </div>
     </div>
 
     <!-- Cột phải: thành tích -->

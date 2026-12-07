@@ -176,6 +176,32 @@ body.admin-body .form-label {
     color: #e2e8f0;
 }
 
+.registration-detail-page .admin-subtitle,
+.registration-detail-page .info-list li,
+.registration-detail-page .form-group label,
+.registration-detail-page .trial-banner-sub {
+    color: #e2e8f0;
+}
+
+.registration-detail-page .info-list li strong {
+    color: #ffd84d;
+}
+
+.registration-detail-page textarea::placeholder {
+    color: #b8c2ce;
+    opacity: 1;
+}
+
+.registration-detail-page .alert-success {
+    color: #c6f6d5;
+}
+
+.registration-detail-page button:disabled,
+.registration-detail-page select:disabled {
+    color: #e2e8f0;
+    opacity: .9;
+}
+
 .validation-summary-valid,
 .alert:empty {
     display: none !important;

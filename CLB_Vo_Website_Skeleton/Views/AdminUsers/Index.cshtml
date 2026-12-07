@@ -1,22 +1,28 @@
 @model List<Microsoft.AspNetCore.Identity.IdentityUser>
 @{
-    ViewData["Title"] = "Quản lý Tài khoản Nhân viên";
+    ViewData["Title"] = "Quản lý tài khoản";
     Layout = "_AdminLayout";
-    
+
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
     var userRoles = ViewBag.UserRoles as Dictionary<string, IList<string>> ?? new Dictionary<string, IList<string>>();
+    var activeGroup = ViewBag.ActiveGroup as string ?? "management";
 }
 
 <div class="admin-page-header">
     <div>
-        <h1><icon name="key-round" size="24" /> Quản lý Tài khoản Nhân viên</h1>
-        <p class="admin-subtitle">Thêm, sửa quyền, xóa, cấp lại mật khẩu cho nhân sự</p>
+        <h1><icon name="key-round" size="24" /> Quản lý tài khoản</h1>
+        <p class="admin-subtitle">Quản lý tài khoản võ sinh và nhân sự</p>
     </div>
     <a asp-action="Create" class="btn btn-primary"><icon name="user-plus" size="16" /> Tạo tài khoản</a>
 </div>
 
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
 @if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
+
+<nav class="filter-tabs" aria-label="Nhóm tài khoản">
+    <a asp-action="Index" asp-route-group="members" class="@(activeGroup == "members" ? "active" : "")">Võ sinh</a>
+    <a asp-action="Index" asp-route-group="management" class="@(activeGroup == "management" ? "active" : "")">Quản lý</a>
+</nav>
 
 <div class="table-responsive">
     <table class="table table-dark table-hover align-middle">
@@ -34,7 +40,7 @@
             {
                 var currentRoles = userRoles.ContainsKey(user.Id) && userRoles[user.Id] != null ? userRoles[user.Id] : new List<string>();
                 var primaryRole = currentRoles.FirstOrDefault() ?? "Chưa có";
-                var roleStr = string.Join(", ", currentRoles.Select(r => CLBVo.Helpers.RoleLabels.Get(r)));
+                var roleStr = string.Join(", ", currentRoles.Where(r => r != "HLV").Select(r => CLBVo.Helpers.RoleLabels.Get(r)));
 
                 <tr>
                     <td><strong>@user.Email</strong></td>
@@ -95,6 +101,16 @@
                                 </button>
                             </form>
 
+                            @if (user.TwoFactorEnabled)
+                            {
+                                <form asp-action="DisableTwoFactor" asp-route-id="@user.Id" method="post" onsubmit="return confirm('Tắt xác thực hai bước cho tài khoản này?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-warning" title="Tắt xác thực hai bước">
+                                        <icon name="shield-off" size="14" />
+                                    </button>
+                                </form>
+                            }
+
                             <!-- Nút Xóa (Delete) -->
                             <form asp-action="Delete" asp-route-id="@user.Id" method="post" onsubmit="return confirm('XÓA VĨNH VIỄN tài khoản này? Hành động không thể hoàn tác!');">
                                 @Html.AntiForgeryToken()
@@ -104,6 +120,12 @@
                             </form>
                         </div>
                     </td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="5" class="text-center py-4">Không có tài khoản trong nhóm này.</td>
                 </tr>
             }
         </tbody>

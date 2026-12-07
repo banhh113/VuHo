@@ -1,4 +1,5 @@
 using CLBVo.Helpers;
+using System.ComponentModel.DataAnnotations;
 
 namespace CLBVo.Models;
 
@@ -18,9 +19,25 @@ public class Registration
     public string RegistrationCode { get; set; } = ""; 
     
     public string FullName { get; set; } = "";
+
     public string Phone { get; set; } = "";
+
     public string? Email { get; set; }
+
     public int? Age { get; set; }
+
+    [DataType(DataType.Date)]
+    public DateTime? DateOfBirth { get; set; }
+
+    [MaxLength(30)]
+    public string? Gender { get; set; }
+
+    [MaxLength(150)]
+    public string? GuardianName { get; set; }
+
+    [MaxLength(20)]
+    public string? GuardianPhone { get; set; }
+
     public string? PreferredTime { get; set; }
     public string? Experience { get; set; }       
     public string? Message { get; set; }

@@ -1,13 +1,16 @@
 using CLBVo.Models;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Data;
 
-public class AppDbContext : IdentityDbContext<IdentityUser>
+public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
 
     public DbSet<Achievement> Achievements => Set<Achievement>();
     public DbSet<ClubInfo> ClubInfos => Set<ClubInfo>();
@@ -49,6 +52,33 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<AttendanceQrState> AttendanceQrStates => Set<AttendanceQrState>();
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+
+    public override int SaveChanges()
+    {
+        EnsureConsentRecordsAreAppendOnly();
+        return base.SaveChanges();
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnsureConsentRecordsAreAppendOnly();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureConsentRecordsAreAppendOnly();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConsentRecordsAreAppendOnly();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -138,6 +168,17 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
             .HasForeignKey(p => p.PackageId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        modelBuilder.Entity<PackagePayment>()
+            .HasOne(p => p.LinkedOrder)
+            .WithOne()
+            .HasForeignKey<PackagePayment>(p => p.LinkedOrderId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<PackagePayment>()
+            .HasIndex(p => p.LinkedOrderId)
+            .IsUnique()
+            .HasFilter("[LinkedOrderId] IS NOT NULL");
+
         modelBuilder.Entity<RolePermission>()
             .HasKey(permission => new { permission.RoleName, permission.PermissionKey });
 
@@ -149,5 +190,32 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
 
         modelBuilder.Entity<AuditLog>()
             .HasIndex(log => log.CreatedAt);
+
+        modelBuilder.Entity<ConsentRecord>()
+            .HasOne(consent => consent.Registration)
+            .WithMany()
+            .HasForeignKey(consent => consent.RegistrationId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<ConsentRecord>()
+            .HasOne(consent => consent.Member)
+            .WithMany()
+            .HasForeignKey(consent => consent.MemberId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<ConsentRecord>()
+            .HasIndex(consent => new { consent.MemberId, consent.ConsentType, consent.PolicyVersion });
+
+        modelBuilder.Entity<ConsentRecord>()
+            .HasIndex(consent => consent.RegistrationId);
+    }
+
+    private void EnsureConsentRecordsAreAppendOnly()
+    {
+        var changedConsent = ChangeTracker.Entries<ConsentRecord>()
+            .FirstOrDefault(entry => entry.State is EntityState.Modified or EntityState.Deleted);
+
+        if (changedConsent != null)
+            throw new InvalidOperationException("ConsentRecord chỉ được thêm mới; không được sửa hoặc xóa.");
     }
 }

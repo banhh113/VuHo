@@ -6,24 +6,32 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using CLBVo.Services;
+using CLBVo.Filters;
 
 namespace CLBVo.Controllers;
 
 [Route("dang-ky")]
+[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
 public class RegistrationController : Controller
 {
     private readonly AppDbContext _db;
     private readonly INotificationService _notificationService;
     private readonly IEmailService _emailService;
+    private readonly IAuditService _auditService;
+    private readonly IConfiguration _configuration;
 
     public RegistrationController(
         AppDbContext db,
         INotificationService notificationService,
-        IEmailService emailService)
+        IEmailService emailService,
+        IAuditService auditService,
+        IConfiguration configuration)
     {
         _db = db;
         _notificationService = notificationService;
         _emailService = emailService;
+        _auditService = auditService;
+        _configuration = configuration;
     }
 
     private const string CaptchaAnswerKey = "RegCaptchaAnswer";
@@ -85,7 +93,11 @@ public class RegistrationController : Controller
             FullName = model.FullName,
             Phone = cleanPhone,
             Email = model.Email,
-            Age = model.Age,
+            Age = CalculateAge(model.DateOfBirth!.Value),
+            DateOfBirth = model.DateOfBirth!.Value.Date,
+            Gender = model.Gender,
+            GuardianName = model.GuardianName,
+            GuardianPhone = CleanPhone(model.GuardianPhone),
             PreferredTime = model.PreferredTime,
             Experience = model.Experience,
             Message = model.Message,
@@ -95,7 +107,46 @@ public class RegistrationController : Controller
         };
 
         _db.Registrations.Add(reg);
+        var acceptedAt = TimeHelper.NowVN();
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var policyVersion = PolicyVersionHelper.GetCurrent(_configuration);
+        _db.ConsentRecords.AddRange(
+            new ConsentRecord
+            {
+                Type = ConsentTypes.DataProcessing,
+                PolicyVersion = policyVersion,
+                Registration = reg,
+                AcceptedAt = acceptedAt,
+                AcceptedByName = reg.FullName,
+                Ip = ipAddress
+            },
+            new ConsentRecord
+            {
+                Type = ConsentTypes.Waiver,
+                PolicyVersion = policyVersion,
+                Registration = reg,
+                AcceptedAt = acceptedAt,
+                AcceptedByName = reg.FullName,
+                Ip = ipAddress
+            });
+        if (model.DateOfBirth!.Value.Date > TimeHelper.NowVN().Date.AddYears(-18))
+        {
+            _db.ConsentRecords.Add(new ConsentRecord
+            {
+                Type = ConsentTypes.Guardian,
+                PolicyVersion = policyVersion,
+                Registration = reg,
+                AcceptedAt = acceptedAt,
+                AcceptedByName = model.GuardianName!.Trim(),
+                Ip = ipAddress
+            });
+        }
         await _db.SaveChangesAsync();
+        await _auditService.LogAsync(
+            "RegistrationSubmitted",
+            "Registration",
+            reg.Id.ToString(),
+            $"Đã ghi nhận đồng ý dữ liệu và điều khoản phiên bản {policyVersion}.");
 
         await _notificationService.NotifyPermissionHoldersAsync(
             "registrations",
@@ -195,5 +246,19 @@ public class RegistrationController : Controller
     {
         var randomPart = Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
         return $"VH-{randomPart}";
+    }
+
+    private static string? CleanPhone(string? phone)
+    {
+        var clean = phone?.Replace(" ", "").Trim();
+        return string.IsNullOrEmpty(clean) ? null : clean;
+    }
+
+    private static int CalculateAge(DateTime dateOfBirth)
+    {
+        var today = TimeHelper.NowVN().Date;
+        var age = today.Year - dateOfBirth.Year;
+        if (dateOfBirth.Date > today.AddYears(-age)) age--;
+        return age;
     }
 }

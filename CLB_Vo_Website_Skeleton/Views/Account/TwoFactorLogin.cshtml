@@ -1,0 +1,51 @@
+@model CLBVo.ViewModels.TwoFactorLoginViewModel
+@{
+    ViewData["Title"] = "Xác thực đăng nhập";
+    ViewData["Robots"] = "noindex, nofollow";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Xác thực đăng nhập - CLB Vũ Hổ</title>
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="login-body">
+    <div class="login-wrapper">
+        <div class="login-box">
+            <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="login-logo img-fluid" loading="eager" />
+            <h2>Xác thực đăng nhập</h2>
+            <p>Nhập mã 6 chữ số từ ứng dụng xác thực hoặc sử dụng một mã khôi phục.</p>
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <form asp-action="LoginWithAuthenticator" method="post">
+                @Html.AntiForgeryToken()
+                <input asp-for="ReturnUrl" type="hidden" />
+                <input asp-for="RememberMe" type="hidden" />
+                <div class="form-group">
+                    <label asp-for="Code">Mã xác thực</label>
+                    <input asp-for="Code" inputmode="numeric" autocomplete="one-time-code" autofocus />
+                    <span asp-validation-for="Code" class="text-danger"></span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Xác thực</button>
+            </form>
+
+            <hr />
+            <p>Nếu không thể truy cập ứng dụng xác thực, nhập một mã khôi phục chưa sử dụng:</p>
+            <form asp-action="LoginWithRecoveryCode" method="post">
+                @Html.AntiForgeryToken()
+                <input asp-for="ReturnUrl" type="hidden" />
+                <div class="form-group">
+                    <label asp-for="Code">Mã khôi phục</label>
+                    <input asp-for="Code" autocomplete="off" />
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-block">Dùng mã khôi phục</button>
+            </form>
+            <a asp-action="Login" class="login-back">Quay lại đăng nhập</a>
+        </div>
+    </div>
+</body>
+</html>

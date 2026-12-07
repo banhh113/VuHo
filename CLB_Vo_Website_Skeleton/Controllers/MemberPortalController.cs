@@ -8,40 +8,113 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
+using CLBVo.Services;
 
 namespace CLBVo.Controllers;
 
 [Authorize]
 [RequireRolePermission("member-portal")]
+[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
 [Route("portal")]
 public class MemberPortalController : Controller
 {
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly IAuditService _auditService;
+    private readonly IConfiguration _configuration;
 
-    public MemberPortalController(AppDbContext db, UserManager<IdentityUser> userManager)
+    public MemberPortalController(
+        AppDbContext db,
+        UserManager<IdentityUser> userManager,
+        IAuditService auditService,
+        IConfiguration configuration)
     {
         _db = db;
         _userManager = userManager;
+        _auditService = auditService;
+        _configuration = configuration;
     }
 
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
         var user = await _userManager.GetUserAsync(User);
-        
-        if (user == null) return Challenge(); 
+
+        if (user == null) return Challenge();
 
         var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
 
-        if (member == null) 
+        if (member == null)
             return NotFound("Không tìm thấy hồ sơ thành viên liên kết với tài khoản này.");
 
         ViewBag.IsHLV = User.IsInRole("HLV");
         ViewBag.AccountEmail = user.Email;
         ViewBag.AccountId = user.Id;
-        
+
         return View(member);
+    }
+
+    [HttpGet("profile")]
+    public async Task<IActionResult> EditProfile()
+    {
+        var member = await GetCurrentMemberAsync();
+        if (member == null) return NotFound();
+        var model = MemberProfileInputModel.FromMember(member);
+        model.AcceptHealthDataProcessing = await _db.ConsentRecords.AnyAsync(consent =>
+            consent.MemberId == member.Id
+            && consent.ConsentType == ConsentTypes.DataProcessing
+            && consent.PolicyVersion == PolicyVersionHelper.GetCurrent(_configuration));
+        return View("EditProfile", model);
+    }
+
+    [HttpPost("profile")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditProfile([Bind(Prefix = "")] MemberProfileInputModel model)
+    {
+        var member = await GetCurrentMemberAsync();
+        if (member == null) return NotFound();
+        if (!ModelState.IsValid) return View("EditProfile", model);
+
+        member.FullName = model.FullName.Trim();
+        member.Phone = CleanPhone(model.Phone);
+        member.DateOfBirth = model.DateOfBirth?.Date;
+        member.Gender = model.Gender;
+        member.Address = model.Address?.Trim();
+        member.GuardianName = model.GuardianName?.Trim();
+        member.GuardianPhone = CleanPhone(model.GuardianPhone);
+        member.EmergencyContactName = model.EmergencyContactName?.Trim();
+        member.EmergencyContactPhone = CleanPhone(model.EmergencyContactPhone);
+        member.HealthNote = string.IsNullOrWhiteSpace(model.HealthNote) ? null : model.HealthNote.Trim();
+
+        var policyVersion = PolicyVersionHelper.GetCurrent(_configuration);
+        var hasCurrentHealthConsent = await _db.ConsentRecords.AnyAsync(consent =>
+            consent.MemberId == member.Id
+            && consent.ConsentType == ConsentTypes.DataProcessing
+            && consent.PolicyVersion == policyVersion);
+        if (!string.IsNullOrWhiteSpace(member.HealthNote) && !hasCurrentHealthConsent)
+        {
+            var userId = _userManager.GetUserId(User);
+            _db.ConsentRecords.Add(new ConsentRecord
+            {
+                MemberId = member.Id,
+                UserId = userId,
+                Type = ConsentTypes.DataProcessing,
+                PolicyVersion = policyVersion,
+                AcceptedAt = TimeHelper.NowVN(),
+                AcceptedByName = member.FullName,
+                Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        await _auditService.LogAsync(
+            "SelfUpdate",
+            "Member",
+            member.Id.ToString(),
+            "Hội viên tự cập nhật hồ sơ cá nhân; không ghi giá trị thông tin sức khỏe vào nhật ký.");
+
+        TempData["Success"] = "Đã cập nhật hồ sơ cá nhân.";
+        return RedirectToAction(nameof(EditProfile));
     }
 
     [HttpGet("my-qr")]
@@ -323,5 +396,18 @@ public class MemberPortalController : Controller
 
         TempData["Success"] = "Đã gửi yêu cầu bảo lưu. Vui lòng chờ Admin duyệt.";
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<Member?> GetCurrentMemberAsync()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return null;
+        return await _db.Members.FirstOrDefaultAsync(member => member.UserId == user.Id);
+    }
+
+    private static string? CleanPhone(string? phone)
+    {
+        var clean = phone?.Replace(" ", "").Trim();
+        return string.IsNullOrEmpty(clean) ? null : clean;
     }
 }

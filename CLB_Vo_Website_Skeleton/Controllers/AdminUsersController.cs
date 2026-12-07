@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace CLBVo.Controllers;
 
@@ -26,17 +27,32 @@ public class AdminUsersController : Controller
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? group = "management")
     {
         var users = await _userManager.Users.ToListAsync();
-        ViewBag.Roles = await _roleManager.Roles.Select(r => r.Name).ToListAsync();
+        ViewBag.Roles = await _roleManager.Roles
+            .Where(role => role.Name == "Admin" || role.Name == "Staff" || role.Name == "Member")
+            .Select(role => role.Name!)
+            .ToListAsync();
 
         var userRoles = new Dictionary<string, IList<string>>();
         foreach (var user in users)
         {
             userRoles[user.Id] = await _userManager.GetRolesAsync(user);
         }
+
+        var activeGroup = group == "members" ? "members" : "management";
+        users = users.Where(user =>
+        {
+            var roles = userRoles[user.Id];
+            if (roles.Contains("HLV")) return false;
+            return activeGroup == "members"
+                ? roles.Contains("Member") && !roles.Contains("Admin") && !roles.Contains("Staff")
+                : roles.Contains("Admin") || roles.Contains("Staff");
+        }).ToList();
+
         ViewBag.UserRoles = userRoles;
+        ViewBag.ActiveGroup = activeGroup;
 
         return View(users);
     }
@@ -44,7 +60,7 @@ public class AdminUsersController : Controller
     [HttpGet("create")]
     public IActionResult Create()
     {
-        ViewBag.Roles = new List<string> { "Staff", "HLV" };
+        ViewBag.Roles = new List<string> { "Staff" };
         return View();
     }
 
@@ -55,14 +71,14 @@ public class AdminUsersController : Controller
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
         {
             ModelState.AddModelError("", "Vui lòng nhập đầy đủ thông tin.");
-            ViewBag.Roles = new List<string> { "Staff", "HLV" };
+            ViewBag.Roles = new List<string> { "Staff" };
             return View();
         }
 
-        if (role != "Staff" && role != "HLV")
+        if (role != "Staff")
         {
-            ModelState.AddModelError("", "Chỉ được tạo tài khoản Quản lý hoặc Huấn luyện viên.");
-            ViewBag.Roles = new List<string> { "Staff", "HLV" };
+            ModelState.AddModelError("", "Tại đây chỉ tạo được tài khoản Quản lý.");
+            ViewBag.Roles = new List<string> { "Staff" };
             return View();
         }
 
@@ -71,6 +87,17 @@ public class AdminUsersController : Controller
 
         if (result.Succeeded)
         {
+            var claimResult = await _userManager.AddClaimAsync(
+                user,
+                new Claim(SecurityClaimTypes.MustChangePassword, "true"));
+            if (!claimResult.Succeeded)
+            {
+                await _userManager.DeleteAsync(user);
+                ModelState.AddModelError("", "Không thể áp dụng yêu cầu đổi mật khẩu lần đầu. Tài khoản chưa được tạo.");
+                ViewBag.Roles = new List<string> { "Staff" };
+                return View();
+            }
+
             await _userManager.AddToRoleAsync(user, role);
             TempData["Success"] = $"Đã tạo tài khoản {email} với quyền {RoleLabels.Get(role)}.";
             return RedirectToAction(nameof(Index));
@@ -80,7 +107,7 @@ public class AdminUsersController : Controller
         {
             ModelState.AddModelError("", error.Description);
         }
-        ViewBag.Roles = new List<string> { "Staff", "HLV" };
+        ViewBag.Roles = new List<string> { "Staff" };
         return View();
     }
 
@@ -98,13 +125,18 @@ public class AdminUsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        if (!await _roleManager.RoleExistsAsync(newRole))
+        if (newRole is not ("Admin" or "Staff" or "Member") || !await _roleManager.RoleExistsAsync(newRole))
         {
             TempData["Error"] = "Quyền không hợp lệ.";
             return RedirectToAction(nameof(Index));
         }
 
         var currentRoles = await _userManager.GetRolesAsync(user);
+        if (currentRoles.Contains("HLV"))
+        {
+            TempData["Error"] = "Tài khoản HLV không được quản lý tại trang này.";
+            return RedirectToAction(nameof(Index));
+        }
 
         if (currentRoles.Contains("Admin") && newRole != "Admin")
         {
@@ -192,6 +224,19 @@ public class AdminUsersController : Controller
 
         if (result.Succeeded)
         {
+            var claims = await _userManager.GetClaimsAsync(user);
+            if (!claims.Any(claim => claim.Type == SecurityClaimTypes.MustChangePassword))
+            {
+                var claimResult = await _userManager.AddClaimAsync(
+                    user,
+                    new Claim(SecurityClaimTypes.MustChangePassword, "true"));
+                if (!claimResult.Succeeded)
+                {
+                    TempData["Error"] = "Mật khẩu đã được đặt lại nhưng không thể bật yêu cầu đổi mật khẩu lần đầu.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+
             await _userManager.UpdateSecurityStampAsync(user);
             await _auditService.LogAsync("ResetPassword", "User", user.Id, "Đặt lại mật khẩu.");
             TempData["Success"] = $"Đã reset mật khẩu cho {user.Email}. Mật khẩu mới là: {defaultPassword}";
@@ -201,6 +246,40 @@ public class AdminUsersController : Controller
             TempData["Error"] = "Lỗi reset mật khẩu: " + string.Join(", ", result.Errors.Select(e => e.Description));
         }
 
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("disable-two-factor/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DisableTwoFactor(string id)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null) return NotFound();
+
+        var currentUserId = _userManager.GetUserId(User);
+        if (id == currentUserId)
+        {
+            TempData["Error"] = "Bạn không thể tắt xác thực hai bước của chính mình tại đây.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!user.TwoFactorEnabled)
+        {
+            TempData["Error"] = "Xác thực hai bước chưa được bật cho tài khoản này.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await _userManager.SetTwoFactorEnabledAsync(user, false);
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = "Không thể tắt xác thực hai bước cho tài khoản.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        await _userManager.ResetAuthenticatorKeyAsync(user);
+        await _userManager.UpdateSecurityStampAsync(user);
+        await _auditService.LogAsync("DisableTwoFactor", "User", user.Id, "Quản trị viên đã tắt xác thực hai bước.");
+        TempData["Success"] = $"Đã tắt xác thực hai bước cho {user.Email}.";
         return RedirectToAction(nameof(Index));
     }
 

@@ -41,13 +41,16 @@
             <div style="background:rgba(255,255,255,0.02); padding:20px; border-radius:10px; border:1px solid var(--border); margin-top:20px; position:relative; z-index:1">
                 <h3 style="color:var(--gold); font-size:1rem; margin-bottom:10px">Thông tin cá nhân</h3>
                 <p style="color:var(--gray); line-height:1.6; margin:0">@(string.IsNullOrEmpty(Model.Description) ? "Chưa có mô tả." : Model.Description)</p>
+                <a asp-controller="MemberPortal" asp-action="EditProfile" class="btn btn-secondary" style="margin-top:14px">
+                    <icon name="pencil" size="16" /> Cập nhật hồ sơ và thông tin liên hệ
+                </a>
             </div>
 
             <div style="background:rgba(255,255,255,0.02); padding:20px; border-radius:10px; border:1px solid var(--border); margin-top:20px; position:relative; z-index:1">
                 <h3 style="color:var(--gold); font-size:1rem; margin-bottom:10px">Thông tin Tài khoản</h3>
                 <ul class="info-list" style="margin:0">
                     <li><strong>Tên đăng nhập (Email):</strong> @ViewBag.AccountEmail</li>
-                    <li><strong>Mã ID:</strong> <code style="font-size:0.8rem;color:#888">@ViewBag.AccountId</code></li>
+                    <li><strong>Mã ID:</strong> <code style="font-size:0.8rem;color:#c2cbd6">@ViewBag.AccountId</code></li>
                     <li><strong>Quyền hạn:</strong> @(isHLV ? "Huấn luyện viên (HLV)" : "Võ sinh (Member)")</li>
                     <li><strong>Trạng thái:</strong> <span style="color:#10b981">Đang hoạt động</span></li>
                 </ul>

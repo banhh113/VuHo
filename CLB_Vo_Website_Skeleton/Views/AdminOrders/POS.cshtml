@@ -55,11 +55,11 @@
                     }
                     else
                     {
-                        <div style="height:100px;background:#222;display:flex;align-items:center;justify-content:center;border-radius:6px;margin-bottom:8px;color:#555">ẢNH</div>
+                        <div style="height:100px;background:#222;display:flex;align-items:center;justify-content:center;border-radius:6px;margin-bottom:8px;color:#b8c2ce">ẢNH</div>
                     }
                     <div style="font-weight:600;font-size:0.85rem;color:#fff;margin-bottom:4px">@p.Name</div>
                     <div style="color:var(--gold);font-weight:700;font-size:0.9rem">@p.Price.ToString("N0") đ</div>
-                    <div style="font-size:0.75rem;color:#888">Tồn: @p.Stock</div>
+                    <div style="font-size:0.75rem;color:#c2cbd6">Tồn: @p.Stock</div>
                 </div>
             }
         </div>
@@ -72,7 +72,7 @@
         </div>
         
         <div class="cart-items" id="cartItems">
-            <p style="text-align:center;color:#666;font-style:italic;margin-top:20px">Chưa có sản phẩm nào.</p>
+            <p style="text-align:center;color:#c2cbd6;font-style:italic;margin-top:20px">Chưa có sản phẩm nào.</p>
         </div>
 
         <div class="cart-footer">
@@ -158,7 +158,7 @@
             const totalEl = document.getElementById('totalAmount');
             
             if (cart.length === 0) {
-                container.innerHTML = '<p style="text-align:center;color:#666;font-style:italic;margin-top:20px">Chưa có sản phẩm nào.</p>';
+                container.innerHTML = '<p style="text-align:center;color:#c2cbd6;font-style:italic;margin-top:20px">Chưa có sản phẩm nào.</p>';
                 totalEl.textContent = '0 đ';
                 return;
             }

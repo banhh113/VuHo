@@ -1,13 +1,13 @@
 @{
-    ViewData["Title"] = "Tạo tài khoản nội bộ";
+    ViewData["Title"] = "Tạo tài khoản quản lý";
     Layout = "_AdminLayout";
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
 }
 
 <div class="admin-page-header">
     <div>
-        <h1><icon name="user-plus" size="24" /> Tạo tài khoản nội bộ</h1>
-        <p class="admin-subtitle">Cấp tài khoản cho Quản lý hoặc Huấn luyện viên</p>
+        <h1><icon name="user-plus" size="24" /> Tạo tài khoản quản lý</h1>
+        <p class="admin-subtitle">Cấp tài khoản cho nhân sự quản lý</p>
     </div>
     <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
 </div>

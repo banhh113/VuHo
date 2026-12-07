@@ -88,6 +88,12 @@
                         }
                     </td>
                     <td>
+                        @if (ViewBag.IsAdmin == true)
+                        {
+                            <a asp-action="Edit" asp-route-id="@payment.Id" class="btn btn-sm btn-outline-warning mb-2">
+                                <icon name="edit" size="14" /> Sửa
+                            </a>
+                        }
                         @if (payment.Status == CLBVo.Models.PackagePaymentStatus.AwaitingReview)
                         {
                             <div class="d-flex flex-column gap-2">
