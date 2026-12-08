@@ -8,6 +8,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Filters;
 
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+public sealed class RequireCurrentPoliciesAttribute : TypeFilterAttribute
+{
+    public RequireCurrentPoliciesAttribute() : base(typeof(RequireCurrentPoliciesFilter)) { }
+}
+
 public class RequireCurrentPoliciesFilter : IAsyncActionFilter
 {
     private readonly AppDbContext _db;
@@ -21,6 +27,14 @@ public class RequireCurrentPoliciesFilter : IAsyncActionFilter
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
+        // Keep this guard as a safety net if the attribute is later added to PolicyController.
+        if (context.HttpContext.Request.Path.StartsWithSegments(
+                "/dong-y-chinh-sach", StringComparison.OrdinalIgnoreCase))
+        {
+            await next();
+            return;
+        }
+
         var user = context.HttpContext.User;
         if (!user.IsInRole("Member"))
         {

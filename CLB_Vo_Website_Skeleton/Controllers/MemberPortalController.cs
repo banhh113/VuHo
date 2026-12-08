@@ -14,7 +14,7 @@ namespace CLBVo.Controllers;
 
 [Authorize]
 [RequireRolePermission("member-portal")]
-[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
+[RequireCurrentPolicies]
 [Route("portal")]
 public class MemberPortalController : Controller
 {

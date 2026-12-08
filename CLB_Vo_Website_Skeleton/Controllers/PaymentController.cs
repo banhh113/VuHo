@@ -12,7 +12,7 @@ namespace CLBVo.Controllers;
 
 [Authorize]
 [RequireRolePermission("member-payments")]
-[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
+[RequireCurrentPolicies]
 [Route("thanh-toan")]
 public class PaymentController : Controller
 {

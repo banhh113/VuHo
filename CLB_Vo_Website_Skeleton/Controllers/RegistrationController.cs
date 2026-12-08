@@ -11,7 +11,7 @@ using CLBVo.Filters;
 namespace CLBVo.Controllers;
 
 [Route("dang-ky")]
-[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
+[RequireCurrentPolicies]
 public class RegistrationController : Controller
 {
     private readonly AppDbContext _db;

@@ -11,7 +11,7 @@ namespace CLBVo.Controllers;
 
 [Authorize]
 [RequireRolePermission("member-feedback")]
-[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
+[RequireCurrentPolicies]
 [Route("portal/feedback")]
 public class MemberFeedbackController : Controller
 {

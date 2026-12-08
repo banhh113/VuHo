@@ -9,7 +9,7 @@ using System.Xml.Linq;
 
 namespace CLBVo.Controllers;
 
-[TypeFilter(typeof(RequireCurrentPoliciesFilter))]
+[RequireCurrentPolicies]
 public class HomeController : Controller
 {
     private readonly AppDbContext _db;
