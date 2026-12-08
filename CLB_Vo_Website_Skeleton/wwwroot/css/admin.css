@@ -176,6 +176,84 @@ body.admin-body .form-label {
     color: #e2e8f0;
 }
 
+body.admin-body .btn-secondary {
+    color: #e2e8f0 !important;
+    border-color: #7c8795 !important;
+}
+
+body.admin-body .admin-table .empty,
+body.admin-body .empty-state,
+body.admin-body .admin-panel .text-muted {
+    color: #cbd5e1 !important;
+}
+
+/* Shared admin copy uses a light gray that stays readable on the charcoal panels. */
+body.admin-body .empty-state,
+body.admin-body .list-meta,
+body.admin-body .form-group small,
+body.admin-body .admin-subtitle,
+body.admin-body .admin-nav-sub .admin-nav-item,
+body.admin-body .admin-nav-item,
+body.admin-body .admin-brand small,
+body.admin-body .topbar-actions a {
+    color: #cbd5e1;
+}
+
+body.admin-body input::placeholder,
+body.admin-body textarea::placeholder,
+body.admin-body .form-control::placeholder {
+    color: #b8c2ce !important;
+    opacity: 1;
+}
+
+body.admin-body :disabled,
+body.admin-body .is-inactive {
+    opacity: .88;
+}
+
+body.admin-body :disabled,
+body.admin-body :disabled::placeholder {
+    color: #c2cbd6;
+    -webkit-text-fill-color: #c2cbd6;
+}
+
+body.admin-body .admin-table,
+body.admin-body .table {
+    color: #e2e8f0;
+}
+
+/* Keep secondary copy and actions readable on the dark member edit panels. */
+.admin-member-edit {
+    color: #e2e8f0;
+}
+
+.admin-member-edit .form-group small,
+.admin-member-edit .list-meta,
+.admin-member-edit .empty-state {
+    color: #c2cbd6;
+}
+
+.admin-member-edit fieldset legend {
+    color: #f8fafc;
+}
+
+.admin-member-edit input::placeholder,
+.admin-member-edit textarea::placeholder {
+    color: #b8c2ce;
+    opacity: 1;
+}
+
+.admin-member-edit .btn:not(.btn-secondary) {
+    background: var(--red);
+    color: #fff;
+}
+
+.admin-member-edit .btn:not(.btn-secondary):hover,
+.admin-member-edit .btn:not(.btn-secondary):focus-visible {
+    background: var(--red-dark);
+    color: #fff;
+}
+
 .registration-detail-page .admin-subtitle,
 .registration-detail-page .info-list li,
 .registration-detail-page .form-group label,

@@ -78,6 +78,17 @@ summary:focus-visible,
     background-color: var(--red-dark) !important;
     border-color: var(--red-dark) !important;
 }
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-info):not([class*="outline-"]) {
+    background-color: var(--red);
+    border: 1px solid var(--red);
+    color: #fff;
+}
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-info):not([class*="outline-"]):hover,
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-info):not([class*="outline-"]):focus-visible {
+    background-color: var(--red-dark);
+    border-color: var(--red-dark);
+    color: #fff;
+}
 .btn-secondary {
     background-color: transparent !important;
     border-color: var(--border) !important;
@@ -100,6 +111,47 @@ summary:focus-visible,
 }
 .form-control::placeholder {
     color: var(--gray-dark) !important;
+}
+
+.password-field {
+    position: relative;
+    width: 100%;
+}
+.password-field > input[type="password"],
+.password-field > input[type="text"] {
+    padding-right: 52px !important;
+}
+.password-toggle {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    right: 8px;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    min-height: 36px !important;
+    padding: 6px;
+    place-items: center;
+    transform: translateY(-50%);
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #cbd5e1;
+    cursor: pointer;
+}
+.password-toggle:hover,
+.password-toggle:focus-visible {
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+}
+.password-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 /* Bảng */

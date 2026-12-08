@@ -56,35 +56,8 @@ public class AIChatController : ControllerBase
         {
             return Ok(new { reply = aiReply });
         }
-
-        var lowerMsg = msg.ToLowerInvariant();
-
-        if (lowerMsg.Contains("boxing") || lowerMsg.Contains("đấm"))
-        {
-            return Ok(new { reply = "Boxing (Quyền Anh) tại CLB Vũ Hổ tập trung vào kỹ thuật ra đòn tay, né tránh và di chuyển linh hoạt. Rất tốt cho việc rèn luyện thể lực và phản xạ." });
-        }
-        if (lowerMsg.Contains("kickboxing") || lowerMsg.Contains("đá"))
-        {
-            return Ok(new { reply = "Kickboxing là sự kết hợp giữa đấm bốc và đá. Bộ môn này giúp phát triển toàn diện cơ thể, đặc biệt là sức mạnh của chân và sự dẻo dai." });
-        }
-        if (lowerMsg.Contains("đăng ký") || lowerMsg.Contains("tập thử"))
-        {
-            return Ok(new { reply = "Bạn có thể đăng ký tư vấn hoặc tập thử tại /dang-ky. CLB sẽ liên hệ theo thông tin bạn cung cấp." });
-        }
-        if (lowerMsg.Contains("địa chỉ") || lowerMsg.Contains("ở đâu"))
-        {
-            return Ok(new { reply = "Bạn xem địa chỉ và bản đồ các cơ sở mới nhất tại mục Liên hệ trên trang chủ nhé." });
-        }
-        if (lowerMsg.Contains("giờ") || lowerMsg.Contains("lịch"))
-        {
-            return Ok(new { reply = "Bạn xem lịch tập và giờ hoạt động mới nhất trên trang chủ nhé." });
-        }
-        if (lowerMsg.Contains("học phí") || lowerMsg.Contains("giá"))
-        {
-            return Ok(new { reply = "Bạn xem các gói tập và học phí hiện tại tại /goi-tap nhé." });
-        }
-
-        return Ok(new { reply = "Xin chào! Tôi là trợ lý ảo của CLB Vũ Hổ. Tôi có thể giúp bạn tìm hiểu về các bộ môn Boxing/Kickboxing, địa chỉ, lịch tập hoặc hướng dẫn đăng ký tập thử. Bạn cần hỏi gì ạ?" });
+        var localReply = await _aiService.GetLocalReplyAsync(msg, HttpContext.RequestAborted);
+        return Ok(new { reply = localReply });
     }
 
     public class ChatRequest

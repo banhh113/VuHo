@@ -9,7 +9,7 @@
         <h1><icon name="image" size="24" /> Quản lý thư viện ảnh</h1>
         <p class="admin-subtitle">Hình ảnh hoạt động, giải đấu của CLB Vũ Hổ</p>
     </div>
-    <a asp-action="Create" class="btn">+ Thêm ảnh</a>
+    <a asp-action="Create" class="btn btn-primary">+ Thêm ảnh</a>
 </div>
 
 @if (TempData["Success"] != null)
@@ -23,7 +23,7 @@
         <p style="color:#c2cbd6;font-style:italic;margin-bottom:20px">
             Chưa có ảnh nào trong thư viện.
         </p>
-        <a asp-action="Create" class="btn">+ Thêm ảnh đầu tiên</a>
+        <a asp-action="Create" class="btn btn-primary">+ Thêm ảnh đầu tiên</a>
     </div>
 }
 else

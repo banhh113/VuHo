@@ -2053,3 +2053,177 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    ALTER TABLE [OrderItems] DROP CONSTRAINT [FK_OrderItems_Products_ProductId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    ALTER TABLE [Orders] DROP CONSTRAINT [FK_Orders_Members_MemberId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    ALTER TABLE [PauseRequests] DROP CONSTRAINT [FK_PauseRequests_Members_MemberId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    DECLARE @var9 nvarchar(max);
+    SELECT @var9 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[PauseRequests]') AND [c].[name] = N'MemberId');
+    IF @var9 IS NOT NULL EXEC(N'ALTER TABLE [PauseRequests] DROP CONSTRAINT ' + @var9 + ';');
+    ALTER TABLE [PauseRequests] ALTER COLUMN [MemberId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    DECLARE @var10 nvarchar(max);
+    SELECT @var10 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[OrderItems]') AND [c].[name] = N'ProductId');
+    IF @var10 IS NOT NULL EXEC(N'ALTER TABLE [OrderItems] DROP CONSTRAINT ' + @var10 + ';');
+    ALTER TABLE [OrderItems] ALTER COLUMN [ProductId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    ALTER TABLE [OrderItems] ADD CONSTRAINT [FK_OrderItems_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [Products] ([Id]) ON DELETE SET NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    ALTER TABLE [Orders] ADD CONSTRAINT [FK_Orders_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]) ON DELETE SET NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    ALTER TABLE [PauseRequests] ADD CONSTRAINT [FK_PauseRequests_Members_MemberId] FOREIGN KEY ([MemberId]) REFERENCES [Members] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    DROP TRIGGER [TR_ConsentRecords_AppendOnly];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    EXEC(N'CREATE TRIGGER [TR_ConsentRecords_AppendOnly]
+    ON [ConsentRecords]
+    AFTER UPDATE, DELETE
+    AS
+    BEGIN
+        SET NOCOUNT ON;
+
+        IF EXISTS (
+            SELECT 1
+            FROM deleted AS d
+            LEFT JOIN inserted AS i ON i.Id = d.Id
+            WHERE i.Id IS NULL)
+        BEGIN
+            ;THROW 51000, N''Consent records are append-only and cannot be deleted.'', 1;
+        END;
+
+        IF SESSION_CONTEXT(N''CLBVo.RetentionConsentAnonymization'') = 1
+           AND UPDATE(MemberId)
+           AND NOT EXISTS (
+               SELECT 1
+               FROM deleted AS d
+               INNER JOIN inserted AS i ON i.Id = d.Id
+               WHERE d.MemberId IS NULL
+                  OR i.MemberId IS NOT NULL
+                  OR EXISTS (
+                      SELECT i.ConsentType, i.PolicyVersion, i.AcceptedAt, i.AcceptedByName,
+                             i.Ip, i.UserId, i.RegistrationId, i.TransferredFromConsentRecordId
+                      EXCEPT
+                      SELECT d.ConsentType, d.PolicyVersion, d.AcceptedAt, d.AcceptedByName,
+                             d.Ip, d.UserId, d.RegistrationId, d.TransferredFromConsentRecordId))
+            RETURN;
+
+        ;THROW 51000, N''Consent records are append-only; only retention anonymization may unlink a member.'', 1;
+    END;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207130000_AddRetentionCleanupRelations'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207130000_AddRetentionCleanupRelations', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207140000_AddUserActivityTracking'
+)
+BEGIN
+    CREATE TABLE [UserActivities] (
+        [UserId] nvarchar(450) NOT NULL,
+        [LastLoginAt] datetime2 NOT NULL,
+        [InactivityAlertSentAt] datetime2 NULL,
+        CONSTRAINT [PK_UserActivities] PRIMARY KEY ([UserId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207140000_AddUserActivityTracking'
+)
+BEGIN
+    INSERT INTO [UserActivities] ([UserId], [LastLoginAt])
+    SELECT [Id], DATEADD(hour, 7, SYSUTCDATETIME())
+    FROM [AspNetUsers];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207140000_AddUserActivityTracking'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207140000_AddUserActivityTracking', N'10.0.12');
+END;
+
+COMMIT;
+GO
+

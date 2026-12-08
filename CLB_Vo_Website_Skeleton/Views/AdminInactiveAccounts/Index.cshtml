@@ -1,0 +1,43 @@
+@model IReadOnlyList<CLBVo.ViewModels.InactiveAccountViewModel>
+@{
+    ViewData["Title"] = "Tài khoản không hoạt động lâu";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="users" size="24" /> Tài khoản không hoạt động lâu</h1>
+        <p class="admin-subtitle">Các tài khoản đã hơn 3 tháng chưa đăng nhập · Tổng: @Model.Count</p>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Tài khoản</th>
+                <th>Vai trò</th>
+                <th>Lần đăng nhập gần nhất</th>
+                <th>Thời gian không đăng nhập</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="4" class="empty">Hiện không có tài khoản nào quá 3 tháng chưa đăng nhập.</td></tr>
+            }
+            else
+            {
+                @foreach (var account in Model)
+                {
+                    <tr>
+                        <td>@account.Email</td>
+                        <td>@account.RoleNames</td>
+                        <td>@account.LastLoginAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="status-badge status-archived">@account.InactiveDays ngày</span></td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

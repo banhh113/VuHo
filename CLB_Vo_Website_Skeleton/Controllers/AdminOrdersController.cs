@@ -83,6 +83,11 @@ public class AdminOrdersController : Controller
             .Include(item => item.Items)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (order == null) return NotFound();
+        if (order.Items.Any(item => !item.ProductId.HasValue))
+        {
+            TempData["Error"] = "Đơn hàng có sản phẩm đã hết thời hạn lưu trong thùng rác nên không thể chỉnh sửa danh sách sản phẩm.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
 
         var model = new AdminOrderEditViewModel
         {
@@ -94,7 +99,7 @@ public class AdminOrdersController : Controller
             Items = order.Items.Select(item => new AdminOrderItemEditViewModel
             {
                 Id = item.Id,
-                ProductId = item.ProductId,
+                ProductId = item.ProductId ?? 0,
                 ProductName = item.ProductName,
                 UnitPrice = item.UnitPrice,
                 Quantity = item.Quantity
@@ -148,11 +153,16 @@ public class AdminOrdersController : Controller
             .Include(item => item.Items)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (order == null) return NotFound();
+        if (order.Items.Any(item => !item.ProductId.HasValue))
+        {
+            TempData["Error"] = "Đơn hàng có sản phẩm đã hết thời hạn lưu trong thùng rác nên không thể chỉnh sửa danh sách sản phẩm.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
 
         if (!ModelState.IsValid)
         {
             model.IsCancelled = order.Status == OrderStatus.Cancelled;
-            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            await PopulateOrderEditOptionsAsync(model, order.Items.Where(item => item.ProductId.HasValue).Select(item => item.ProductId!.Value));
             return View(model);
         }
 
@@ -163,12 +173,13 @@ public class AdminOrdersController : Controller
         {
             ModelState.AddModelError(nameof(model.Items), "Tổng số lượng một sản phẩm vượt quá giới hạn.");
             model.IsCancelled = order.Status == OrderStatus.Cancelled;
-            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            await PopulateOrderEditOptionsAsync(model, order.Items.Where(item => item.ProductId.HasValue).Select(item => item.ProductId!.Value));
             return View(model);
         }
 
         var oldQuantities = order.Items
-            .GroupBy(item => item.ProductId)
+            .Where(item => item.ProductId.HasValue)
+            .GroupBy(item => item.ProductId!.Value)
             .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Quantity));
 
         decimal totalAmount;
@@ -182,7 +193,7 @@ public class AdminOrdersController : Controller
         {
             ModelState.AddModelError(nameof(model.Items), "Tổng tiền đơn hàng vượt quá giới hạn.");
             model.IsCancelled = order.Status == OrderStatus.Cancelled;
-            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            await PopulateOrderEditOptionsAsync(model, order.Items.Where(item => item.ProductId.HasValue).Select(item => item.ProductId!.Value));
             return View(model);
         }
 
@@ -190,7 +201,7 @@ public class AdminOrdersController : Controller
         {
             ModelState.AddModelError(nameof(model.Items), "Tổng tiền đơn hàng vượt quá giới hạn.");
             model.IsCancelled = order.Status == OrderStatus.Cancelled;
-            await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+            await PopulateOrderEditOptionsAsync(model, order.Items.Where(item => item.ProductId.HasValue).Select(item => item.ProductId!.Value));
             return View(model);
         }
 
@@ -216,7 +227,7 @@ public class AdminOrdersController : Controller
                         ModelState.AddModelError(nameof(model.Items),
                             $"Sản phẩm '{product.Name}' không đủ tồn kho cho số lượng mới.");
                         model.IsCancelled = false;
-                        await PopulateOrderEditOptionsAsync(model, order.Items.Select(item => item.ProductId));
+                        await PopulateOrderEditOptionsAsync(model, order.Items.Where(item => item.ProductId.HasValue).Select(item => item.ProductId!.Value));
                         return View(model);
                     }
 

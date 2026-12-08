@@ -51,6 +51,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     public DbSet<PackagePayment> PackagePayments => Set<PackagePayment>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<UserActivity> UserActivities => Set<UserActivity>();
     public DbSet<AttendanceQrState> AttendanceQrStates => Set<AttendanceQrState>();
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
 
@@ -107,7 +108,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             .HasOne(o => o.Member)
             .WithMany()
             .HasForeignKey(o => o.MemberId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<OrderItem>()
             .HasOne(oi => oi.Order)
@@ -119,7 +120,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             .HasOne(oi => oi.Product)
             .WithMany()
             .HasForeignKey(oi => oi.ProductId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         // CẤU HÌNH GÓI TẬP
         modelBuilder.Entity<MemberSubscription>()

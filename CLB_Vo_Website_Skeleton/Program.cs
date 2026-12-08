@@ -99,6 +99,7 @@ builder.Services.AddSignalR();
 
 // BACKGROUND SERVICE
 builder.Services.AddHostedService<NotificationBackgroundService>();
+builder.Services.AddHostedService<RetentionCleanupBackgroundService>();
 
 // SESSION — dùng cho CAPTCHA
 builder.Services.AddSession(options =>
@@ -166,6 +167,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/account/login";
     options.LogoutPath = "/account/logout";
     options.AccessDeniedPath = "/account/access-denied";
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.SlidingExpiration = true;
 });
 
 var app = builder.Build();

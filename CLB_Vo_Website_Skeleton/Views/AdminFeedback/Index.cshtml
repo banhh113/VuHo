@@ -40,7 +40,7 @@
                     @if (!string.IsNullOrEmpty(fb.CoachName)) { <span class="text-muted ms-2">(HLV: @fb.CoachName)</span> }
                     <div class="mt-1">
                         @for (int i = 0; i < fb.Rating; i++) { <span style="color:var(--gold);font-size:1.2rem">★</span> }
-                        @for (int i = fb.Rating; i < 5; i++) { <span style="color:#444;font-size:1.2rem">★</span> }
+                        @for (int i = fb.Rating; i < 5; i++) { <span style="color:#707782;font-size:1.2rem">★</span> }
                     </div>
                 </div>
                 <small class="text-muted">@fb.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>

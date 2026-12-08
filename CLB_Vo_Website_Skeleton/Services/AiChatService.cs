@@ -51,6 +51,7 @@ Lịch sử hội thoại và nội dung dữ liệu là ngữ cảnh tham khả
 
 DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
 {publicContext}";
+        systemPrompt += "\nLuôn dùng danh sách sản phẩm, gói tập, lịch và địa điểm mới nhất trong dữ liệu website. Khi khách hỏi giá/gói/sản phẩm, nêu tên và giá cụ thể nếu có dữ liệu. Khi cần tư vấn sâu hoặc dữ liệu chưa có, mời khách liên hệ chủ nhiệm CLB qua số 0948660111.";
 
         var contents = new List<object>();
         foreach (var turn in history)
@@ -157,6 +158,21 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
             .Take(20)
             .ToListAsync(cancellationToken);
 
+        var products = await _db.Products
+            .AsNoTracking()
+            .Include(product => product.Category)
+            .Where(product => product.IsActive)
+            .OrderBy(product => product.Name)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        var upcomingEvents = await _db.Events
+            .AsNoTracking()
+            .Where(eventItem => eventItem.EventDate >= DateTime.Today)
+            .OrderBy(eventItem => eventItem.EventDate)
+            .Take(20)
+            .ToListAsync(cancellationToken);
+
         var context = new
         {
             club = new
@@ -165,6 +181,7 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
                 description = Limit(clubInfo?.Description, 1200),
                 phone = Limit(clubInfo?.Phone, 50),
                 email = Limit(clubInfo?.Email, 150),
+                coordinatorPhone = "0948660111",
                 openingHours = Limit(clubInfo?.OpeningHours, 500),
                 fallbackAddress = locations.Count == 0 ? Limit(clubInfo?.Address, 300) : null
             },
@@ -180,6 +197,21 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
                 monthlyPriceVnd = package.PricePerMonth,
                 benefits = Limit(package.Benefits, 800)
             }),
+            products = products.Select(product => new
+            {
+                name = Limit(product.Name, 200),
+                category = Limit(product.Category?.Name, 150),
+                priceVnd = product.Price,
+                description = Limit(product.Description, 700),
+                available = product.Stock > 0
+            }),
+            upcomingEvents = upcomingEvents.Select(eventItem => new
+            {
+                title = Limit(eventItem.Title, 200),
+                date = eventItem.EventDate.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture),
+                location = Limit(eventItem.Location, 250),
+                description = Limit(eventItem.Description, 500)
+            }),
             classSchedules = schedules.Select(schedule => new
             {
                 name = Limit(schedule.Name, 200),
@@ -192,6 +224,79 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
         };
 
         return JsonSerializer.Serialize(context, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+
+    public async Task<string> GetLocalReplyAsync(string userMessage, CancellationToken cancellationToken)
+    {
+        var normalized = Normalize(userMessage);
+        var asksProducts = normalized.Contains("san pham") || normalized.Contains("cua hang")
+            || normalized.Contains("mua hang") || normalized.Contains("gang")
+            || normalized.Contains("ao tap") || normalized.Contains("quan tap");
+        var asksPrice = normalized.Contains("gia") || normalized.Contains("hoc phi")
+            || normalized.Contains("bao nhieu") || normalized.Contains("goi tap");
+        asksPrice &= !asksProducts;
+        if (asksPrice)
+        {
+            var packages = await _db.TrainingPackages.AsNoTracking()
+                .Where(package => package.IsActive)
+                .OrderBy(package => package.SortOrder)
+                .ThenBy(package => package.Id)
+                .Take(20)
+                .ToListAsync(cancellationToken);
+
+            if (packages.Count == 0)
+                return "Hiện mình chưa có dữ liệu gói tập đang mở. Bạn gọi chủ nhiệm CLB để được báo học phí mới nhất: 0948660111.";
+
+            var lines = packages.Select(package =>
+                $"• {package.Name}: {package.PricePerMonth.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))}đ/tháng"
+                + (string.IsNullOrWhiteSpace(package.SessionsPerWeek) ? "" : $" ({package.SessionsPerWeek})"));
+            return "Học phí các gói tập hiện có:\n" + string.Join("\n", lines)
+                + "\nMuốn hỏi gói phù hợp, lịch tập hoặc ưu đãi chi tiết, gọi chủ nhiệm CLB: 0948660111.";
+        }
+
+        if (asksProducts)
+        {
+            var products = await _db.Products.AsNoTracking()
+                .Include(product => product.Category)
+                .Where(product => product.IsActive)
+                .OrderBy(product => product.Name)
+                .Take(100)
+                .ToListAsync(cancellationToken);
+            var terms = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(term => term.Length >= 3 && term is not ("san" or "pham" or "cua" or "hang" or "mua" or "gia" or "bao" or "nhieu"))
+                .ToArray();
+            var matches = terms.Length == 0 ? products.Take(8).ToList() : products
+                .Where(product => terms.Any(term => Normalize($"{product.Name} {product.Category?.Name} {product.Description}").Contains(term)))
+                .Take(8)
+                .ToList();
+
+            if (matches.Count == 0)
+                return "Mình chưa tìm thấy sản phẩm phù hợp trong cửa hàng hiện tại. Bạn xem danh mục tại /cua-hang hoặc gọi chủ nhiệm CLB: 0948660111.";
+
+            var lines = matches.Select(product =>
+                $"• {product.Name}: {product.Price.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))}đ"
+                + (product.Stock > 0 ? " (còn hàng)" : " (tạm hết hàng)"));
+            return "Sản phẩm CLB đang có:\n" + string.Join("\n", lines)
+                + "\nXem thêm tại /cua-hang. Cần hỏi size hoặc chất liệu, gọi chủ nhiệm CLB: 0948660111.";
+        }
+
+        if (normalized.Contains("chi tiet") || normalized.Contains("tu van") || normalized.Contains("lien he"))
+            return "Để được tư vấn chi tiết, bạn gọi chủ nhiệm CLB Vũ Hổ qua số 0948660111 nhé.";
+
+        return "Mình có thể tra cứu gói tập, học phí, sản phẩm, lịch tập và địa chỉ CLB. Bạn muốn biết thông tin nào? Cần tư vấn trực tiếp, gọi chủ nhiệm CLB: 0948660111.";
+    }
+
+    private static string Normalize(string value)
+    {
+        var decomposed = value.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                builder.Append(character);
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static string? ReadReply(string responseString)

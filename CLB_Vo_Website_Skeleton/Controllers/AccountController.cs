@@ -1,6 +1,9 @@
 using CLBVo.ViewModels;
 using CLBVo.Services;
 using CLBVo.Helpers;
+using CLBVo.Data;
+using CLBVo.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -16,17 +19,20 @@ public class AccountController : Controller
     private readonly UserManager<IdentityUser> _users;
     private readonly IEmailService _emailService;
     private readonly IConfiguration _configuration;
+    private readonly AppDbContext _db;
 
     public AccountController(
         SignInManager<IdentityUser> signIn,
         UserManager<IdentityUser> users,
         IEmailService emailService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        AppDbContext db)
     {
         _signIn = signIn;
         _users = users;
         _emailService = emailService;
         _configuration = configuration;
+        _db = db;
     }
 
     [HttpGet("/account/login")]
@@ -349,6 +355,16 @@ public class AccountController : Controller
 
     private async Task<IActionResult> CompleteSuccessfulSignInAsync(IdentityUser user, string? returnUrl)
     {
+        var activity = await _db.UserActivities.FindAsync(user.Id);
+        if (activity == null)
+        {
+            activity = new UserActivity { UserId = user.Id };
+            _db.UserActivities.Add(activity);
+        }
+        activity.LastLoginAt = TimeHelper.NowVN();
+        activity.InactivityAlertSentAt = null;
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+
         var claims = await _users.GetClaimsAsync(user);
         var shouldRefresh = false;
         if (await _users.IsInRoleAsync(user, "Admin")

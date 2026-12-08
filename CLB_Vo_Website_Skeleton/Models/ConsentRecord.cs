@@ -50,7 +50,7 @@ public class ConsentRecord : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (RegistrationId.HasValue == MemberId.HasValue)
-            yield return new ValidationResult("Mỗi bản ghi đồng ý phải liên kết với đúng một đăng ký hoặc hội viên.");
+        if (RegistrationId.HasValue && MemberId.HasValue)
+            yield return new ValidationResult("Bản ghi đồng ý không thể liên kết đồng thời với đăng ký và hội viên.");
     }
 }

@@ -60,8 +60,8 @@ public static class OrderStatusService
         if (status == OrderStatus.Cancelled)
         {
             var quantitiesByProduct = await db.OrderItems
-                .Where(item => item.OrderId == orderId)
-                .GroupBy(item => item.ProductId)
+                .Where(item => item.OrderId == orderId && item.ProductId.HasValue)
+                .GroupBy(item => item.ProductId!.Value)
                 .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => (long)item.Quantity) })
                 .ToListAsync();
 

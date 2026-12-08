@@ -10,7 +10,7 @@ public class OrderItem
     public int OrderId { get; set; }
     public Order? Order { get; set; }
 
-    public int ProductId { get; set; }
+    public int? ProductId { get; set; }
     public Product? Product { get; set; }
 
     // Lưu lại tên và giá tại thời điểm bán (phòng trường hợp sau này đổi giá)
