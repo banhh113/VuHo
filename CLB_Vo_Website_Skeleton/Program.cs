@@ -237,6 +237,21 @@ if (args.Contains("--migrate-uploads-to-cloudinary", StringComparer.OrdinalIgnor
     return;
 }
 
+// Keep the deployed database schema in sync before seeders or requests query newer columns.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseMigration");
+    var pendingMigrations = await db.Database.GetPendingMigrationsAsync();
+    var pendingMigrationList = pendingMigrations.ToList();
+    if (pendingMigrationList.Count > 0)
+    {
+        logger.LogInformation("Applying {Count} pending database migrations: {Migrations}",
+            pendingMigrationList.Count, string.Join(", ", pendingMigrationList));
+        await db.Database.MigrateAsync();
+    }
+}
+
 // SEED TRAINING PACKAGES (Từ hình ảnh Poster)
 try
 {
