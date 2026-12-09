@@ -93,6 +93,22 @@
                 else if (Model.Status == CLBVo.Models.PackagePaymentStatus.Confirmed)
                 {
                     <h3 class="text-success">Thanh toán đã được xác nhận</h3>
+                    <form asp-action="RequestRefund" asp-route-id="@Model.Id" method="post" class="mt-3">
+                        @Html.AntiForgeryToken()
+                        <label for="refundReason" class="form-label">Nếu không còn nhu cầu, nhập lý do yêu cầu hoàn tiền</label>
+                        <textarea id="refundReason" name="reason" class="form-control" maxlength="500" minlength="5" required></textarea>
+                        <button type="submit" class="btn btn-outline-warning mt-2" onclick="return confirm('Gửi yêu cầu để CLB xem xét hoàn tiền?')">Yêu cầu hoàn tiền</button>
+                    </form>
+                }
+                else if (Model.Status == CLBVo.Models.PackagePaymentStatus.RefundRequested)
+                {
+                    <h3 class="text-warning">Đang chờ xử lý yêu cầu hoàn tiền</h3>
+                    <p>@Model.RefundReason</p>
+                }
+                else if (Model.Status == CLBVo.Models.PackagePaymentStatus.Refunded)
+                {
+                    <h3 class="text-info">Yêu cầu hoàn tiền đã được duyệt</h3>
+                    <p>Gói tập liên quan đã được hủy. Vui lòng kiểm tra tài khoản nhận tiền theo phương thức CLB đã hoàn.</p>
                 }
                 else
                 {

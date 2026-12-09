@@ -1,0 +1,731 @@
+
+@{
+    ViewData["Title"] = "Trợ lý AI quản trị";
+    Layout = "_AdminLayout";
+}
+
+<style>
+    .vh-ai-page {
+        color: #f5f5f5;
+        --vh-red: #c51f32;
+        --vh-red-dark: #941729;
+        --vh-gold: #e6b84a;
+        --vh-border: rgba(255,255,255,.09);
+    }
+
+    .vh-ai-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+    }
+
+    .vh-ai-heading h1 {
+        font-size: clamp(24px, 3vw, 32px);
+        font-weight: 900;
+        margin: 0 0 7px;
+        color: #fff;
+    }
+
+    .vh-ai-heading p {
+        color: #a5a5a5;
+        margin: 0;
+    }
+
+    .vh-ai-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 1px solid rgba(230,184,74,.25);
+        border-radius: 30px;
+        background: rgba(230,184,74,.07);
+        color: var(--vh-gold);
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .vh-ai-status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #43c982;
+        box-shadow: 0 0 10px rgba(67,201,130,.7);
+    }
+
+    .vh-ai-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 270px;
+        gap: 18px;
+        align-items: start;
+    }
+
+    .vh-ai-main,
+    .vh-ai-side {
+        background: #111214;
+        border: 1px solid var(--vh-border);
+        border-radius: 17px;
+        overflow: hidden;
+    }
+
+    .vh-ai-top {
+        padding: 19px 22px;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        border-bottom: 1px solid var(--vh-border);
+        background: linear-gradient(110deg, #191a1d, #111214);
+    }
+
+    .vh-ai-logo {
+        width: 45px;
+        height: 45px;
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(145deg, #d12a3e, #741323);
+        color: #fff;
+        font-weight: 900;
+        font-size: 15px;
+        box-shadow: 0 6px 20px rgba(197,31,50,.22);
+    }
+
+    .vh-ai-top h2 {
+        font-size: 15px;
+        font-weight: 900;
+        margin: 0 0 4px;
+        color: #fff;
+    }
+
+    .vh-ai-top p {
+        color: #929292;
+        font-size: 12px;
+        margin: 0;
+    }
+
+    .vh-ai-top-label {
+        margin-left: auto;
+        color: var(--vh-gold);
+        font-size: 11px;
+        font-weight: 800;
+        border: 1px solid rgba(230,184,74,.22);
+        padding: 6px 10px;
+        border-radius: 20px;
+    }
+
+    .vh-ai-chat {
+        height: min(58vh, 590px);
+        min-height: 390px;
+        overflow-y: auto;
+        padding: 23px;
+        display: flex;
+        flex-direction: column;
+        gap: 17px;
+        background:
+            radial-gradient(circle at 50% 0%, rgba(197,31,50,.045), transparent 42%),
+            #101113;
+    }
+
+    .vh-ai-message {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        max-width: 88%;
+        animation: vhAiAppear .2s ease;
+    }
+
+    .vh-ai-message.user {
+        align-self: flex-end;
+        flex-direction: row-reverse;
+    }
+
+    .vh-ai-avatar {
+        width: 31px;
+        height: 31px;
+        flex: 0 0 31px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        font-weight: 900;
+        color: white;
+        background: #292a2e;
+        border: 1px solid #414247;
+    }
+
+    .vh-ai-message.assistant .vh-ai-avatar {
+        background: linear-gradient(145deg, #c51f32, #751526);
+        border-color: #b5283b;
+    }
+
+    .vh-ai-message.user .vh-ai-avatar {
+        color: #171717;
+        background: var(--vh-gold);
+        border-color: var(--vh-gold);
+    }
+
+    .vh-ai-bubble {
+        padding: 13px 16px;
+        border-radius: 4px 15px 15px 15px;
+        background: #1c1d20;
+        border: 1px solid #303136;
+        color: #e9e9e9;
+        font-size: 13px;
+        line-height: 1.75;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .vh-ai-message.user .vh-ai-bubble {
+        border-radius: 15px 4px 15px 15px;
+        background: linear-gradient(135deg, #9e1b2d, #711323);
+        border-color: rgba(255,255,255,.09);
+        color: white;
+    }
+
+    .vh-ai-bubble.error {
+        border-color: rgba(220,70,70,.4);
+        color: #ffb2b2;
+    }
+
+    .vh-ai-input-area {
+        padding: 18px 20px 15px;
+        background: #151619;
+        border-top: 1px solid var(--vh-border);
+    }
+
+    .vh-ai-input-wrap {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        padding: 9px;
+        border: 1px solid #3a3b40;
+        border-radius: 13px;
+        background: #0d0e10;
+        transition: border-color .2s, box-shadow .2s;
+    }
+
+    .vh-ai-input-wrap:focus-within {
+        border-color: var(--vh-red);
+        box-shadow: 0 0 0 3px rgba(197,31,50,.1);
+    }
+
+    .vh-ai-input-wrap textarea {
+        flex: 1;
+        resize: none;
+        min-height: 43px;
+        max-height: 130px;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: white;
+        padding: 10px 8px;
+        font-size: 13px;
+    }
+
+    .vh-ai-input-wrap textarea::placeholder {
+        color: #777;
+    }
+
+    .vh-ai-send {
+        width: 43px;
+        height: 43px;
+        flex: 0 0 43px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #d52b40, #94182a);
+        color: white;
+        transition: .2s;
+    }
+
+    .vh-ai-send:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(197,31,50,.25);
+    }
+
+    .vh-ai-send:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    .vh-ai-send svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .vh-ai-input-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 9px;
+        color: #777;
+        font-size: 11px;
+    }
+
+    .vh-ai-status-text {
+        color: var(--vh-gold);
+    }
+
+    .vh-ai-side {
+        padding: 19px;
+    }
+
+    .vh-ai-side h3 {
+        font-size: 13px;
+        font-weight: 900;
+        color: #fff;
+        margin: 0 0 15px;
+    }
+
+    .vh-ai-prompt {
+        width: 100%;
+        text-align: left;
+        display: block;
+        padding: 12px;
+        margin-bottom: 9px;
+        border-radius: 10px;
+        border: 1px solid #303136;
+        background: #191a1d;
+        color: #c8c8c8;
+        font-size: 12px;
+        line-height: 1.5;
+        transition: .2s;
+    }
+
+    .vh-ai-prompt:hover {
+        border-color: var(--vh-red);
+        color: #fff;
+        background: rgba(197,31,50,.09);
+        transform: translateX(2px);
+    }
+
+    .vh-ai-side-note {
+        margin-top: 20px;
+        padding: 13px;
+        border-radius: 10px;
+        background: rgba(230,184,74,.07);
+        border: 1px solid rgba(230,184,74,.2);
+        color: #c9b477;
+        font-size: 11px;
+        line-height: 1.7;
+    }
+
+    .vh-ai-clear {
+        width: 100%;
+        margin-top: 14px;
+        border: 1px solid #44454a;
+        background: transparent;
+        color: #aaa;
+        padding: 9px;
+        border-radius: 9px;
+        font-size: 11px;
+        transition: .2s;
+    }
+
+    .vh-ai-clear:hover {
+        border-color: var(--vh-red);
+        color: #fff;
+    }
+
+    .vh-ai-typing {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 14px;
+    }
+
+    .vh-ai-typing span {
+        width: 6px;
+        height: 6px;
+        background: var(--vh-gold);
+        border-radius: 50%;
+        animation: vhAiTyping 1s infinite;
+    }
+
+    .vh-ai-typing span:nth-child(2) { animation-delay: .15s; }
+    .vh-ai-typing span:nth-child(3) { animation-delay: .3s; }
+
+    @@keyframes vhAiTyping {
+        0%, 60%, 100% { transform: translateY(0); opacity: .45; }
+        30% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    @@keyframes vhAiAppear {
+        from { opacity: 0; transform: translateY(5px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @@media (max-width: 1000px) {
+        .vh-ai-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .vh-ai-side {
+            order: 2;
+        }
+    }
+
+    @@media (max-width: 600px) {
+        .vh-ai-chat {
+            height: 52vh;
+            min-height: 320px;
+            padding: 15px;
+        }
+
+        .vh-ai-message {
+            max-width: 96%;
+        }
+
+        .vh-ai-top {
+            padding: 14px;
+        }
+
+        .vh-ai-top-label {
+            display: none;
+        }
+    }
+</style>
+
+<div class="vh-ai-page">
+
+    <div class="vh-ai-heading">
+        <div>
+            <h1><icon name="bot" size="27" /> Trợ lý AI quản trị</h1>
+            <p>Trung tâm hỗ trợ phân tích và quản lý hoạt động CLB Vũ Hổ.</p>
+        </div>
+
+        <div class="vh-ai-status">
+            <span class="vh-ai-status-dot"></span>
+            TRỢ LÝ QUẢN TRỊ
+        </div>
+    </div>
+
+    <div class="vh-ai-shell">
+
+        <section class="vh-ai-main">
+
+            <div class="vh-ai-top">
+                <div class="vh-ai-logo">VH</div>
+
+                <div>
+                    <h2>VŨ HỔ AI ASSISTANT</h2>
+                    <p>Trợ lý dữ liệu và vận hành CLB</p>
+                </div>
+
+                <span class="vh-ai-top-label">ADMIN ONLY</span>
+            </div>
+
+            <div id="chatHistory"
+                 class="vh-ai-chat"
+                 aria-live="polite"
+                 aria-label="Lịch sử trò chuyện">
+            </div>
+
+            <div class="vh-ai-input-area">
+                <form id="assistantForm" asp-controller="AdminAiAssistant" asp-action="Ask" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="vh-ai-input-wrap">
+                        <textarea id="question"
+                                  name="question"
+                                  maxlength="500"
+                                  rows="1"
+                                  required
+                                  placeholder="Nhập câu hỏi cho trợ lý AI..."></textarea>
+
+                        <button id="sendQuestion"
+                                class="vh-ai-send"
+                                type="submit"
+                                aria-label="Gửi câu hỏi">
+                            <svg viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m22 2-7 20-4-9-9-4Z" />
+                                <path d="M22 2 11 13" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="vh-ai-input-meta">
+                        <span id="assistantStatus" class="vh-ai-status-text" role="status">
+                            Sẵn sàng hỗ trợ
+                        </span>
+                        <span><span id="charCount">0</span>/500 ký tự · Enter để gửi</span>
+                    </div>
+                </form>
+            </div>
+
+        </section>
+
+        <aside class="vh-ai-side">
+
+            <h3><icon name="lightbulb" size="17" /> CÂU HỎI GỢI Ý</h3>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Tổng doanh thu tháng này của CLB là bao nhiêu?">
+                Tổng doanh thu tháng này?
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Phân tích các khoản thu và chi của CLB.">
+                Phân tích tình hình thu chi
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Có bao nhiêu hội viên mới trong tháng này?">
+                Thống kê hội viên mới
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Những sản phẩm nào đang bán chạy nhất?">
+                Sản phẩm bán chạy
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Kiểm tra các sản phẩm sắp hết hàng.">
+                Kiểm tra hàng sắp hết
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Hãy tóm tắt tình hình hoạt động của CLB.">
+                Tổng kết hoạt động CLB
+            </button>
+
+            <div class="vh-ai-side-note">
+                <strong>NGUYÊN TẮC HOẠT ĐỘNG</strong><br />
+                AI sử dụng dữ liệu được hệ thống cho phép truy vấn. Trợ lý không tự ý sửa dữ liệu, không thực hiện giao dịch và không chạy SQL tùy ý.
+            </div>
+
+            <button type="button" id="clearHistory" class="vh-ai-clear">
+                <icon name="trash-2" size="14" /> Xóa lịch sử trò chuyện
+            </button>
+
+        </aside>
+
+    </div>
+</div>
+
+<script>
+(() => {
+    const storageKey = "admin-ai-chat-v1";
+
+    const historyBox = document.getElementById("chatHistory");
+    const form = document.getElementById("assistantForm");
+    const input = document.getElementById("question");
+    const sendButton = document.getElementById("sendQuestion");
+    const status = document.getElementById("assistantStatus");
+    const charCount = document.getElementById("charCount");
+    const clearButton = document.getElementById("clearHistory");
+
+    const tokenInput = form.querySelector('input[name="__RequestVerificationToken"]');
+    const token = tokenInput ? tokenInput.value : "";
+
+    let turns = [];
+
+    try {
+        turns = JSON.parse(sessionStorage.getItem(storageKey) || "[]")
+            .filter(item =>
+                item &&
+                (item.role === "user" || item.role === "assistant") &&
+                typeof item.text === "string"
+            )
+            .slice(-20);
+    } catch {
+        turns = [];
+    }
+
+    function scrollBottom() {
+        historyBox.scrollTop = historyBox.scrollHeight;
+    }
+
+    function drawMessage(role, text, isError = false) {
+        const message = document.createElement("div");
+        message.className = "vh-ai-message " + role;
+
+        const avatar = document.createElement("div");
+        avatar.className = "vh-ai-avatar";
+        avatar.textContent = role === "user" ? "BẠN" : "AI";
+
+        const bubble = document.createElement("div");
+        bubble.className = "vh-ai-bubble" + (isError ? " error" : "");
+        bubble.textContent = text;
+
+        message.append(avatar, bubble);
+        historyBox.appendChild(message);
+
+        scrollBottom();
+        return message;
+    }
+
+    function drawTyping() {
+        const message = document.createElement("div");
+        message.className = "vh-ai-message assistant";
+        message.id = "aiTyping";
+
+        const avatar = document.createElement("div");
+        avatar.className = "vh-ai-avatar";
+        avatar.textContent = "AI";
+
+        const bubble = document.createElement("div");
+        bubble.className = "vh-ai-bubble";
+
+        const dots = document.createElement("div");
+        dots.className = "vh-ai-typing";
+
+        for (let i = 0; i < 3; i++) {
+            const dot = document.createElement("span");
+            dots.appendChild(dot);
+        }
+
+        bubble.appendChild(dots);
+        message.append(avatar, bubble);
+        historyBox.appendChild(message);
+
+        scrollBottom();
+    }
+
+    function removeTyping() {
+        document.getElementById("aiTyping")?.remove();
+    }
+
+    function saveHistory() {
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify(turns.slice(-20)));
+        } catch {
+            status.textContent = "Không thể lưu lịch sử trên trình duyệt.";
+        }
+    }
+
+    function renderHistory() {
+        historyBox.replaceChildren();
+
+        if (turns.length === 0) {
+            drawMessage(
+                "assistant",
+                "Xin chào Admin! Tôi là trợ lý AI của CLB Vũ Hổ. Tôi có thể hỗ trợ thống kê doanh thu, thu chi, hội viên, sản phẩm, tồn kho và tổng hợp hoạt động của CLB."
+            );
+            return;
+        }
+
+        turns.forEach(item => drawMessage(item.role, item.text));
+    }
+
+    async function sendQuestion(question) {
+        question = question.trim();
+
+        if (!question || question.length > 500 || sendButton.disabled) {
+            return;
+        }
+
+        const previousHistory = turns.slice(-8);
+
+        drawMessage("user", question);
+
+        input.value = "";
+        charCount.textContent = "0";
+        input.style.height = "43px";
+
+        sendButton.disabled = true;
+        status.textContent = "AI đang phân tích dữ liệu...";
+        drawTyping();
+
+        try {
+            const response = await fetch(form.action, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                    "RequestVerificationToken": token
+                },
+                body: new URLSearchParams({
+                    question: question,
+                    historyJson: JSON.stringify(previousHistory)
+                })
+            });
+
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(result.error || "Không thể nhận câu trả lời từ AI.");
+            }
+
+            if (!result.reply || typeof result.reply !== "string") {
+                throw new Error("AI chưa trả về nội dung hợp lệ.");
+            }
+
+            removeTyping();
+            drawMessage("assistant", result.reply);
+
+            turns.push(
+                { role: "user", text: question },
+                { role: "assistant", text: result.reply }
+            );
+
+            turns = turns.slice(-20);
+            saveHistory();
+
+            status.textContent = "Đã trả lời";
+        }
+        catch (error) {
+            removeTyping();
+
+            drawMessage(
+                "assistant",
+                error.message || "Trợ lý đang gặp sự cố. Vui lòng thử lại sau.",
+                true
+            );
+
+            status.textContent = "Có lỗi khi gửi câu hỏi.";
+        }
+        finally {
+            sendButton.disabled = false;
+            input.focus();
+        }
+    }
+
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        sendQuestion(input.value);
+    });
+
+    input.addEventListener("input", () => {
+        charCount.textContent = input.value.length;
+        input.style.height = "43px";
+        input.style.height = Math.min(input.scrollHeight, 130) + "px";
+    });
+
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+    });
+
+    document.querySelectorAll(".vh-ai-prompt").forEach(button => {
+        button.addEventListener("click", () => {
+            const question = button.dataset.question || "";
+            input.value = question;
+            charCount.textContent = question.length;
+            form.requestSubmit();
+        });
+    });
+
+    clearButton.addEventListener("click", () => {
+        turns = [];
+
+        try {
+            sessionStorage.removeItem(storageKey);
+        } catch {
+            // Không làm gián đoạn giao diện nếu trình duyệt chặn sessionStorage.
+        }
+
+        renderHistory();
+        status.textContent = "Đã xóa lịch sử trò chuyện.";
+    });
+
+    renderHistory();
+})();
+</script>

@@ -81,7 +81,7 @@ public class AdminFeedbackController : Controller
     public async Task<IActionResult> Progress()
     {
         var members = await _db.Members
-            .Where(m => m.Role != "HLV") // Chỉ lấy võ sinh
+            .Where(m => m.Category != "HLV" && m.Category != "Trợ giảng") // Chỉ lấy võ sinh
             .OrderBy(m => m.FullName)
             .ToListAsync();
         return View(members);

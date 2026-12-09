@@ -18,7 +18,7 @@ public static class DbSeeder
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
 
         // 1. Seed Roles
-        string[] roles = { "Admin", "Staff", "HLV", "Member" };
+        string[] roles = { "Admin", "Staff", "Member" };
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -27,16 +27,21 @@ public static class DbSeeder
 
         foreach (var roleName in roles.Where(roleName => roleName != "Admin"))
         {
-            if (await context.RolePermissions.AnyAsync(permission => permission.RoleName == roleName))
-                continue;
-
             var defaultPermissions = RolePermissionCatalog.DefaultPermissionsFor(roleName);
-            context.RolePermissions.AddRange(RolePermissionCatalog.All.Select(permission => new RolePermission
+            var configuredKeys = await context.RolePermissions
+                .Where(permission => permission.RoleName == roleName)
+                .Select(permission => permission.PermissionKey)
+                .ToListAsync();
+            var missingPermissions = RolePermissionCatalog.All
+                .Where(permission => !configuredKeys.Contains(permission.Key, StringComparer.Ordinal))
+                .Select(permission => new RolePermission
             {
                 RoleName = roleName,
                 PermissionKey = permission.Key,
                 IsEnabled = defaultPermissions.Contains(permission.Key, StringComparer.Ordinal)
-            }));
+            })
+                .ToList();
+            context.RolePermissions.AddRange(missingPermissions);
         }
         await context.SaveChangesAsync();
 
@@ -131,6 +136,28 @@ public static class DbSeeder
                 new Product { CategoryId = cat1.Id, Name = "Găng Boxing Everlast", Price = 850000, Stock = 10, IsActive = true, Description = "Găng tập luyện chính hãng." },
                 new Product { CategoryId = cat2.Id, Name = "Áo thun CLB Vũ Hổ", Price = 200000, Stock = 50, IsActive = true, Description = "Áo cotton thoáng mát." }
             );
+            await context.SaveChangesAsync();
+        }
+
+        var productsWithoutOpeningMovement = await context.Products
+            .Where(product => !context.InventoryMovements.Any(movement => movement.ProductId == product.Id
+                && movement.Type == InventoryMovementType.Opening))
+            .ToListAsync();
+        if (productsWithoutOpeningMovement.Count > 0)
+        {
+            context.InventoryMovements.AddRange(productsWithoutOpeningMovement
+                .Select(product => new InventoryMovement
+                {
+                    ProductId = product.Id,
+                    ProductName = product.Name,
+                    Type = InventoryMovementType.Opening,
+                    QuantityDelta = product.Stock,
+                    QuantityBefore = 0,
+                    QuantityAfter = product.Stock,
+                    Reason = "Số tồn ban đầu khi khởi tạo dữ liệu cửa hàng.",
+                    ReferenceKey = $"seed:opening:{product.Id}",
+                    CreatedAt = DateTime.UtcNow
+                }));
             await context.SaveChangesAsync();
         }
     }

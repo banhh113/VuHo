@@ -72,8 +72,25 @@ public class AdminProductsController : Controller
             model.ImageUrl = await _cloudinary.UploadAsync(imageFile, "clb-vo/products");
         }
 
+        await using var transaction = await _db.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         _db.Products.Add(model);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        _db.InventoryMovements.Add(new InventoryMovement
+        {
+            ProductId = model.Id,
+            ProductName = model.Name,
+            Type = InventoryMovementType.Opening,
+            QuantityDelta = model.Stock,
+            QuantityBefore = 0,
+            QuantityAfter = model.Stock,
+            Reason = "Số tồn ban đầu khi tạo sản phẩm.",
+            ReferenceKey = $"product:create:{model.Id}",
+            CreatedByUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+            CreatedByName = User.Identity?.Name,
+            CreatedAt = TimeHelper.NowVN()
+        });
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
         await _auditService.LogAsync("Create", "Product", model.Id.ToString(), "Tạo sản phẩm.");
         TempData["Success"] = "Đã thêm sản phẩm.";
         return RedirectToAction(nameof(Index));
@@ -105,9 +122,10 @@ public class AdminProductsController : Controller
         if (existing == null) return NotFound();
 
         existing.Name = model.Name;
+        existing.UnitName = model.UnitName.Trim();
+        existing.MinimumStock = model.MinimumStock;
         existing.CategoryId = model.CategoryId;
         existing.Price = model.Price;
-        existing.Stock = model.Stock;
         existing.Description = model.Description;
         existing.IsActive = model.IsActive;
 

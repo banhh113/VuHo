@@ -18,14 +18,19 @@ public class ShopController : Controller
     private readonly CartService _cart;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IAuditService _auditService;
+    private readonly DiscountService _discounts;
+    private readonly InventoryLedgerService _inventory;
 
     public ShopController(
-        AppDbContext db, CartService cart, UserManager<IdentityUser> userManager, IAuditService auditService)
+        AppDbContext db, CartService cart, UserManager<IdentityUser> userManager, IAuditService auditService,
+        DiscountService discounts, InventoryLedgerService inventory)
     {
         _db = db;
         _cart = cart;
         _userManager = userManager;
         _auditService = auditService;
+        _discounts = discounts;
+        _inventory = inventory;
     }
 
     [HttpGet("")]
@@ -184,6 +189,41 @@ public class ShopController : Controller
         return View(cart);
     }
 
+    [HttpPost("kiem-tra-ma-giam-gia")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> QuoteDiscount(string? code)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Unauthorized(new { error = "Vui lòng đăng nhập lại." });
+
+        var cart = _cart.GetCart();
+        var quantities = cart.GroupBy(item => item.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Quantity));
+        var productIds = quantities.Keys.ToArray();
+        var products = await _db.Products.AsNoTracking()
+            .Where(product => productIds.Contains(product.Id) && product.IsActive)
+            .ToDictionaryAsync(product => product.Id, HttpContext.RequestAborted);
+        if (products.Count != productIds.Length || quantities.Values.Any(quantity => quantity <= 0 || quantity > int.MaxValue))
+            return BadRequest(new { error = "Giỏ hàng đã thay đổi. Hãy tải lại giỏ hàng." });
+
+        decimal subtotal;
+        try
+        {
+            subtotal = quantities.Aggregate(0m, (sum, pair) =>
+                checked(sum + checked(products[pair.Key].Price * (int)pair.Value)));
+        }
+        catch (OverflowException)
+        {
+            return BadRequest(new { error = "Tổng tiền vượt giới hạn." });
+        }
+
+        var quote = await _discounts.QuoteAsync(code, subtotal, userId, HttpContext.RequestAborted);
+        return quote.IsValid
+            ? Json(new { discount = quote.DiscountAmount, total = quote.FinalAmount, code = quote.Code })
+            : BadRequest(new { error = quote.Error });
+    }
+
 [HttpPost("dat-hang")]
 [Authorize]
 [ValidateAntiForgeryToken]
@@ -200,7 +240,7 @@ public async Task<IActionResult> PlaceOrder([Bind(Prefix = "")] CheckoutInputMod
 
     var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
 
-    using var transaction = await _db.Database.BeginTransactionAsync();
+    await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
     try
     {
         var order = new Order
@@ -211,8 +251,12 @@ public async Task<IActionResult> PlaceOrder([Bind(Prefix = "")] CheckoutInputMod
             PaymentMethod = input.PaymentMethod,
             Note = input.Note,
             TotalAmount = 0,
+            SubtotalAmount = 0,
+            DiscountAmount = 0,
             Items = new List<OrderItem>()
         };
+        var stockChanges = new List<(Product Product, int Before, int After)>();
+        _db.Orders.Add(order);
 
         decimal total = 0;
 
@@ -235,7 +279,9 @@ public async Task<IActionResult> PlaceOrder([Bind(Prefix = "")] CheckoutInputMod
                 throw new Exception($"Sản phẩm '{product.Name}' chỉ còn {product.Stock} trong kho.");
 
             // Trừ kho
+            var stockBefore = product.Stock;
             product.Stock -= item.Quantity;
+            stockChanges.Add((product, stockBefore, product.Stock));
 
             order.Items.Add(new OrderItem
             {
@@ -248,8 +294,27 @@ public async Task<IActionResult> PlaceOrder([Bind(Prefix = "")] CheckoutInputMod
             total += (product.Price * item.Quantity);
         }
 
+        order.SubtotalAmount = total;
         order.TotalAmount = total;
-        _db.Orders.Add(order);
+        var discount = await _discounts.ReserveAsync(
+            input.DiscountCode, order, member?.Id, user.Id, HttpContext.RequestAborted);
+        if (!discount.IsValid)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = discount.Error;
+            return RedirectToAction(nameof(Checkout));
+        }
+
+        await _db.SaveChangesAsync();
+        _db.InventoryMovements.AddRange(stockChanges.Select(change => _inventory.CreateMovement(
+            change.Product,
+            InventoryMovementType.Outbound,
+            change.Before,
+            change.After,
+            $"Đặt hàng web #{order.Id}",
+            $"order:{order.Id}:sale:product:{change.Product.Id}",
+            user.Id,
+            user.Email ?? user.UserName)));
         await _db.SaveChangesAsync();
         
         await transaction.CommitAsync();

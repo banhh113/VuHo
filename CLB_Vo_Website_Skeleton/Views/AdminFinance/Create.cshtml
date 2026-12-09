@@ -1,0 +1,294 @@
+
+@model CLBVo.ViewModels.FinancialEntryInputModel
+
+@{
+    ViewData["Title"] = "Tạo đề xuất chi phí";
+    Layout = "_AdminLayout";
+}
+
+<style>
+    .vf-create-page {
+        color: #eee;
+        max-width: 900px;
+    }
+
+    .vf-create-header {
+        margin-bottom: 22px;
+    }
+
+    .vf-create-header h1 {
+        font-size: 27px;
+        font-weight: 900;
+        color: white;
+        margin-bottom: 7px;
+    }
+
+    .vf-create-header p {
+        color: #999;
+        font-size: 13px;
+    }
+
+    .vf-create-card {
+        background: #141517;
+        border: 1px solid rgba(255,255,255,.09);
+        border-radius: 15px;
+        padding: 25px;
+    }
+
+    .vf-create-section {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 17px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+
+    .vf-create-icon {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        border-radius: 11px;
+        background: rgba(197,31,50,.13);
+        color: #ed596a;
+    }
+
+    .vf-create-section h2 {
+        font-size: 15px;
+        font-weight: 900;
+        margin: 0 0 4px;
+    }
+
+    .vf-create-section p {
+        color: #888;
+        font-size: 11px;
+        margin: 0;
+    }
+
+    .vf-create-page label {
+        color: #c9c9c9;
+        font-size: 12px;
+        font-weight: 800;
+        margin-bottom: 8px;
+    }
+
+    .vf-create-page .form-control,
+    .vf-create-page .form-select {
+        min-height: 44px;
+        background: #0d0e10;
+        border: 1px solid #38393e;
+        color: white;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+
+    .vf-create-page textarea.form-control {
+        min-height: 110px;
+    }
+
+    .vf-create-page .form-control:focus,
+    .vf-create-page .form-select:focus {
+        border-color: #c51f32;
+        box-shadow: 0 0 0 3px rgba(197,31,50,.1);
+    }
+
+    .vf-create-page .form-text {
+        color: #777;
+        font-size: 11px;
+    }
+
+    .vf-create-notice {
+        padding: 13px 15px;
+        border-radius: 10px;
+        background: rgba(230,184,74,.07);
+        border: 1px solid rgba(230,184,74,.2);
+        color: #d9c17e;
+        font-size: 12px;
+        line-height: 1.7;
+        margin-bottom: 20px;
+    }
+
+    .vf-create-actions {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 20px;
+        border-top: 1px solid rgba(255,255,255,.08);
+        margin-top: 22px;
+    }
+
+    .vf-create-submit {
+        min-height: 43px;
+        padding: 10px 20px;
+        border-radius: 8px;
+        border: 1px solid #c51f32;
+        background: linear-gradient(135deg, #d52b40, #8d1628);
+        color: white;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .vf-create-submit:hover {
+        background: #b31c30;
+        color: white;
+    }
+
+    @@media(max-width:600px) {
+        .vf-create-card {
+            padding: 16px;
+        }
+
+        .vf-create-actions {
+            flex-direction: column-reverse;
+        }
+
+        .vf-create-actions a,
+        .vf-create-actions button {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="vf-create-page">
+
+    <div class="vf-create-header">
+        <h1><icon name="file-plus" size="25" /> Tạo đề xuất chi phí</h1>
+        <p>Ghi nhận chi phí hoạt động và gửi Admin phê duyệt.</p>
+    </div>
+
+    <form asp-action="Create"
+          method="post"
+          enctype="multipart/form-data"
+          class="vf-create-card">
+
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="ModelOnly"
+             class="alert alert-danger"
+             role="alert"></div>
+
+        <div class="vf-create-section">
+            <div class="vf-create-icon">
+                <icon name="receipt" size="21" />
+            </div>
+
+            <div>
+                <h2>Thông tin khoản chi</h2>
+                <p>Nhập đầy đủ thông tin giao dịch.</p>
+            </div>
+        </div>
+
+        <input type="hidden" asp-for="Type" value="Expense" />
+
+        @if (!User.IsInRole("Admin"))
+        {
+            <div class="vf-create-notice">
+                <strong>QUY TRÌNH PHÊ DUYỆT</strong><br />
+                Sau khi gửi, khoản chi sẽ ở trạng thái chờ duyệt.
+                Admin sẽ kiểm tra và duyệt hoặc từ chối đề xuất.
+            </div>
+        }
+        else
+        {
+            <div class="vf-create-notice">
+                Bạn đang đăng nhập bằng tài khoản Admin.
+                Khoản chi do Admin tạo sẽ được ghi nhận ở trạng thái đã duyệt.
+            </div>
+        }
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label asp-for="Category">Danh mục chi phí</label>
+
+                <select asp-for="Category" class="form-select">
+                    <option value="">-- Chọn danh mục --</option>
+                    <option value="Thuê mặt bằng">Thuê mặt bằng</option>
+                    <option value="Điện nước">Điện nước</option>
+                    <option value="Lương">Lương nhân viên</option>
+                    <option value="Thiết bị võ thuật">Thiết bị võ thuật</option>
+                    <option value="Bảo trì">Bảo trì</option>
+                    <option value="Quảng cáo">Quảng cáo</option>
+                    <option value="Khác">Chi phí khác</option>
+                </select>
+
+                <span asp-validation-for="Category" class="text-danger small"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="OccurredAt">Ngày phát sinh</label>
+
+                <input asp-for="OccurredAt"
+                       type="datetime-local"
+                       class="form-control"
+                       value="@Model.OccurredAt.ToString("yyyy-MM-ddTHH:mm")" />
+
+                <span asp-validation-for="OccurredAt" class="text-danger small"></span>
+            </div>
+
+            <div class="col-12">
+                <label asp-for="Title">Tên khoản chi</label>
+
+                <input asp-for="Title"
+                       class="form-control"
+                       maxlength="500"
+                       placeholder="Ví dụ: Thanh toán tiền điện tháng 12..." />
+
+                <span asp-validation-for="Title" class="text-danger small"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="Amount">Số tiền (VNĐ)</label>
+
+                <input asp-for="Amount"
+                       class="form-control"
+                       type="number"
+                       min="1"
+                       step="1"
+                       placeholder="Nhập số tiền..." />
+
+                <span asp-validation-for="Amount" class="text-danger small"></span>
+            </div>
+
+            <div class="col-12">
+                <label asp-for="Description">Mô tả chi tiết</label>
+
+                <textarea asp-for="Description"
+                          class="form-control"
+                          maxlength="2000"
+                          placeholder="Ghi chú lý do chi, nội dung mua hàng, người nhận..."></textarea>
+
+                <span asp-validation-for="Description" class="text-danger small"></span>
+            </div>
+
+            <div class="col-12">
+                <label for="receiptFile">Ảnh hóa đơn / chứng từ</label>
+
+                <input id="receiptFile"
+                       name="receiptFile"
+                       type="file"
+                       class="form-control"
+                       accept="image/jpeg,image/png,image/webp" />
+
+                <div class="form-text">
+                    Chấp nhận JPG, PNG hoặc WEBP. Dung lượng tối đa 5 MB.
+                </div>
+            </div>
+
+        </div>
+
+        <div class="vf-create-actions">
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                <icon name="arrow-left" size="15" /> Quay lại
+            </a>
+
+            <button type="submit" class="vf-create-submit">
+                <icon name="send" size="15" /> Gửi đề xuất chi
+            </button>
+        </div>
+
+    </form>
+
+</div>

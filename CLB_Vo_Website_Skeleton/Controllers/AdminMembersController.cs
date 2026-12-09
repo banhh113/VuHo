@@ -94,7 +94,7 @@ public class AdminMembersController : Controller
                 if (result.Succeeded)
                 {
                     userCreated = true;
-                    string roleName = (member.Category == "HLV" || member.Category == "Trợ giảng") ? "HLV" : "Member";
+                    string roleName = (member.Category == "HLV" || member.Category == "Trợ giảng") ? "Staff" : "Member";
                     await _userManager.AddToRoleAsync(newUser, roleName);
 
                     member.UserId = newUser.Id;
@@ -389,46 +389,249 @@ public class AdminMembersController : Controller
         return View(requests);
     }
 
+    [HttpGet("transfer-requests")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> TransferRequests()
+    {
+        var requests = await _db.SubscriptionTransferRequests
+            .AsNoTracking()
+            .Include(request => request.Subscription)
+                .ThenInclude(subscription => subscription!.Package)
+            .Include(request => request.FromMember)
+            .Include(request => request.ToMember)
+            .OrderByDescending(request => request.CreatedAt)
+            .ToListAsync(HttpContext.RequestAborted);
+        return View(requests);
+    }
+
+    [HttpPost("approve-transfer/{id:long}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveTransfer(long id, string? adminNote)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var request = await _db.SubscriptionTransferRequests
+            .Include(item => item.Subscription)
+            .Include(item => item.FromMember)
+            .Include(item => item.ToMember)
+            .FirstOrDefaultAsync(item => item.Id == id, HttpContext.RequestAborted);
+        if (request == null) return NotFound();
+        if (request.Status != SubscriptionTransferStatus.Pending
+            || request.Subscription == null
+            || request.FromMember == null
+            || request.ToMember == null
+            || request.Subscription.MemberId != request.FromMemberId
+            || request.Subscription.Status != SubscriptionStatus.Active
+            || request.Subscription.EndDate < TimeHelper.NowVN().Date
+            || request.Subscription.RemainingSessions <= 0)
+        {
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Yêu cầu hoặc gói tập đã thay đổi, không còn đủ điều kiện chuyển nhượng.";
+            return RedirectToAction(nameof(TransferRequests));
+        }
+
+        var hasPendingPause = await _db.PauseRequests.AnyAsync(item =>
+            item.MemberSubscriptionId == request.SubscriptionId && item.Status == PauseStatus.Pending,
+            HttpContext.RequestAborted);
+        var recipient = request.ToMember.UserId == null
+            ? null
+            : await _userManager.FindByIdAsync(request.ToMember.UserId);
+        if (hasPendingPause || recipient == null || !await _userManager.IsInRoleAsync(recipient, "Member"))
+        {
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Gói đang có yêu cầu bảo lưu hoặc người nhận không còn là võ sinh hợp lệ.";
+            return RedirectToAction(nameof(TransferRequests));
+        }
+
+        request.Subscription.MemberId = request.ToMemberId!.Value;
+        request.Status = SubscriptionTransferStatus.Approved;
+        request.ReviewedByUserId = _userManager.GetUserId(User);
+        request.ReviewedByName = User.Identity?.Name;
+        request.ReviewedAt = TimeHelper.NowVN();
+        request.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
+
+        var noticeText = $"Gói {request.Subscription.Package?.Name ?? "tập"} đã được chuyển từ {request.FromMemberName} sang bạn.";
+        if (!string.IsNullOrWhiteSpace(request.FromMember.UserId))
+        {
+            _db.Notifications.Add(new Notification
+            {
+                UserId = request.FromMember.UserId,
+                Title = "Đã duyệt chuyển nhượng gói tập",
+                Body = noticeText,
+                Url = "/portal"
+            });
+        }
+        if (!string.IsNullOrWhiteSpace(request.ToMember.UserId))
+        {
+            _db.Notifications.Add(new Notification
+            {
+                UserId = request.ToMember.UserId,
+                Title = "Bạn nhận được gói tập",
+                Body = noticeText,
+                Url = "/portal"
+            });
+        }
+
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("ApproveTransfer", "MemberSubscription", request.SubscriptionId.ToString(),
+            $"Admin đã chuyển gói từ {request.FromMemberName} sang {request.ToMemberName}.");
+        TempData["Success"] = $"Đã chuyển gói tập cho {request.ToMemberName}.";
+        return RedirectToAction(nameof(TransferRequests));
+    }
+
+    [HttpPost("reject-transfer/{id:long}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectTransfer(long id, string? adminNote)
+    {
+        if (adminNote?.Length > 1000)
+        {
+            TempData["Error"] = "Ghi chú xử lý không được vượt quá 1000 ký tự.";
+            return RedirectToAction(nameof(TransferRequests));
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
+        var request = await _db.SubscriptionTransferRequests
+            .Include(item => item.FromMember)
+            .Include(item => item.ToMember)
+            .FirstOrDefaultAsync(item => item.Id == id, HttpContext.RequestAborted);
+        if (request == null) return NotFound();
+        if (request.Status != SubscriptionTransferStatus.Pending)
+        {
+            TempData["Error"] = "Yêu cầu này đã được xử lý.";
+            return RedirectToAction(nameof(TransferRequests));
+        }
+
+        request.Status = SubscriptionTransferStatus.Rejected;
+        request.ReviewedByUserId = _userManager.GetUserId(User);
+        request.ReviewedByName = User.Identity?.Name;
+        request.ReviewedAt = TimeHelper.NowVN();
+        request.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? "Yêu cầu chưa đủ điều kiện." : adminNote.Trim();
+        foreach (var userId in new[] { request.FromMember?.UserId, request.ToMember?.UserId }
+                     .Where(userId => !string.IsNullOrWhiteSpace(userId)).Distinct(StringComparer.Ordinal))
+        {
+            _db.Notifications.Add(new Notification
+            {
+                UserId = userId!,
+                Title = "Yêu cầu chuyển nhượng chưa được duyệt",
+                Body = request.AdminNote,
+                Url = "/portal"
+            });
+        }
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("RejectTransfer", "MemberSubscription", request.SubscriptionId.ToString(),
+            $"Admin từ chối chuyển gói cho {request.ToMemberName}.");
+        TempData["Success"] = "Đã từ chối yêu cầu chuyển nhượng.";
+        return RedirectToAction(nameof(TransferRequests));
+    }
+
     [HttpPost("approve-pause/{id}")]
+    [Authorize(Roles = "Admin")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ApprovePause(int id)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
         var req = await _db.PauseRequests
             .Include(p => p.MemberSubscription)
+            .Include(p => p.Member)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        if (req == null || req.Status != PauseStatus.Pending) return NotFound();
+        if (req == null || req.Status != PauseStatus.Pending) { await transaction.RollbackAsync(); return NotFound(); }
+
+        if (await _db.SubscriptionTransferRequests.AnyAsync(request =>
+                request.SubscriptionId == req.MemberSubscriptionId
+                && request.Status == SubscriptionTransferStatus.Pending))
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Gói đang có yêu cầu chuyển nhượng chờ xử lý. Hãy xử lý yêu cầu đó trước.";
+            return RedirectToAction(nameof(PauseRequests));
+        }
+
+        if (req.MemberSubscription == null
+            || req.MemberSubscription.Status != SubscriptionStatus.Active
+            || req.MemberSubscription.EndDate.Date < TimeHelper.NowVN().Date
+            || req.StartDate.Date < TimeHelper.NowVN().Date
+            || req.EndDate.Date > req.MemberSubscription.EndDate.Date
+            || req.EndDate.Date < req.StartDate.Date)
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Gói đã hết hạn hoặc yêu cầu không hợp lệ nên không thể duyệt bảo lưu.";
+            return RedirectToAction(nameof(PauseRequests));
+        }
 
         int daysToAdd = (req.EndDate - req.StartDate).Days + 1;
+
+        if (req.MemberSubscription.EndDate.Date > DateTime.MaxValue.Date.AddDays(-daysToAdd))
+        {
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Ngày hết hạn sau khi bảo lưu vượt quá giới hạn lịch.";
+            return RedirectToAction(nameof(PauseRequests));
+        }
 
         if (req.MemberSubscription != null)
         {
             req.MemberSubscription.EndDate = req.MemberSubscription.EndDate.AddDays(daysToAdd);
-            if (req.MemberSubscription.Status == SubscriptionStatus.Expired)
-            {
-                req.MemberSubscription.Status = SubscriptionStatus.Active;
-            }
         }
 
         req.Status = PauseStatus.Approved;
         req.AdminNote = $"Duyệt bởi {User.Identity?.Name} vào {TimeHelper.NowVN():dd/MM/yyyy}";
+        req.ReviewedByUserId = _userManager.GetUserId(User);
+        req.ReviewedByName = User.Identity?.Name;
+        req.ReviewedAt = TimeHelper.NowVN();
 
         await _db.SaveChangesAsync();
+        if (!string.IsNullOrWhiteSpace(req.Member?.UserId))
+            _db.Notifications.Add(new Notification
+            {
+                UserId = req.Member.UserId,
+                Title = "Yêu cầu bảo lưu đã được duyệt",
+                Body = $"Gói tập được cộng thêm {daysToAdd} ngày bảo lưu.",
+                Url = "/portal"
+            });
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("ApprovePause", "PauseRequest", req.Id.ToString(),
+            $"Admin duyệt bảo lưu gói #{req.MemberSubscriptionId}, cộng {daysToAdd} ngày.");
         TempData["Success"] = $"Đã duyệt. Đã cộng thêm {daysToAdd} ngày vào gói tập của {req.Member?.FullName}.";
         return RedirectToAction(nameof(PauseRequests));
     }
 
     [HttpPost("reject-pause/{id}")]
+    [Authorize(Roles = "Admin")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RejectPause(int id, string? adminNote)
     {
-        var req = await _db.PauseRequests.FirstOrDefaultAsync(p => p.Id == id);
+        if (adminNote?.Length > 1000)
+        {
+            TempData["Error"] = "Ghi chú xử lý không được vượt quá 1000 ký tự.";
+            return RedirectToAction(nameof(PauseRequests));
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
+        var req = await _db.PauseRequests.Include(p => p.Member).FirstOrDefaultAsync(p => p.Id == id);
         if (req == null || req.Status != PauseStatus.Pending) return NotFound();
 
         req.Status = PauseStatus.Rejected;
-        req.AdminNote = adminNote ?? $"Từ chối bởi {User.Identity?.Name}";
+        req.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? "Yêu cầu chưa đủ điều kiện." : adminNote.Trim();
+        req.ReviewedByUserId = _userManager.GetUserId(User);
+        req.ReviewedByName = User.Identity?.Name;
+        req.ReviewedAt = TimeHelper.NowVN();
 
+        if (!string.IsNullOrWhiteSpace(req.Member?.UserId))
+            _db.Notifications.Add(new Notification
+            {
+                UserId = req.Member.UserId,
+                Title = "Yêu cầu bảo lưu chưa được duyệt",
+                Body = req.AdminNote,
+                Url = "/portal"
+            });
         await _db.SaveChangesAsync();
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("RejectPause", "PauseRequest", req.Id.ToString(), "Admin từ chối yêu cầu bảo lưu.");
         TempData["Success"] = "Đã từ chối yêu cầu.";
         return RedirectToAction(nameof(PauseRequests));
     }

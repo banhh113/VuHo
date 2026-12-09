@@ -40,7 +40,7 @@
             {
                 var currentRoles = userRoles.ContainsKey(user.Id) && userRoles[user.Id] != null ? userRoles[user.Id] : new List<string>();
                 var primaryRole = currentRoles.FirstOrDefault() ?? "Chưa có";
-                var roleStr = string.Join(", ", currentRoles.Where(r => r != "HLV").Select(r => CLBVo.Helpers.RoleLabels.Get(r)));
+                var roleStr = string.Join(", ", currentRoles.Select(r => CLBVo.Helpers.RoleLabels.Get(r)));
 
                 <tr>
                     <td><strong>@user.Email</strong></td>

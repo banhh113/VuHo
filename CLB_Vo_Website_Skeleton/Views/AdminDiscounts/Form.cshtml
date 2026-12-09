@@ -1,0 +1,25 @@
+@model CLBVo.ViewModels.DiscountCodeInputModel
+@{
+    var isEdit = Model.Id > 0;
+    ViewData["Title"] = isEdit ? "Sửa mã giảm giá" : "Tạo mã giảm giá";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header"><div><h1><icon name="tag" size="24" /> @ViewData["Title"]</h1><p class="admin-subtitle">Mã đã được dùng sẽ khóa điều kiện để giữ nguyên lịch sử áp dụng.</p></div><a asp-action="Index" class="btn btn-secondary">Quay lại</a></div>
+<form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" method="post" class="admin-panel" style="max-width:850px">
+    @Html.AntiForgeryToken()
+    <input asp-for="Id" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+    <div class="form-group"><label asp-for="Code">Mã</label><input asp-for="Code" class="form-control" maxlength="40" autocomplete="off" /><span asp-validation-for="Code" class="text-danger"></span></div>
+    <div class="form-group"><label asp-for="Name">Tên chương trình</label><input asp-for="Name" class="form-control" maxlength="200" /><span asp-validation-for="Name" class="text-danger"></span></div>
+    <div class="form-group"><label asp-for="Type">Kiểu giảm</label><select asp-for="Type" asp-items="Html.GetEnumSelectList<CLBVo.Models.DiscountType>()" class="form-select"></select></div>
+    <div class="form-group"><label asp-for="Value">Giá trị (phần trăm hoặc đồng)</label><input asp-for="Value" type="number" min="1" step="1" class="form-control" /><span asp-validation-for="Value" class="text-danger"></span></div>
+    <div class="form-group"><label asp-for="MinimumOrderAmount">Đơn tối thiểu (tùy chọn)</label><input asp-for="MinimumOrderAmount" type="number" min="0" step="1" class="form-control" /></div>
+    <div class="form-group"><label asp-for="MaximumDiscountAmount">Giảm tối đa (tùy chọn)</label><input asp-for="MaximumDiscountAmount" type="number" min="0" step="1" class="form-control" /></div>
+    <div class="row"><div class="col-md-6 form-group"><label asp-for="StartsAt">Bắt đầu</label><input asp-for="StartsAt" type="datetime-local" value="@Model.StartsAt.ToString("yyyy-MM-ddTHH:mm")" class="form-control" /><span asp-validation-for="StartsAt" class="text-danger"></span></div>
+    <div class="col-md-6 form-group"><label asp-for="EndsAt">Kết thúc</label><input asp-for="EndsAt" type="datetime-local" value="@Model.EndsAt.ToString("yyyy-MM-ddTHH:mm")" class="form-control" /><span asp-validation-for="EndsAt" class="text-danger"></span></div></div>
+    <div class="form-group"><label asp-for="TotalRedemptionLimit">Tổng lượt dùng (để trống nếu không giới hạn)</label><input asp-for="TotalRedemptionLimit" type="number" min="1" class="form-control" /></div>
+    <div class="form-group"><label asp-for="PerMemberRedemptionLimit">Lượt tối đa mỗi hội viên (tùy chọn)</label><input asp-for="PerMemberRedemptionLimit" type="number" min="1" class="form-control" /></div>
+    <div class="form-check mb-3"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Đang bật</label></div>
+    <button type="submit" class="btn btn-primary">@(isEdit ? "Lưu thay đổi" : "Tạo mã")</button>
+</form>

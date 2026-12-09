@@ -15,7 +15,7 @@ namespace CLBVo.Controllers;
 [Route("admin/coach-schedules")]
 public class AdminCoachSchedulesController : Controller
 {
-    private const string CoachRole = "HLV";
+    private const string CoachRole = "Staff";
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
 
@@ -178,6 +178,9 @@ public class AdminCoachSchedulesController : Controller
             .AsNoTracking()
             .FirstOrDefaultAsync(item => item.UserId == user.Id, HttpContext.RequestAborted);
 
+        if (member?.Category is not ("HLV" or "Trợ giảng"))
+            return null;
+
         return CoachDisplayName(user, member);
     }
 
@@ -194,6 +197,7 @@ public class AdminCoachSchedulesController : Controller
             .ToListAsync(HttpContext.RequestAborted);
 
         var memberNames = members
+            .Where(member => member.Category is "HLV" or "Trợ giảng")
             .Where(member => member.UserId != null)
             .GroupBy(member => member.UserId!)
             .ToDictionary(group => group.Key, group => group.First().FullName);

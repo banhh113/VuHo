@@ -1,0 +1,18 @@
+@model List<CLBVo.Models.DiscountRedemption>
+@{
+    var code = (CLBVo.Models.DiscountCode)ViewBag.Code;
+    ViewData["Title"] = "Lịch sử mã " + code.Code;
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header"><div><h1><icon name="tag" size="24" /> Lịch sử dùng @code.Code</h1><p class="admin-subtitle">Lượt đã hoàn lại khi đơn hủy vẫn được lưu để kiểm tra.</p></div><a asp-action="Index" class="btn btn-secondary">Quay lại</a></div>
+<div class="table-responsive"><table class="table table-dark table-hover align-middle">
+    <thead><tr><th>Thời gian</th><th>Hội viên</th><th>Đơn</th><th>Mức giảm</th><th>Trạng thái</th></tr></thead>
+    <tbody>
+    @if (Model.Count == 0) { <tr><td colspan="5" class="text-center py-4 text-muted">Chưa có lượt dùng.</td></tr> }
+    @foreach (var redemption in Model)
+    {
+        <tr><td>@redemption.ReservedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@redemption.Member?.FullName</td><td>#@redemption.OrderId</td><td>@redemption.DiscountAmount.ToString("N0") đ</td><td>@(redemption.Status switch { CLBVo.Models.DiscountRedemptionStatus.Redeemed => $"Đã sử dụng · {redemption.RedeemedAt:dd/MM/yyyy HH:mm}", CLBVo.Models.DiscountRedemptionStatus.Released => $"Đã hoàn lượt · {redemption.ReversedAt:dd/MM/yyyy HH:mm}", _ => "Đang giữ lượt, chờ thanh toán" })</td></tr>
+    }
+    </tbody>
+</table></div>

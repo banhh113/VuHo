@@ -45,7 +45,6 @@ public class AdminUsersController : Controller
         users = users.Where(user =>
         {
             var roles = userRoles[user.Id];
-            if (roles.Contains("HLV")) return false;
             return activeGroup == "members"
                 ? roles.Contains("Member") && !roles.Contains("Admin") && !roles.Contains("Staff")
                 : roles.Contains("Admin") || roles.Contains("Staff");
@@ -132,12 +131,6 @@ public class AdminUsersController : Controller
         }
 
         var currentRoles = await _userManager.GetRolesAsync(user);
-        if (currentRoles.Contains("HLV"))
-        {
-            TempData["Error"] = "Tài khoản HLV không được quản lý tại trang này.";
-            return RedirectToAction(nameof(Index));
-        }
-
         if (currentRoles.Contains("Admin") && newRole != "Admin")
         {
             var admins = await _userManager.GetUsersInRoleAsync("Admin");

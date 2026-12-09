@@ -9,7 +9,9 @@ public enum PackagePaymentStatus
     AwaitingTransfer = 0,
     AwaitingReview = 1,
     Confirmed = 2,
-    Rejected = 3
+    Rejected = 3,
+    RefundRequested = 4,
+    Refunded = 5
 }
 
 public class PackagePayment
@@ -69,4 +71,13 @@ public class PackagePayment
 
     [MaxLength(500)]
     public string? AdminNote { get; set; }
+
+    [MaxLength(500)]
+    public string? RefundReason { get; set; }
+    public DateTime? RefundRequestedAt { get; set; }
+    public DateTime? RefundReviewedAt { get; set; }
+    [MaxLength(450)]
+    public string? RefundReviewedByUserId { get; set; }
+    [MaxLength(150)]
+    public string? RefundReviewedByName { get; set; }
 }

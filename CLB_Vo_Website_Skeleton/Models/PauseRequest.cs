@@ -33,5 +33,13 @@ public class PauseRequest
     public PauseStatus Status { get; set; } = PauseStatus.Pending;
     public DateTime CreatedAt { get; set; } = TimeHelper.NowVN();
 
+    public DateTime? ReviewedAt { get; set; }
+
+    [MaxLength(450)]
+    public string? ReviewedByUserId { get; set; }
+
+    [MaxLength(150)]
+    public string? ReviewedByName { get; set; }
+
     public string? AdminNote { get; set; }
 }

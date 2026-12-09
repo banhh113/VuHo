@@ -88,9 +88,12 @@ public class AdminPaymentsController : Controller
         await using var transaction = await _db.Database.BeginTransactionAsync();
         if (payment.LinkedOrder != null && payment.LinkedOrder.Status != OrderStatus.Completed)
         {
+            var confirmedAt = TimeHelper.NowVN();
             var updatedOrderCount = await _db.Orders
                 .Where(order => order.Id == payment.LinkedOrderId && order.Status != OrderStatus.Cancelled)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.Status, OrderStatus.Paid));
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(order => order.Status, OrderStatus.Paid)
+                    .SetProperty(order => order.PaidAt, order => order.PaidAt ?? confirmedAt));
             if (updatedOrderCount == 0)
             {
                 await transaction.RollbackAsync();
@@ -162,6 +165,69 @@ public class AdminPaymentsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpPost("refund/{id:int}/approve")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveRefund(int id, string? adminNote)
+    {
+        if (adminNote?.Length > 500) { TempData["Error"] = "Ghi chú tối đa 500 ký tự."; return RedirectToAction(nameof(Index)); }
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
+        var payment = await _db.PackagePayments.Include(item => item.Member)
+            .FirstOrDefaultAsync(item => item.Id == id, HttpContext.RequestAborted);
+        if (payment == null) return NotFound();
+        if (payment.Status != PackagePaymentStatus.RefundRequested)
+        {
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Yêu cầu hoàn tiền đã được xử lý hoặc không còn hợp lệ.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        payment.Status = PackagePaymentStatus.Refunded;
+        payment.RefundReviewedAt = TimeHelper.NowVN();
+        payment.RefundReviewedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        payment.RefundReviewedByName = User.Identity?.Name;
+        payment.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? "Đã hoàn tiền" : adminNote.Trim();
+        var subscriptions = await _db.MemberSubscriptions.Where(subscription => payment.MemberId != null
+                && subscription.MemberId == payment.MemberId && payment.PackageId != null
+                && subscription.PackageId == payment.PackageId && subscription.Status == SubscriptionStatus.Active
+                && subscription.CreatedAt >= payment.CreatedAt)
+            .OrderByDescending(subscription => subscription.CreatedAt).Take(1)
+            .ToListAsync(HttpContext.RequestAborted);
+        foreach (var subscription in subscriptions) subscription.Status = SubscriptionStatus.Cancelled;
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+
+        await _auditService.LogAsync("ApproveRefund", "PackagePayment", id.ToString(),
+            $"Duyệt hoàn {payment.Amount:N0}đ; hủy {subscriptions.Count} gói tập đang hoạt động. {payment.AdminNote}");
+        if (!string.IsNullOrWhiteSpace(payment.Member?.UserId))
+            await _notificationService.NotifyUserAsync(payment.Member.UserId, "Yêu cầu hoàn tiền đã được duyệt",
+                $"Khoản {payment.Amount:N0}đ cho giao dịch {payment.ReferenceCode} đã được ghi nhận hoàn. Gói tập liên quan đã bị hủy.", "/portal", HttpContext.RequestAborted);
+        TempData["Success"] = "Đã ghi nhận hoàn tiền và hủy gói tập liên quan.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("refund/{id:int}/reject")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectRefund(int id, string? adminNote)
+    {
+        if (string.IsNullOrWhiteSpace(adminNote) || adminNote.Trim().Length < 3 || adminNote.Length > 500)
+        { TempData["Error"] = "Cần nhập lý do từ chối (3–500 ký tự)."; return RedirectToAction(nameof(Index)); }
+        var payment = await _db.PackagePayments.FirstOrDefaultAsync(item => item.Id == id, HttpContext.RequestAborted);
+        if (payment == null) return NotFound();
+        if (payment.Status != PackagePaymentStatus.RefundRequested)
+        { TempData["Error"] = "Yêu cầu hoàn tiền đã được xử lý."; return RedirectToAction(nameof(Index)); }
+        payment.Status = PackagePaymentStatus.Confirmed;
+        payment.RefundReviewedAt = TimeHelper.NowVN();
+        payment.RefundReviewedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        payment.RefundReviewedByName = User.Identity?.Name;
+        payment.AdminNote = adminNote.Trim();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("RejectRefund", "PackagePayment", id.ToString(), $"Từ chối yêu cầu hoàn tiền: {payment.AdminNote}");
+        TempData["Success"] = "Đã từ chối yêu cầu hoàn tiền.";
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpGet("edit/{id:int}")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Edit(int id)
@@ -204,6 +270,11 @@ public class AdminPaymentsController : Controller
 
         var payment = await _db.PackagePayments.FirstOrDefaultAsync(item => item.Id == id);
         if (payment == null) return NotFound();
+        if (payment.Status is PackagePaymentStatus.RefundRequested or PackagePaymentStatus.Refunded)
+        {
+            TempData["Error"] = "Không thể sửa giao dịch đang chờ hoặc đã hoàn tiền để giữ nguyên lịch sử.";
+            return RedirectToAction(nameof(Index));
+        }
 
         if (payment.Status == PackagePaymentStatus.Confirmed && model.LinkedOrderId != payment.LinkedOrderId)
             ModelState.AddModelError(nameof(model.LinkedOrderId), "Không thể đổi liên kết sau khi đã xác nhận thanh toán.");

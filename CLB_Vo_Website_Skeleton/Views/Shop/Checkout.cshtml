@@ -12,6 +12,7 @@
         </div>
 
         <div asp-validation-summary="All" class="alert alert-danger"></div>
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
         <div class="row g-4">
             <div class="col-12 col-lg-7">
                 <div class="admin-panel">
@@ -24,9 +25,11 @@
                         </div>
                     }
                     <div class="d-flex justify-content-between align-items-center mt-3 fs-5">
-                        <span>Tổng cộng</span>
-                        <strong style="color:var(--gold)">@total.ToString("N0") đ</strong>
+                        <span>Tạm tính</span>
+                        <strong id="checkoutSubtotal" data-value="@total" style="color:var(--gold)">@total.ToString("N0") đ</strong>
                     </div>
+                    <div class="d-flex justify-content-between mt-2"><span>Giảm giá</span><strong id="discountAmount">0 đ</strong></div>
+                    <div class="d-flex justify-content-between align-items-center mt-2 fs-5"><span>Thanh toán</span><strong id="checkoutTotal" style="color:var(--gold)">@total.ToString("N0") đ</strong></div>
                 </div>
             </div>
             <div class="col-12 col-lg-5">
@@ -45,6 +48,14 @@
                         @Html.ValidationMessage("paymentMethod", "", new { @class = "text-danger" })
                     </div>
                     <div class="mb-4">
+                        <label for="DiscountCode" class="form-label">Mã giảm giá</label>
+                        <div class="input-group">
+                            <input id="DiscountCode" name="DiscountCode" maxlength="40" class="form-control" autocomplete="off" />
+                            <button id="checkDiscount" type="button" class="btn btn-secondary">Áp dụng</button>
+                        </div>
+                        <div id="discountMessage" class="small mt-2" aria-live="polite"></div>
+                    </div>
+                    <div class="mb-4">
                         <label for="note" class="form-label">Ghi chú (không bắt buộc)</label>
                         <textarea id="note" name="note" class="form-control" rows="3" maxlength="500"
                                   data-val="true" data-val-length="Ghi chú không được vượt quá 500 ký tự."
@@ -59,3 +70,42 @@
         </div>
     </div>
 </section>
+
+<script>
+(() => {
+    const button = document.getElementById('checkDiscount');
+    const codeInput = document.getElementById('DiscountCode');
+    const message = document.getElementById('discountMessage');
+    const amount = document.getElementById('discountAmount');
+    const total = document.getElementById('checkoutTotal');
+    const subtotal = Number(document.getElementById('checkoutSubtotal')?.dataset.value || 0);
+    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+    const format = value => new Intl.NumberFormat('vi-VN').format(value) + ' đ';
+    button?.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Đang kiểm tra…';
+        message.textContent = '';
+        try {
+            const response = await fetch('@Url.Action("QuoteDiscount", "Shop")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'RequestVerificationToken': token || '' },
+                body: new URLSearchParams({ code: codeInput.value })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Không thể kiểm tra mã giảm giá.');
+            amount.textContent = format(result.discount);
+            total.textContent = format(result.total);
+            message.className = 'small mt-2 text-success';
+            message.textContent = result.code ? `Đã áp dụng mã ${result.code}.` : 'Mã có thể sử dụng.';
+        } catch (error) {
+            amount.textContent = format(0);
+            total.textContent = format(subtotal);
+            message.className = 'small mt-2 text-danger';
+            message.textContent = error.message;
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Áp dụng';
+        }
+    });
+})();
+</script>

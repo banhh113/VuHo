@@ -292,7 +292,7 @@ public class AccountController : Controller
             
             if (User.IsInRole("Admin") || User.IsInRole("Staff"))
                 return RedirectToAction("Index", "Admin");
-            if (User.IsInRole("HLV") || User.IsInRole("Member"))
+            if (User.IsInRole("Member"))
                 return RedirectToAction("Index", "MemberPortal");
                 
             return RedirectToAction("Index", "Home");
@@ -407,7 +407,7 @@ public class AccountController : Controller
         if (await _users.IsInRoleAsync(user, "Admin") || await _users.IsInRoleAsync(user, "Staff"))
             return RedirectToAction("Index", "Admin");
 
-        if (await _users.IsInRoleAsync(user, "HLV") || await _users.IsInRoleAsync(user, "Member"))
+        if (await _users.IsInRoleAsync(user, "Member"))
             return RedirectToAction("Index", "MemberPortal");
 
         return RedirectToAction("Index", "Home");

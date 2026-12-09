@@ -19,6 +19,11 @@
             <input asp-for="Name" class="form-control" required />
         </div>
 
+        <div class="row">
+            <div class="col-md-6 form-group mb-3"><label asp-for="UnitName" class="form-label text-warning">Đơn vị tính</label><input asp-for="UnitName" class="form-control" maxlength="30" required /></div>
+            <div class="col-md-6 form-group mb-3"><label asp-for="MinimumStock" class="form-label text-warning">Ngưỡng cảnh báo tồn kho</label><input asp-for="MinimumStock" type="number" min="0" class="form-control" required /></div>
+        </div>
+
         <div class="form-group mb-3">
             <label class="form-label text-warning">Danh mục *</label>
             <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select" required>

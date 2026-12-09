@@ -30,7 +30,7 @@ public class AdminRolePermissionsController : Controller
     public async Task<IActionResult> Index(string? roleName)
     {
         var roles = await _roleManager.Roles
-            .Where(role => role.Name != "Admin" && role.Name != "HLV")
+            .Where(role => role.Name != "Admin")
             .OrderBy(role => role.Name)
             .Select(role => role.Name!)
             .ToListAsync();
@@ -57,7 +57,7 @@ public class AdminRolePermissionsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(string roleName, List<string>? selectedPermissions)
     {
-        if (roleName is "Admin" or "HLV" || !await _roleManager.RoleExistsAsync(roleName))
+        if (roleName == "Admin" || !await _roleManager.RoleExistsAsync(roleName))
             return NotFound();
 
         var validPermissions = (selectedPermissions ?? new List<string>())

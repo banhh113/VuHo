@@ -19,15 +19,18 @@ public class PaymentController : Controller
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly INotificationService _notificationService;
+    private readonly IAuditService _auditService;
 
     public PaymentController(
         AppDbContext db,
         UserManager<IdentityUser> userManager,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        IAuditService auditService)
     {
         _db = db;
         _userManager = userManager;
         _notificationService = notificationService;
+        _auditService = auditService;
     }
 
     [HttpPost("goi-tap/{packageId:int}/tao")]
@@ -135,6 +138,41 @@ public class PaymentController : Controller
             HttpContext.RequestAborted);
 
         TempData["Success"] = "Đã gửi xác nhận chuyển khoản. CLB sẽ kiểm tra và phản hồi.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost("yeu-cau/{id:int}/hoan-tien")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestRefund(int id, string? reason)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId == null) return Challenge();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 5 || reason.Length > 500)
+        {
+            TempData["Error"] = "Lý do hoàn tiền cần từ 5 đến 500 ký tự.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
+        var payment = await _db.PackagePayments.Include(item => item.Member)
+            .FirstOrDefaultAsync(item => item.Id == id && item.Member!.UserId == userId, HttpContext.RequestAborted);
+        if (payment == null) return NotFound();
+        if (payment.Status != PackagePaymentStatus.Confirmed)
+        {
+            TempData["Error"] = "Chỉ có thể yêu cầu hoàn tiền với thanh toán đã được xác nhận.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        payment.Status = PackagePaymentStatus.RefundRequested;
+        payment.RefundReason = reason.Trim();
+        payment.RefundRequestedAt = TimeHelper.NowVN();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("RequestRefund", "PackagePayment", id.ToString(), "Hội viên gửi yêu cầu hoàn tiền.");
+        await _notificationService.NotifyPermissionHoldersAsync("payment-management", "Yêu cầu hoàn tiền gói tập",
+            $"{payment.MemberName} yêu cầu hoàn {payment.Amount:N0} đ cho giao dịch {payment.ReferenceCode}.",
+            AdminNotificationUrls.Payments, HttpContext.RequestAborted);
+        TempData["Success"] = "Đã gửi yêu cầu hoàn tiền. CLB sẽ xem xét và phản hồi.";
         return RedirectToAction(nameof(Details), new { id });
     }
 }

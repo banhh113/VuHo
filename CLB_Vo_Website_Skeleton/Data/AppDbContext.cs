@@ -54,6 +54,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     public DbSet<UserActivity> UserActivities => Set<UserActivity>();
     public DbSet<AttendanceQrState> AttendanceQrStates => Set<AttendanceQrState>();
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
+    public DbSet<FinancialEntry> FinancialEntries => Set<FinancialEntry>();
+    public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
+    public DbSet<DiscountRedemption> DiscountRedemptions => Set<DiscountRedemption>();
+    public DbSet<SubscriptionTransferRequest> SubscriptionTransferRequests => Set<SubscriptionTransferRequest>();
 
     public override int SaveChanges()
     {
@@ -179,6 +184,69 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             .HasIndex(p => p.LinkedOrderId)
             .IsUnique()
             .HasFilter("[LinkedOrderId] IS NOT NULL");
+
+        modelBuilder.Entity<InventoryMovement>()
+            .HasOne(movement => movement.Product)
+            .WithMany()
+            .HasForeignKey(movement => movement.ProductId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<InventoryMovement>().HasIndex(movement => new { movement.ProductId, movement.CreatedAt });
+        modelBuilder.Entity<InventoryMovement>()
+            .HasIndex(movement => movement.ReferenceKey)
+            .IsUnique()
+            .HasFilter("[ReferenceKey] IS NOT NULL");
+
+        modelBuilder.Entity<FinancialEntry>().HasIndex(entry => new { entry.Status, entry.Type, entry.OccurredAt });
+        modelBuilder.Entity<FinancialEntry>().HasIndex(entry => new { entry.CreatedByUserId, entry.CreatedAt });
+
+        modelBuilder.Entity<DiscountCode>()
+            .HasIndex(code => code.Code)
+            .IsUnique();
+        modelBuilder.Entity<DiscountCode>().HasIndex(code => new { code.IsActive, code.StartsAt, code.EndsAt });
+        modelBuilder.Entity<DiscountRedemption>()
+            .HasOne(redemption => redemption.DiscountCode)
+            .WithMany(code => code.Redemptions)
+            .HasForeignKey(redemption => redemption.DiscountCodeId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DiscountRedemption>()
+            .HasOne(redemption => redemption.Order)
+            .WithMany()
+            .HasForeignKey(redemption => redemption.OrderId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<DiscountRedemption>()
+            .HasOne(redemption => redemption.Member)
+            .WithMany()
+            .HasForeignKey(redemption => redemption.MemberId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<DiscountRedemption>().HasIndex(redemption => redemption.OrderId).IsUnique();
+        modelBuilder.Entity<DiscountRedemption>()
+            .HasIndex(redemption => new { redemption.DiscountCodeId, redemption.MemberId, redemption.ReversedAt });
+
+        modelBuilder.Entity<SubscriptionTransferRequest>()
+            .HasOne(request => request.Subscription)
+            .WithMany()
+            .HasForeignKey(request => request.SubscriptionId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SubscriptionTransferRequest>()
+            .HasOne(request => request.FromMember)
+            .WithMany()
+            .HasForeignKey(request => request.FromMemberId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SubscriptionTransferRequest>()
+            .HasOne(request => request.ToMember)
+            .WithMany()
+            .HasForeignKey(request => request.ToMemberId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SubscriptionTransferRequest>()
+            .HasIndex(request => new { request.SubscriptionId, request.Status });
+        modelBuilder.Entity<SubscriptionTransferRequest>()
+            .HasIndex(request => new { request.FromMemberId, request.Status });
+
+        modelBuilder.Entity<Order>()
+            .HasOne(order => order.DiscountCode)
+            .WithMany()
+            .HasForeignKey(order => order.DiscountCodeId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<RolePermission>()
             .HasKey(permission => new { permission.RoleName, permission.PermissionKey });

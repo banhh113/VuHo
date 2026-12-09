@@ -1,0 +1,63 @@
+@model List<CLBVo.Models.SubscriptionTransferRequest>
+@{
+    ViewData["Title"] = "Yêu cầu chuyển nhượng gói";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="users" size="24" /> Yêu cầu chuyển nhượng gói</h1>
+        <p class="admin-subtitle">Admin duyệt để đổi chủ sở hữu gói; hồ sơ yêu cầu được lưu lại.</p>
+    </div>
+    <a asp-action="PauseRequests" class="btn btn-secondary">Yêu cầu bảo lưu</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
+
+<div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+        <thead><tr><th>Người chuyển</th><th>Người nhận</th><th>Gói tập</th><th>Lý do</th><th>Trạng thái</th><th>Thời gian</th><th>Hành động</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có yêu cầu chuyển nhượng.</td></tr>
+        }
+        @foreach (var request in Model)
+        {
+            var statusText = request.Status switch
+            {
+                CLBVo.Models.SubscriptionTransferStatus.Pending => "Chờ duyệt",
+                CLBVo.Models.SubscriptionTransferStatus.Approved => "Đã duyệt",
+                _ => "Từ chối"
+            };
+            <tr>
+                <td>@request.FromMemberName</td>
+                <td>@request.ToMemberName<br /><small class="text-muted">@request.ToMemberPhone</small></td>
+                <td>@request.Subscription?.Package?.Name<br /><small class="text-muted">Còn @request.Subscription?.RemainingSessions buổi</small></td>
+                <td>@request.Reason</td>
+                <td>@statusText@if (!string.IsNullOrWhiteSpace(request.AdminNote)) { <br /><small class="text-muted">@request.AdminNote</small> }</td>
+                <td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                <td>
+                    @if (request.Status == CLBVo.Models.SubscriptionTransferStatus.Pending)
+                    {
+                        <form asp-action="ApproveTransfer" asp-route-id="@request.Id" method="post" class="d-inline" onsubmit="return confirm('Duyệt chuyển quyền sở hữu gói này?');">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-sm btn-outline-success" type="submit">Duyệt</button>
+                        </form>
+                        <form asp-action="RejectTransfer" asp-route-id="@request.Id" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input name="adminNote" class="form-control form-control-sm d-inline-block" style="width:150px" maxlength="1000" placeholder="Lý do từ chối" />
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Từ chối</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <small class="text-muted">@request.ReviewedByName · @request.ReviewedAt?.ToString("dd/MM/yyyy HH:mm")</small>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

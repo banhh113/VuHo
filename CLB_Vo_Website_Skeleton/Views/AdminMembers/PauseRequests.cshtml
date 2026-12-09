@@ -59,6 +59,7 @@
                             </form>
                             <form asp-action="RejectPause" asp-route-id="@req.Id" method="post" style="display:inline" onsubmit="return confirm('Từ chối yêu cầu này?');">
                                 @Html.AntiForgeryToken()
+                                <input type="text" name="adminNote" maxlength="1000" class="form-control form-control-sm mb-1" placeholder="Lý do từ chối (không bắt buộc)" />
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
                             </form>
                         }

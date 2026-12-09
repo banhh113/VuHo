@@ -1,0 +1,71 @@
+@model CLBVo.ViewModels.InventoryIndexViewModel
+@{
+    ViewData["Title"] = "Nhật ký nhập xuất kho";
+    Layout = "_AdminLayout";
+    var page = (int)ViewBag.Page;
+    var totalPages = (int)ViewBag.TotalPages;
+}
+
+<div class="admin-page-header"><div><h1><icon name="boxes" size="24" /> Nhật ký nhập xuất kho</h1><p class="admin-subtitle">Lịch sử chỉ ghi thêm; chỉnh tồn kho sẽ tạo giao dịch điều chỉnh.</p></div><a asp-controller="AdminProducts" asp-action="Index" class="btn btn-secondary">Sản phẩm</a></div>
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <form asp-action="Adjust" method="post" class="admin-panel">
+            @Html.AntiForgeryToken()
+            <h2 class="h5 text-warning">Ghi nhận nhập / xuất / điều chỉnh</h2>
+            <div class="form-group"><label for="ProductId">Sản phẩm</label><select id="ProductId" name="ProductId" class="form-select" asp-items="ViewBag.ProductOptions"><option value="">-- Chọn sản phẩm --</option></select></div>
+            <div class="form-group"><label for="Type">Loại giao dịch</label><select id="Type" name="Type" class="form-select"><option value="1">Nhập kho</option><option value="2">Xuất kho</option><option value="3" selected>Điều chỉnh tồn</option></select></div>
+            <div class="form-group"><label for="QuantityDelta">Số lượng thay đổi</label><input id="QuantityDelta" name="QuantityDelta" type="number" class="form-control" required /><small class="text-muted">Nhập kho dùng số dương, xuất kho dùng số âm; điều chỉnh có thể tăng hoặc giảm.</small></div>
+            <div class="form-group"><label for="UnitCost">Đơn giá nhập (nếu có)</label><input id="UnitCost" name="UnitCost" type="number" min="0" step="1" class="form-control" /></div>
+            <div class="form-group"><label for="SupplierName">Nhà cung cấp (nếu nhập hàng)</label><input id="SupplierName" name="SupplierName" maxlength="150" class="form-control" /></div>
+            <div class="form-group"><label for="Reason">Lý do</label><input id="Reason" name="Reason" maxlength="300" class="form-control" required /></div>
+            <button type="submit" class="btn btn-primary">Ghi giao dịch</button>
+        </form>
+    </div>
+    <div class="col-lg-7">
+        <form method="get" class="admin-panel d-flex flex-wrap gap-3 align-items-end">
+            <div><label class="form-label">Sản phẩm</label><select name="productId" asp-items="ViewBag.ProductOptions" class="form-select"><option value="">Tất cả sản phẩm</option></select></div>
+            <div><label class="form-label">Tìm tên / lý do</label><input name="keyword" value="@Model.Keyword" class="form-control" /></div>
+            <button type="submit" class="btn btn-secondary">Lọc</button><a asp-action="Index" class="btn btn-secondary">Xóa lọc</a>
+        </form>
+        <div class="admin-panel mt-3">
+            <h2 class="h5 text-warning">Tồn kho hiện tại</h2>
+            <div class="table-responsive"><table class="table table-dark table-sm"><thead><tr><th>Sản phẩm</th><th>Đơn vị</th><th class="text-end">Còn</th><th>Ngưỡng</th><th>Trạng thái</th></tr></thead><tbody>
+            @foreach (var product in Model.Products)
+            {
+                <tr><td>@product.Name</td><td>@product.UnitName</td><td class="text-end">@product.Stock</td><td>@product.MinimumStock</td><td>@(product.Stock <= product.MinimumStock ? "Sắp hết" : "Đủ hàng")</td></tr>
+            }
+            </tbody></table></div>
+        </div>
+    </div>
+</div>
+
+<div class="table-responsive"><table class="table table-dark table-hover align-middle">
+    <thead><tr><th>Thời gian</th><th>Sản phẩm</th><th>Loại</th><th>Trước</th><th>Thay đổi</th><th>Sau</th><th>Lý do / nhà cung cấp</th><th>Người thực hiện</th></tr></thead>
+    <tbody>
+    @if (Model.Movements.Count == 0) { <tr><td colspan="8" class="text-center py-4 text-muted">Chưa có giao dịch kho phù hợp.</td></tr> }
+    @foreach (var movement in Model.Movements)
+    {
+        var typeText = movement.Type switch
+        {
+            CLBVo.Models.InventoryMovementType.Opening => "Tồn đầu kỳ",
+            CLBVo.Models.InventoryMovementType.Inbound => "Nhập kho",
+            CLBVo.Models.InventoryMovementType.Outbound => "Xuất kho",
+            _ => "Điều chỉnh"
+        };
+        <tr><td>@movement.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@movement.ProductName</td><td>@typeText</td><td>@movement.QuantityBefore</td><td>@movement.QuantityDelta</td><td>@movement.QuantityAfter</td><td>@movement.Reason @if (!string.IsNullOrWhiteSpace(movement.SupplierName)) { <text><br />NCC: @movement.SupplierName</text> }<br /><small class="text-muted">@movement.ReferenceKey</small></td><td>@movement.CreatedByName</td></tr>
+    }
+    </tbody>
+</table></div>
+
+@if (totalPages > 1)
+{
+    <nav><ul class="pagination">
+        @for (var p = 1; p <= totalPages; p++)
+        {
+            <li class="page-item @(p == page ? "active" : "")"><a class="page-link" asp-action="Index" asp-route-page="@p" asp-route-productId="@Model.ProductId" asp-route-keyword="@Model.Keyword">@p</a></li>
+        }
+    </ul></nav>
+}

@@ -39,7 +39,7 @@ public class AdminReportsController : Controller
             .AsNoTracking()
             .Where(item => item.Order != null
                 && (item.Order.Status == OrderStatus.Paid || item.Order.Status == OrderStatus.Completed)
-                && item.Order.CreatedAt >= start && item.Order.CreatedAt < endExclusive)
+                && item.Order.PaidAt >= start && item.Order.PaidAt < endExclusive)
             .GroupBy(item => item.ProductName)
             .Select(group => new ProductSalesRow
             {
@@ -273,6 +273,7 @@ public class AdminReportsController : Controller
         var packageRevenue = await _db.PackagePayments
             .AsNoTracking()
             .Where(payment => payment.Status == PackagePaymentStatus.Confirmed
+                && payment.LinkedOrderId == null
                 && (payment.ReviewedAt ?? payment.CreatedAt) >= start
                 && (payment.ReviewedAt ?? payment.CreatedAt) < endExclusive)
             .GroupBy(payment => new
@@ -291,8 +292,8 @@ public class AdminReportsController : Controller
         var storeRevenue = await _db.Orders
             .AsNoTracking()
             .Where(order => (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Completed)
-                && order.CreatedAt >= start && order.CreatedAt < endExclusive)
-            .GroupBy(order => new { order.CreatedAt.Year, order.CreatedAt.Month })
+                && order.PaidAt >= start && order.PaidAt < endExclusive)
+            .GroupBy(order => new { order.PaidAt!.Value.Year, order.PaidAt.Value.Month })
             .Select(group => new
             {
                 group.Key.Year,

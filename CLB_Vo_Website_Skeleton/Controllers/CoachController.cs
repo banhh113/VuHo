@@ -35,6 +35,8 @@ public class CoachController : Controller
         var coach = await _db.Members
             .AsNoTracking()
             .FirstOrDefaultAsync(member => member.UserId == user.Id);
+        if (coach?.Category is not ("HLV" or "Trợ giảng"))
+            return Forbid();
         var coachName = !string.IsNullOrWhiteSpace(coach?.FullName)
             ? coach.FullName
             : user.Email ?? user.UserName ?? user.Id;
@@ -58,6 +60,16 @@ public class CoachController : Controller
     {
         var schedule = await _db.ClassSchedules.FindAsync(id);
         if (schedule == null) return NotFound();
+
+        if (!User.IsInRole("Admin"))
+        {
+            var userId = _userManager.GetUserId(User);
+            var coach = await _db.Members.AsNoTracking()
+                .FirstOrDefaultAsync(member => member.UserId == userId);
+            if (coach?.Category is not ("HLV" or "Trợ giảng")
+                || !string.Equals(schedule.CoachName, coach.FullName, StringComparison.OrdinalIgnoreCase))
+                return Forbid();
+        }
 
         IQueryable<ClassBooking> bookingQuery = _db.ClassBookings
             .IgnoreQueryFilters()

@@ -63,6 +63,8 @@
                     CLBVo.Models.PackagePaymentStatus.AwaitingReview => ("Chờ admin duyệt", "bg-warning text-dark"),
                     CLBVo.Models.PackagePaymentStatus.Confirmed => ("Đã xác nhận", "bg-success"),
                     CLBVo.Models.PackagePaymentStatus.Rejected => ("Đã từ chối", "bg-danger"),
+                    CLBVo.Models.PackagePaymentStatus.RefundRequested => ("Chờ duyệt hoàn tiền", "bg-warning text-dark"),
+                    CLBVo.Models.PackagePaymentStatus.Refunded => ("Đã hoàn tiền", "bg-info text-dark"),
                     _ => ("Không xác định", "bg-secondary")
                 };
                 <tr>
@@ -86,6 +88,11 @@
                         {
                             <div class="small text-muted mt-1">@payment.AdminNote</div>
                         }
+                        @if (!string.IsNullOrWhiteSpace(payment.RefundReason))
+                        {
+                            <div class="small text-warning mt-1">Lý do hoàn: @payment.RefundReason</div>
+                            @if (payment.RefundReviewedAt.HasValue) { <div class="small text-muted">Xử lý bởi @payment.RefundReviewedByName · @payment.RefundReviewedAt.Value.ToString("dd/MM/yyyy HH:mm")</div> }
+                        }
                     </td>
                     <td>
                         @if (ViewBag.IsAdmin == true)
@@ -108,6 +115,19 @@
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
                                 </form>
                             </div>
+                        }
+                        @if (payment.Status == CLBVo.Models.PackagePaymentStatus.RefundRequested && User.IsInRole("Admin"))
+                        {
+                            <form asp-action="ApproveRefund" asp-route-id="@payment.Id" method="post" class="mb-2" onsubmit="return confirm('Duyệt hoàn tiền và hủy gói tập đang hoạt động liên quan?');">
+                                @Html.AntiForgeryToken()
+                                <input name="adminNote" maxlength="500" class="form-control form-control-sm mb-1" placeholder="Ghi chú xử lý (không bắt buộc)" />
+                                <button type="submit" class="btn btn-sm btn-success">Duyệt hoàn tiền</button>
+                            </form>
+                            <form asp-action="RejectRefund" asp-route-id="@payment.Id" method="post" class="mb-2">
+                                @Html.AntiForgeryToken()
+                                <input name="adminNote" maxlength="500" minlength="3" required class="form-control form-control-sm mb-1" placeholder="Lý do từ chối" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối hoàn</button>
+                            </form>
                         }
                     </td>
                 </tr>

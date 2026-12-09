@@ -24,10 +24,25 @@ public class Order
 
     public DateTime CreatedAt { get; set; } = TimeHelper.NowVN();
 
+    /// <summary>The first time payment for this order was confirmed.</summary>
+    public DateTime? PaidAt { get; set; }
+
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
     [Column(TypeName = "decimal(18,0)")]
     public decimal TotalAmount { get; set; }
+
+    [Column(TypeName = "decimal(18,0)")]
+    public decimal SubtotalAmount { get; set; }
+
+    [Column(TypeName = "decimal(18,0)")]
+    public decimal DiscountAmount { get; set; }
+
+    public int? DiscountCodeId { get; set; }
+    public DiscountCode? DiscountCode { get; set; }
+
+    [MaxLength(40)]
+    public string? DiscountCodeSnapshot { get; set; }
 
     [MaxLength(50)]
     public string PaymentMethod { get; set; } = "Cash"; // Cash, Transfer

@@ -22,17 +22,20 @@ public class AdminOrdersController : Controller
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IAuditService _auditService;
     private readonly IEmailService _emailService;
+    private readonly InventoryLedgerService _inventory;
 
     public AdminOrdersController(
         AppDbContext db,
         UserManager<IdentityUser> userManager,
         IAuditService auditService,
-        IEmailService emailService)
+        IEmailService emailService,
+        InventoryLedgerService inventory)
     {
         _db = db;
         _userManager = userManager;
         _auditService = auditService;
         _emailService = emailService;
+        _inventory = inventory;
     }
 
     // ==================== DANH SÁCH ĐƠN HÀNG ====================
@@ -83,6 +86,16 @@ public class AdminOrdersController : Controller
             .Include(item => item.Items)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (order == null) return NotFound();
+        if (order.Status != OrderStatus.Pending)
+        {
+            TempData["Error"] = "Chỉ có thể chỉnh sửa đơn hàng đang chờ xử lý. Đơn đã thanh toán cần quy trình điều chỉnh riêng.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+        if (await _db.DiscountRedemptions.AnyAsync(redemption => redemption.OrderId == id))
+        {
+            TempData["Error"] = "Đơn đã áp dụng mã giảm giá không thể sửa sản phẩm để tránh làm sai lịch sử giảm giá.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
         if (order.Items.Any(item => !item.ProductId.HasValue))
         {
             TempData["Error"] = "Đơn hàng có sản phẩm đã hết thời hạn lưu trong thùng rác nên không thể chỉnh sửa danh sách sản phẩm.";
@@ -153,6 +166,16 @@ public class AdminOrdersController : Controller
             .Include(item => item.Items)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (order == null) return NotFound();
+        if (order.Status != OrderStatus.Pending)
+        {
+            TempData["Error"] = "Chỉ có thể chỉnh sửa đơn hàng đang chờ xử lý. Đơn đã thanh toán cần quy trình điều chỉnh riêng.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+        if (await _db.DiscountRedemptions.AnyAsync(redemption => redemption.OrderId == id))
+        {
+            TempData["Error"] = "Đơn đã áp dụng mã giảm giá không thể sửa sản phẩm để tránh làm sai lịch sử giảm giá.";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
         if (order.Items.Any(item => !item.ProductId.HasValue))
         {
             TempData["Error"] = "Đơn hàng có sản phẩm đã hết thời hạn lưu trong thùng rác nên không thể chỉnh sửa danh sách sản phẩm.";
@@ -205,7 +228,8 @@ public class AdminOrdersController : Controller
             return View(model);
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var stockMovements = new List<InventoryMovement>();
         try
         {
             if (order.Status != OrderStatus.Cancelled)
@@ -233,7 +257,20 @@ public class AdminOrdersController : Controller
 
                     if (adjustedStock > int.MaxValue)
                         throw new OverflowException();
+                    var before = product.Stock;
                     product.Stock = (int)adjustedStock;
+                    if (product.Stock != before)
+                    {
+                        stockMovements.Add(_inventory.CreateMovement(
+                            product,
+                            product.Stock > before ? InventoryMovementType.Inbound : InventoryMovementType.Outbound,
+                            before,
+                            product.Stock,
+                            $"Điều chỉnh theo đơn hàng #{id}.",
+                            $"order:{id}:edit:{Guid.NewGuid():N}:product:{product.Id}",
+                            User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                            User.Identity?.Name));
+                    }
                 }
             }
 
@@ -241,6 +278,10 @@ public class AdminOrdersController : Controller
             order.PaymentMethod = model.PaymentMethod.Trim();
             order.Note = string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim();
             order.TotalAmount = totalAmount;
+            order.SubtotalAmount = totalAmount;
+            order.DiscountAmount = 0;
+            order.DiscountCodeId = null;
+            order.DiscountCodeSnapshot = null;
 
             _db.OrderItems.RemoveRange(order.Items);
             order.Items = items.Select(item => new OrderItem
@@ -251,6 +292,7 @@ public class AdminOrdersController : Controller
                 Quantity = item.Quantity
             }).ToList();
 
+            _db.InventoryMovements.AddRange(stockMovements);
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
         }
@@ -436,7 +478,7 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
 
     var user = await _userManager.GetUserAsync(User);
 
-    using var transaction = await _db.Database.BeginTransactionAsync();
+    await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
     try
     {
         var order = new Order
@@ -444,13 +486,17 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
             MemberId = memberId,
             CreatedByUserId = user?.Id ?? "POS",
             Status = OrderStatus.Paid,
+            PaidAt = TimeHelper.NowVN(),
             PaymentMethod = paymentMethod,
             Note = note,
             TotalAmount = 0,
+            SubtotalAmount = 0,
+            DiscountAmount = 0,
             Items = new List<OrderItem>()
         };
 
         decimal total = 0;
+        var stockChanges = new List<(Product Product, int Before, int After)>();
 
         foreach (var item in cartItems)
         {
@@ -459,7 +505,9 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
             if (!product.IsActive) throw new Exception($"Sản phẩm '{product.Name}' đã ngừng bán.");
             if (product.Stock < item.Quantity) throw new Exception($"Sản phẩm '{product.Name}' không đủ tồn kho (còn {product.Stock}).");
 
+            var stockBefore = product.Stock;
             product.Stock -= item.Quantity;
+            stockChanges.Add((product, stockBefore, product.Stock));
 
             order.Items.Add(new OrderItem
             {
@@ -472,8 +520,19 @@ public async Task<IActionResult> PosCheckout(string cartData, int? memberId, str
             total += (product.Price * item.Quantity);
         }
 
+        order.SubtotalAmount = total;
         order.TotalAmount = total;
         _db.Orders.Add(order);
+        await _db.SaveChangesAsync();
+        _db.InventoryMovements.AddRange(stockChanges.Select(change => _inventory.CreateMovement(
+            change.Product,
+            InventoryMovementType.Outbound,
+            change.Before,
+            change.After,
+            $"Bán hàng tại quầy, đơn #{order.Id}.",
+            $"order:{order.Id}:sale:product:{change.Product.Id}",
+            user?.Id,
+            user?.Email ?? user?.UserName)));
         await _db.SaveChangesAsync();
 
         await transaction.CommitAsync();

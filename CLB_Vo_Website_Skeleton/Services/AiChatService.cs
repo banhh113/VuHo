@@ -33,7 +33,7 @@ public class AiChatService
         CancellationToken cancellationToken)
     {
         var apiKey = _config["AISettings:ApiKey"];
-        var model = _config["AISettings:Model"] ?? "gemini-1.5-flash";
+        var model = _config["AISettings:Model"] ?? "gemini-3.8-flash";
 
         if (string.IsNullOrWhiteSpace(apiKey)
             || apiKey.Contains("YOUR_API_KEY", StringComparison.OrdinalIgnoreCase))
@@ -85,11 +85,13 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
 
         var json = JsonSerializer.Serialize(payload);
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
-        var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={apiKey}";
+        var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent";
 
         try
         {
-            using var response = await _httpClient.PostAsync(url, content, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+            request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Gemini returned HTTP {StatusCode}.", response.StatusCode);
@@ -116,6 +118,69 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
         catch (JsonException ex)
         {
             _logger.LogError(ex, "Gemini returned invalid JSON.");
+            return null;
+        }
+    }
+
+    public async Task<string?> GetAdminReplyAsync(
+        string systemInstruction,
+        string userMessage,
+        IReadOnlyList<ChatHistoryMessage> history,
+        CancellationToken cancellationToken)
+    {
+        var apiKey = _config["AISettings:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey)
+            || apiKey.Contains("YOUR_API_KEY", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var model = _config["AISettings:Model"] ?? "gemini-3.8-flash";
+        var contents = new List<object>();
+        foreach (var turn in history)
+        {
+            contents.Add(new
+            {
+                role = turn.Role == "assistant" ? "model" : "user",
+                parts = new[] { new { text = turn.Text } }
+            });
+        }
+        contents.Add(new { role = "user", parts = new[] { new { text = userMessage } } });
+        var payload = new
+        {
+            systemInstruction = new { parts = new[] { new { text = systemInstruction } } },
+            contents,
+            generationConfig = new { temperature = 0.2, maxOutputTokens = 350 }
+        };
+        var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent";
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+            };
+            request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Gemini admin assistant returned HTTP {StatusCode}.", response.StatusCode);
+                return null;
+            }
+
+            return ReadReply(await response.Content.ReadAsStringAsync(cancellationToken));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("Gemini admin assistant request timed out.");
+            return null;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Gemini admin assistant request failed.");
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Gemini admin assistant returned invalid JSON.");
             return null;
         }
     }

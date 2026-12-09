@@ -89,6 +89,29 @@ public sealed class NotificationService : INotificationService
         }
     }
 
+    public async Task NotifyUserAsync(string userId, string title, string body, string url, CancellationToken cancellationToken = default)
+    {
+        var exists = await _userManager.FindByIdAsync(userId);
+        if (exists == null) return;
+        _db.Notifications.Add(new Notification
+        {
+            UserId = userId,
+            Title = title,
+            Body = body,
+            Url = url,
+            CreatedAt = TimeHelper.NowVN()
+        });
+        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _hubContext.Clients.User(userId).SendAsync("ReceiveNotification", title, body, url, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Không thể gửi thông báo real-time tới UserId {UserId}.", userId);
+        }
+    }
+
     public async Task MarkUrlAsReadAsync(
         string userId,
         string url,

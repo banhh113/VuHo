@@ -51,13 +51,52 @@
                     <span class="nav-label">Dashboard</span>
                 </a>
             }
-            @if (CanAccess("dashboard") || CanAccess("training-management"))
-            {
-                <a asp-controller="AdminReports" asp-action="Index" class="admin-nav-item" data-tooltip="Báo cáo">
-                    <span class="nav-icon"><icon name="chart-line" size="20" /></span>
-                    <span class="nav-label">Báo cáo</span>
-                </a>
-            }
+            
+@if (CanAccess("dashboard") || CanAccess("training-management"))
+{
+    <a asp-controller="AdminReports"
+       asp-action="Index"
+       class="admin-nav-item"
+       data-tooltip="Báo cáo">
+
+        <span class="nav-icon">
+            <icon name="chart-line" size="20" />
+        </span>
+
+        <span class="nav-label">Báo cáo</span>
+    </a>
+}
+
+@if (CanAccess("financial-management"))
+{
+    <a asp-controller="AdminFinance"
+       asp-action="Index"
+       class="admin-nav-item"
+       data-tooltip="Thu chi CLB">
+
+        <span class="nav-icon">
+            <icon name="chart-line" size="20" />
+        </span>
+
+        <span class="nav-label">Thu chi CLB</span>
+    </a>
+}
+
+@if (User.IsInRole("Admin") && CanAccess("ai-assistant"))
+{
+    <a asp-controller="AdminAiAssistant"
+       asp-action="Index"
+       class="admin-nav-item"
+       data-tooltip="Trợ lý AI">
+
+        <span class="nav-icon">
+            <icon name="bot" size="20" />
+        </span>
+
+        <span class="nav-label">Trợ lý AI</span>
+    </a>
+}
+
 
             @if (CanAccess("registrations"))
             {
@@ -112,6 +151,10 @@
                             <a asp-controller="AdminLocations" asp-action="Index" class="admin-nav-item">Cơ sở</a>
                             <a asp-controller="AdminPackages" asp-action="Index" class="admin-nav-item">Gói tập (Học phí)</a>
                             <a asp-controller="AdminMembers" asp-action="PauseRequests" class="admin-nav-item">Yêu cầu bảo lưu</a>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <a asp-controller="AdminMembers" asp-action="TransferRequests" class="admin-nav-item">Chuyển nhượng gói</a>
+                            }
                         }
                         @if (CanAccess("feedback-management"))
                         {
@@ -125,7 +168,7 @@
                 </details>
             }
 
-            @if (CanAccess("shop-management"))
+            @if (CanAccess("shop-management") || CanAccess("inventory-management"))
             {
                 <!-- NHÓM 3: CỬA HÀNG & BÁN HÀNG -->
                 <details class="admin-nav-group">
@@ -134,9 +177,20 @@
                         <span class="nav-label">Cửa hàng & Bán hàng</span>
                     </summary>
                     <div class="admin-nav-sub">
-                        <a asp-controller="AdminProducts" asp-action="Index" class="admin-nav-item">Quản lý Sản phẩm (Kho)</a>
-                        <a asp-controller="AdminOrders" asp-action="POS" class="admin-nav-item">Bán hàng (POS)</a>
-                        <a asp-controller="AdminOrders" asp-action="Index" class="admin-nav-item">Quản lý Đơn hàng</a>
+                        @if (CanAccess("shop-management"))
+                        {
+                            <a asp-controller="AdminProducts" asp-action="Index" class="admin-nav-item">Quản lý Sản phẩm</a>
+                            <a asp-controller="AdminOrders" asp-action="POS" class="admin-nav-item">Bán hàng (POS)</a>
+                            <a asp-controller="AdminOrders" asp-action="Index" class="admin-nav-item">Quản lý Đơn hàng</a>
+                        }
+                        @if (CanAccess("inventory-management"))
+                        {
+                            <a asp-controller="AdminInventory" asp-action="Index" class="admin-nav-item">Nhật ký nhập xuất kho</a>
+                        }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <a asp-controller="AdminDiscounts" asp-action="Index" class="admin-nav-item">Mã giảm giá</a>
+                        }
                     </div>
                 </details>
             }
@@ -157,6 +211,8 @@
                     </div>
                 </details>
             }
+
+            
 
             @if (currentUserIsAdmin || CanAccess("club-settings"))
             {

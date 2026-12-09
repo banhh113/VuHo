@@ -47,9 +47,23 @@ public class MemberPortalController : Controller
         if (member == null)
             return NotFound("Không tìm thấy hồ sơ thành viên liên kết với tài khoản này.");
 
-        ViewBag.IsHLV = User.IsInRole("HLV");
+        ViewBag.IsHLV = User.IsInRole("Staff")
+            && (member.Category == "HLV" || member.Category == "Trợ giảng");
         ViewBag.AccountEmail = user.Email;
         ViewBag.AccountId = user.Id;
+        if (!ViewBag.IsHLV)
+        {
+            ViewBag.PauseHistory = await _db.PauseRequests.AsNoTracking()
+                .Where(request => request.MemberId == member.Id)
+                .OrderByDescending(request => request.CreatedAt)
+                .Take(10)
+                .ToListAsync(HttpContext.RequestAborted);
+            ViewBag.TransferHistory = await _db.SubscriptionTransferRequests.AsNoTracking()
+                .Where(request => request.FromMemberId == member.Id || request.ToMemberId == member.Id)
+                .OrderByDescending(request => request.CreatedAt)
+                .Take(10)
+                .ToListAsync(HttpContext.RequestAborted);
+        }
 
         return View(member);
     }
@@ -341,6 +355,14 @@ public class MemberPortalController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var pendingTransfer = await _db.SubscriptionTransferRequests.AnyAsync(request =>
+            request.FromMemberId == member.Id && request.Status == SubscriptionTransferStatus.Pending);
+        if (pendingTransfer)
+        {
+            TempData["Error"] = "Bạn đang có yêu cầu chuyển nhượng chờ xử lý nên chưa thể gửi yêu cầu bảo lưu.";
+            return RedirectToAction(nameof(Index));
+        }
+
         ViewBag.ActiveSub = activeSub;
         var today = TimeHelper.NowVN().Date;
         return View(new PauseRequestInputModel
@@ -357,8 +379,9 @@ public class MemberPortalController : Controller
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, HttpContext.RequestAborted);
         var member = await _db.Members.FirstOrDefaultAsync(m => m.UserId == user.Id);
-        if (member == null) return NotFound();
+        if (member == null) { await transaction.RollbackAsync(); return NotFound(); }
 
         var activeSub = await _db.MemberSubscriptions
             .Include(subscription => subscription.Package)
@@ -368,34 +391,200 @@ public class MemberPortalController : Controller
                 && subscription.Status == SubscriptionStatus.Active);
         if (activeSub == null)
         {
+            await transaction.RollbackAsync();
             TempData["Error"] = "Không tìm thấy gói tập đang hoạt động để bảo lưu.";
             return RedirectToAction(nameof(Index));
         }
 
         ViewBag.ActiveSub = activeSub;
         if (!ModelState.IsValid)
+        {
+            await transaction.RollbackAsync();
             return View(model);
+        }
+
+        if (model.EndDate.Date > activeSub.EndDate.Date)
+        {
+            await transaction.RollbackAsync();
+            ModelState.AddModelError(nameof(model.EndDate), "Thời gian bảo lưu phải nằm trong thời hạn gói tập hiện tại.");
+            return View(model);
+        }
 
         var pendingRequest = await _db.PauseRequests.AnyAsync(request =>
             request.MemberId == member.Id && request.Status == PauseStatus.Pending);
-        if (pendingRequest)
+        var pendingTransfer = await _db.SubscriptionTransferRequests.AnyAsync(request =>
+            request.SubscriptionId == activeSub.Id && request.Status == SubscriptionTransferStatus.Pending);
+        if (pendingRequest || pendingTransfer)
         {
-            TempData["Error"] = "Bạn đã có một yêu cầu bảo lưu đang chờ xử lý.";
+            await transaction.RollbackAsync();
+            TempData["Error"] = pendingRequest
+                ? "Bạn đã có một yêu cầu bảo lưu đang chờ xử lý."
+                : "Gói đang có yêu cầu chuyển nhượng chờ xử lý nên chưa thể bảo lưu.";
             return RedirectToAction(nameof(Index));
         }
 
-        _db.PauseRequests.Add(new PauseRequest
+        var pauseRequest = new PauseRequest
         {
             MemberId = member.Id,
             MemberSubscriptionId = activeSub.Id,
             StartDate = model.StartDate.Date,
             EndDate = model.EndDate.Date,
             Reason = model.Reason.Trim()
-        });
+        };
+        _db.PauseRequests.Add(pauseRequest);
         await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        await _auditService.LogAsync("RequestPause", "PauseRequest", pauseRequest.Id.ToString(),
+            $"Hội viên gửi yêu cầu bảo lưu từ {model.StartDate:dd/MM/yyyy} đến {model.EndDate:dd/MM/yyyy}.");
 
         TempData["Success"] = "Đã gửi yêu cầu bảo lưu. Vui lòng chờ Admin duyệt.";
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet("transfer-request")]
+    [Authorize(Roles = "Member")]
+    public async Task<IActionResult> RequestTransfer()
+    {
+        var member = await GetCurrentMemberAsync();
+        if (member == null) return NotFound();
+        await PopulateTransferOptionsAsync(member.Id);
+        return View(new SubscriptionTransferInputModel());
+    }
+
+    [HttpPost("transfer-request")]
+    [Authorize(Roles = "Member")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestTransfer(SubscriptionTransferInputModel model)
+    {
+        var member = await GetCurrentMemberAsync();
+        if (member == null) return NotFound();
+
+        if (!ModelState.IsValid)
+        {
+            await PopulateTransferOptionsAsync(member.Id);
+            return View(model);
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var today = TimeHelper.NowVN().Date;
+        var subscription = await _db.MemberSubscriptions
+            .Include(item => item.Package)
+            .FirstOrDefaultAsync(item => item.Id == model.SubscriptionId
+                && item.MemberId == member.Id
+                && item.Status == SubscriptionStatus.Active
+                && item.RemainingSessions > 0
+                && item.EndDate >= today);
+        if (subscription == null)
+        {
+            await transaction.RollbackAsync();
+            ModelState.AddModelError(nameof(model.SubscriptionId), "Gói tập không còn đủ điều kiện chuyển nhượng.");
+            await PopulateTransferOptionsAsync(member.Id);
+            return View(model);
+        }
+
+        var hasPendingPause = await _db.PauseRequests.AnyAsync(request =>
+            request.MemberSubscriptionId == subscription.Id && request.Status == PauseStatus.Pending);
+        var hasPendingTransfer = await _db.SubscriptionTransferRequests.AnyAsync(request =>
+            request.SubscriptionId == subscription.Id && request.Status == SubscriptionTransferStatus.Pending);
+        if (hasPendingPause || hasPendingTransfer)
+        {
+            await transaction.RollbackAsync();
+            ModelState.AddModelError(string.Empty,
+                "Gói đang có yêu cầu bảo lưu hoặc chuyển nhượng chờ xử lý, không thể gửi yêu cầu khác.");
+            await PopulateTransferOptionsAsync(member.Id);
+            return View(model);
+        }
+
+        var phone = NormalizePhone(model.RecipientPhone);
+        var phoneVariants = PhoneVariants(phone);
+        var candidates = await _db.Members
+            .Where(candidate => candidate.UserId != null
+                && candidate.Id != member.Id
+                && candidate.Phone != null
+                && phoneVariants.Contains(candidate.Phone))
+            .ToListAsync();
+        var recipients = new List<Member>();
+        foreach (var candidate in candidates)
+        {
+            if (NormalizePhone(candidate.Phone) == phone && !string.IsNullOrWhiteSpace(candidate.UserId))
+            {
+                var account = await _userManager.FindByIdAsync(candidate.UserId);
+                if (account != null && await _userManager.IsInRoleAsync(account, "Member"))
+                    recipients.Add(candidate);
+            }
+        }
+
+        if (recipients.Count != 1
+            || !string.Equals(recipients[0].FullName.Trim(), model.RecipientName.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            await transaction.RollbackAsync();
+            ModelState.AddModelError(nameof(model.RecipientPhone),
+                "Không tìm thấy duy nhất một tài khoản võ sinh khớp với họ tên và số điện thoại này.");
+            await PopulateTransferOptionsAsync(member.Id);
+            return View(model);
+        }
+
+        var recipient = recipients[0];
+        var request = new SubscriptionTransferRequest
+        {
+            SubscriptionId = subscription.Id,
+            FromMemberId = member.Id,
+            ToMemberId = recipient.Id,
+            FromMemberName = member.FullName,
+            ToMemberName = recipient.FullName,
+            ToMemberPhone = recipient.Phone ?? phone,
+            Reason = model.Reason.Trim(),
+            Status = SubscriptionTransferStatus.Pending,
+            CreatedAt = TimeHelper.NowVN()
+        };
+        _db.SubscriptionTransferRequests.Add(request);
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        await _auditService.LogAsync("RequestTransfer", "MemberSubscription", subscription.Id.ToString(),
+            $"Hội viên gửi yêu cầu chuyển gói cho {recipient.FullName}; đang chờ Admin duyệt.");
+        TempData["Success"] = "Đã gửi yêu cầu chuyển nhượng. Gói chỉ đổi chủ sau khi Admin duyệt.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task PopulateTransferOptionsAsync(int memberId)
+    {
+        var today = TimeHelper.NowVN().Date;
+        var pendingTransferIds = await _db.SubscriptionTransferRequests
+            .Where(request => request.FromMemberId == memberId
+                && request.Status == SubscriptionTransferStatus.Pending)
+            .Select(request => request.SubscriptionId)
+            .ToListAsync();
+        var pendingPauseIds = await _db.PauseRequests
+            .Where(request => request.MemberId == memberId && request.Status == PauseStatus.Pending)
+            .Select(request => request.MemberSubscriptionId)
+            .ToListAsync();
+        ViewBag.TransferSubscriptions = await _db.MemberSubscriptions
+            .Include(item => item.Package)
+            .Where(item => item.MemberId == memberId
+                && item.Status == SubscriptionStatus.Active
+                && item.RemainingSessions > 0
+                && item.EndDate >= today
+                && !pendingTransferIds.Contains(item.Id)
+                && !pendingPauseIds.Contains(item.Id))
+            .OrderByDescending(item => item.EndDate)
+            .ToListAsync();
+    }
+
+    private static string NormalizePhone(string? value)
+    {
+        var digits = new string((value ?? "").Where(char.IsDigit).ToArray());
+        if (digits.StartsWith("84", StringComparison.Ordinal) && digits.Length == 11)
+            return "0" + digits[2..];
+        return digits;
+    }
+
+    private static string[] PhoneVariants(string normalizedPhone)
+    {
+        if (normalizedPhone.Length == 10 && normalizedPhone.StartsWith('0'))
+            return new[] { normalizedPhone, "+84" + normalizedPhone[1..], "84" + normalizedPhone[1..] };
+        return new[] { normalizedPhone };
     }
 
     private async Task<Member?> GetCurrentMemberAsync()

@@ -30,6 +30,11 @@
         </div>
 
         <div class="row">
+            <div class="col-md-6 form-group mb-3"><label asp-for="UnitName" class="form-label text-warning">Đơn vị tính</label><input asp-for="UnitName" class="form-control" maxlength="30" required /></div>
+            <div class="col-md-6 form-group mb-3"><label asp-for="MinimumStock" class="form-label text-warning">Ngưỡng cảnh báo tồn kho</label><input asp-for="MinimumStock" type="number" min="0" class="form-control" required /></div>
+        </div>
+
+        <div class="row">
             <div class="col-md-6">
                 <div class="form-group mb-3">
                     <label asp-for="Price" class="form-label text-warning">Giá bán (VNĐ) *</label>
@@ -39,9 +44,9 @@
             </div>
             <div class="col-md-6">
                 <div class="form-group mb-3">
-                    <label asp-for="Stock" class="form-label text-warning">Số lượng tồn kho *</label>
-                    <input asp-for="Stock" type="number" min="0" class="form-control" required />
-                    <span asp-validation-for="Stock" class="text-danger"></span>
+                    <label asp-for="Stock" class="form-label text-warning">Số lượng tồn kho</label>
+                    <input value="@Model.Stock" type="number" class="form-control" readonly />
+                    <small class="text-muted">Thay đổi tồn kho tại mục Nhật ký nhập xuất kho để lưu lịch sử.</small>
                 </div>
             </div>
         </div>

@@ -26,7 +26,7 @@ public class AdminController : Controller
         var next7Days = now.Date.AddDays(7);
 
         // 1. Thống kê số lượng
-        var totalMembers = await _db.Members.CountAsync(m => m.Role != "HLV");
+        var totalMembers = await _db.Members.CountAsync(m => m.Category != "HLV" && m.Category != "Trợ giảng");
         var activeMembers = await _db.MemberSubscriptions
             .Where(s => s.Status == SubscriptionStatus.Active && s.EndDate >= now.Date)
             .Select(s => s.MemberId)
@@ -50,17 +50,20 @@ public class AdminController : Controller
             .Where(o => o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed)
             .SumAsync(o => o.TotalAmount);
 
-        // Doanh thu Gói tập
-        var subRevenue = await _db.MemberSubscriptions.SumAsync(s => s.PriceAtPurchase);
+        // Package receipts linked to a store order are represented by that order to avoid counting them twice.
+        var subRevenue = await _db.PackagePayments
+            .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null)
+            .SumAsync(payment => payment.Amount);
         
         var totalRevenue = orderRevenue + subRevenue;
 
         var revenueThisMonth = await _db.Orders
-            .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) && o.CreatedAt >= startOfMonth)
+            .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) && o.PaidAt >= startOfMonth)
             .SumAsync(o => o.TotalAmount)
-            + await _db.MemberSubscriptions
-            .Where(s => s.CreatedAt >= startOfMonth)
-            .SumAsync(s => s.PriceAtPurchase);
+            + await _db.PackagePayments
+                .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null
+                    && (payment.ReviewedAt ?? payment.CreatedAt) >= startOfMonth)
+                .SumAsync(payment => payment.Amount);
 
         // 3. Dữ liệu biểu đồ 6 tháng gần nhất
         var sixMonthsAgo = startOfMonth.AddMonths(-5);
@@ -70,17 +73,18 @@ public class AdminController : Controller
         for (int i = 0; i < 6; i++)
         {
             var monthStart = sixMonthsAgo.AddMonths(i);
-            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
             months.Add($"T{monthStart.Month}");
 
             var mOrderRev = await _db.Orders
                 .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) 
-                         && o.CreatedAt >= monthStart && o.CreatedAt <= monthEnd)
+                         && o.PaidAt >= monthStart && o.PaidAt < monthStart.AddMonths(1))
                 .SumAsync(o => o.TotalAmount);
 
-            var mSubRev = await _db.MemberSubscriptions
-                .Where(s => s.CreatedAt >= monthStart && s.CreatedAt <= monthEnd)
-                .SumAsync(s => s.PriceAtPurchase);
+            var mSubRev = await _db.PackagePayments
+                .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null
+                    && (payment.ReviewedAt ?? payment.CreatedAt) >= monthStart
+                    && (payment.ReviewedAt ?? payment.CreatedAt) < monthStart.AddMonths(1))
+                .SumAsync(payment => payment.Amount);
 
             revenues.Add(mOrderRev + mSubRev);
         }

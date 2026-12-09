@@ -14,12 +14,16 @@ public static class RolePermissionCatalog
         new RolePermissionDefinition("feedback-management", "Quản lý đánh giá", "Quản lý đánh giá và ghi chú tiến bộ của võ sinh."),
         new RolePermissionDefinition("shop-management", "Cửa hàng & bán hàng", "Quản lý sản phẩm, tồn kho, đơn hàng và bán hàng tại quầy."),
         new RolePermissionDefinition("payment-management", "Thanh toán & ngân hàng", "Quản lý yêu cầu thanh toán gói tập và tài khoản ngân hàng."),
+        new RolePermissionDefinition("ai-assistant", "Trợ lý AI quản trị", "Trợ lý báo cáo chỉ dành cho Admin; Staff và Member không thể truy cập."),
+        new RolePermissionDefinition("financial-management", "Thu chi CLB", "Xem số liệu thu chi và gửi đề xuất chi phí."),
+        new RolePermissionDefinition("inventory-management", "Nhật ký kho", "Xem và ghi nhận các giao dịch nhập, xuất, điều chỉnh kho."),
         new RolePermissionDefinition("club-settings", "Cài đặt CLB", "Chỉnh sửa thông tin công khai của câu lạc bộ."),
         new RolePermissionDefinition("member-portal", "Trang cá nhân võ sinh", "Xem hồ sơ, gói tập và chức năng trang cá nhân."),
         new RolePermissionDefinition("member-feedback", "Gửi đánh giá", "Gửi và xem đánh giá, tiến bộ cá nhân."),
         new RolePermissionDefinition("member-payments", "Thanh toán gói tập", "Tạo yêu cầu thanh toán và xác nhận đã chuyển khoản."),
         new RolePermissionDefinition("shop-use", "Mua hàng", "Sử dụng giỏ hàng và xem đơn mua của bản thân."),
-        new RolePermissionDefinition("coach-schedule", "Lịch dạy huấn luyện viên", "Xem lịch dạy và danh sách lớp được phân công.")
+        new RolePermissionDefinition("coach-schedule", "Lịch dạy huấn luyện viên", "Xem lịch dạy và danh sách lớp được phân công."),
+        new RolePermissionDefinition("ai-assistant","Trợ lý AI","Admin xem báo cáo quản trị; Staff chỉ xem dữ liệu thuộc phạm vi cá nhân được cấp.")
     };
 
     public static bool Contains(string key) => All.Any(item => item.Key == key);
@@ -29,12 +33,9 @@ public static class RolePermissionCatalog
         "Staff" => new[]
         {
             "dashboard", "registrations", "check-in", "feedback-management",
-            "shop-management", "payment-management", "member-payments", "shop-use"
-        },
-        "HLV" => new[]
-        {
-            "check-in", "feedback-management", "member-portal", "member-feedback",
-            "member-payments", "shop-use", "coach-schedule"
+            "shop-management", "payment-management", "member-payments", "shop-use",
+            "financial-management", "inventory-management",
+            "coach-schedule", "ai-assistant"
         },
         "Member" => new[]
         {

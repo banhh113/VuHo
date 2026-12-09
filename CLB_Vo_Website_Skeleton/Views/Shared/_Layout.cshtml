@@ -114,7 +114,7 @@
                             </span>
                         </a>
                     }
-                    else if (User.IsInRole("HLV") && canUseCoachSchedule)
+                    else if (User.IsInRole("Staff") && canUseCoachSchedule)
                     {
                         <!-- Nút Lịch dạy (Cho HLV) -->
                         <a href="/coach" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
@@ -178,7 +178,7 @@
                     {
                         <a href="/admin" style="color:var(--gold)">Trang quản trị</a>
                     }
-                    else if (User.IsInRole("HLV") && canUseCoachSchedule)
+                    else if (User.IsInRole("Staff") && canUseCoachSchedule)
                     {
                         <a href="/coach" style="color:var(--gold)">Lịch dạy</a>
                     }

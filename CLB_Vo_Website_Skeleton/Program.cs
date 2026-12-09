@@ -61,6 +61,9 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<AiChatService>();
+builder.Services.AddScoped<AdminAiService>();
+builder.Services.AddScoped<InventoryLedgerService>();
+builder.Services.AddScoped<DiscountService>();
 builder.Services.AddScoped<IRolePermissionService, RolePermissionService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
@@ -237,7 +240,7 @@ if (args.Contains("--migrate-uploads-to-cloudinary", StringComparer.OrdinalIgnor
     return;
 }
 
-// Keep the deployed database schema in sync before seeders or requests query newer columns.
+// Apply database changes only when explicitly enabled after a database backup.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -246,9 +249,13 @@ using (var scope = app.Services.CreateScope())
     var pendingMigrationList = pendingMigrations.ToList();
     if (pendingMigrationList.Count > 0)
     {
-        logger.LogInformation("Applying {Count} pending database migrations: {Migrations}",
+        logger.LogInformation("Found {Count} pending database migrations: {Migrations}",
             pendingMigrationList.Count, string.Join(", ", pendingMigrationList));
-        await db.Database.MigrateAsync();
+        if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+            await db.Database.MigrateAsync();
+        else
+            throw new InvalidOperationException(
+                "Database migrations are pending. Back up the database, apply the generated EF migration, then restart the application.");
     }
 }
 

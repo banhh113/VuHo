@@ -17,6 +17,12 @@ public class Product
     [MaxLength(200)]
     public string Name { get; set; } = "";
 
+    [Required, MaxLength(30)]
+    public string UnitName { get; set; } = "cái";
+
+    [Range(0, int.MaxValue)]
+    public int MinimumStock { get; set; } = 5;
+
     [MaxLength(1000)]
     public string? Description { get; set; }
 

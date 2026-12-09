@@ -1,0 +1,853 @@
+
+@model CLBVo.ViewModels.FinancialIndexViewModel
+@using CLBVo.Models
+
+@{
+    ViewData["Title"] = "Thu chi CLB";
+    Layout = "_AdminLayout";
+
+    var balance = Model.IncomeTotal - Model.ApprovedExpenseTotal;
+
+    var maxTrendValue = Model.Trend
+        .SelectMany(point => new[] { point.Income, point.Expense })
+        .DefaultIfEmpty(0m)
+        .Max();
+
+    var maxCategoryValue = Model.ExpenseByCategory
+        .Select(item => item.Amount)
+        .DefaultIfEmpty(0m)
+        .Max();
+}
+
+<style>
+    .vh-finance {
+        color: #f4f4f4;
+        --vf-red: #c51f32;
+        --vf-gold: #e6b84a;
+        --vf-border: rgba(255,255,255,.09);
+    }
+
+    .vf-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 25px;
+    }
+
+    .vf-header h1 {
+        font-size: clamp(24px, 3vw, 31px);
+        font-weight: 900;
+        color: #fff;
+        margin: 0 0 7px;
+    }
+
+    .vf-header p {
+        margin: 0;
+        color: #999;
+        font-size: 13px;
+    }
+
+    .vf-primary-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 11px 17px;
+        border-radius: 9px;
+        color: white;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 800;
+        border: 1px solid #d33245;
+        background: linear-gradient(135deg, #d32b40, #8d1628);
+        transition: .2s;
+    }
+
+    .vf-primary-btn:hover {
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(197,31,50,.2);
+    }
+
+    .vf-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 20px;
+    }
+
+    .vf-stat {
+        position: relative;
+        overflow: hidden;
+        background: #141517;
+        border: 1px solid var(--vf-border);
+        border-radius: 14px;
+        padding: 19px;
+        min-height: 135px;
+    }
+
+    .vf-stat::after {
+        content: "";
+        position: absolute;
+        width: 95px;
+        height: 95px;
+        border-radius: 50%;
+        right: -35px;
+        top: -40px;
+        background: var(--vf-glow, rgba(255,255,255,.03));
+        filter: blur(2px);
+    }
+
+    .vf-stat-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #aaa;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 15px;
+    }
+
+    .vf-stat-value {
+        font-size: clamp(19px, 2vw, 25px);
+        font-weight: 900;
+        color: var(--vf-color, #fff);
+        overflow-wrap: anywhere;
+    }
+
+    .vf-stat-sub {
+        color: #777;
+        font-size: 11px;
+        margin-top: 8px;
+    }
+
+    .vf-panel {
+        background: #141517;
+        border: 1px solid var(--vf-border);
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 19px;
+    }
+
+    .vf-panel-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+
+    .vf-panel-heading h2 {
+        font-size: 15px;
+        font-weight: 900;
+        color: #fff;
+        margin: 0;
+    }
+
+    .vf-panel-heading p {
+        color: #888;
+        font-size: 11px;
+        margin: 5px 0 0;
+    }
+
+    .vf-legend {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        color: #aaa;
+        font-size: 11px;
+    }
+
+    .vf-legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .vf-legend i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+
+    .vf-trend-list {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .vf-trend-item {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        gap: 13px;
+        align-items: center;
+    }
+
+    .vf-trend-date {
+        color: #aaa;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .vf-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .vf-bar {
+        height: 9px;
+        min-width: 2px;
+        border-radius: 20px;
+        transition: width .5s ease;
+    }
+
+    .vf-bar.income {
+        background: linear-gradient(90deg, #168b59, #38ca8a);
+    }
+
+    .vf-bar.expense {
+        background: linear-gradient(90deg, #9d1d30, #e34758);
+    }
+
+    .vf-trend-values {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 5px;
+        font-size: 10px;
+        color: #999;
+    }
+
+    .vf-category-list {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .vf-category-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 7px;
+        font-size: 12px;
+    }
+
+    .vf-category-name {
+        color: #ddd;
+        font-weight: 700;
+    }
+
+    .vf-category-amount {
+        color: var(--vf-gold);
+        font-weight: 900;
+    }
+
+    .vf-category-track {
+        height: 8px;
+        border-radius: 20px;
+        overflow: hidden;
+        background: #2b2c30;
+    }
+
+    .vf-category-progress {
+        height: 100%;
+        border-radius: 20px;
+        background: linear-gradient(90deg, #a51d30, #e5b64a);
+    }
+
+    .vf-filter {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        align-items: end;
+    }
+
+    .vf-filter label {
+        display: block;
+        color: #aaa;
+        font-size: 11px;
+        font-weight: 800;
+        margin-bottom: 7px;
+    }
+
+    .vf-finance .form-control,
+    .vf-finance .form-select {
+        background: #0e0f11;
+        border: 1px solid #393a3f;
+        color: #eee;
+        border-radius: 8px;
+        min-height: 41px;
+        font-size: 12px;
+    }
+
+    .vf-finance .form-control:focus,
+    .vf-finance .form-select:focus {
+        border-color: var(--vf-red);
+        box-shadow: 0 0 0 3px rgba(197,31,50,.1);
+    }
+
+    .vf-btn {
+        min-height: 41px;
+        width: 100%;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .vf-table-wrap {
+        overflow-x: auto;
+    }
+
+    .vf-table {
+        width: 100%;
+        min-width: 900px;
+        border-collapse: collapse;
+        color: #ddd;
+        font-size: 12px;
+    }
+
+    .vf-table th {
+        padding: 13px 12px;
+        text-align: left;
+        white-space: nowrap;
+        color: #aaa;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        border-bottom: 1px solid #35363a;
+        background: #191a1d;
+    }
+
+    .vf-table td {
+        padding: 13px 12px;
+        border-bottom: 1px solid rgba(255,255,255,.055);
+        vertical-align: middle;
+    }
+
+    .vf-table tbody tr:hover {
+        background: rgba(255,255,255,.025);
+    }
+
+    .vf-table a {
+        color: var(--vf-gold);
+        text-decoration: none;
+    }
+
+    .vf-table a:hover {
+        text-decoration: underline;
+    }
+
+    .vf-type {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 9px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 900;
+    }
+
+    .vf-type.income {
+        background: rgba(39,174,112,.12);
+        color: #50d69a;
+    }
+
+    .vf-type.expense {
+        background: rgba(213,55,70,.12);
+        color: #ff7784;
+    }
+
+    .vf-status {
+        display: inline-block;
+        padding: 5px 9px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .vf-status.approved {
+        background: rgba(39,174,112,.12);
+        color: #55d59b;
+    }
+
+    .vf-status.pending {
+        background: rgba(230,184,74,.12);
+        color: #e9c46b;
+    }
+
+    .vf-status.rejected {
+        background: rgba(213,55,70,.12);
+        color: #ff7b86;
+    }
+
+    .vf-amount-income {
+        color: #50d69a;
+        font-weight: 900;
+        white-space: nowrap;
+    }
+
+    .vf-amount-expense {
+        color: #ff7784;
+        font-weight: 900;
+        white-space: nowrap;
+    }
+
+    .vf-action-group {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+
+    .vf-action-group form {
+        margin: 0;
+    }
+
+    .vf-action {
+        border-radius: 6px;
+        padding: 6px 9px;
+        font-size: 10px;
+        font-weight: 800;
+    }
+
+    .vf-empty {
+        text-align: center;
+        color: #888;
+        padding: 40px 15px !important;
+    }
+
+    .vf-note {
+        border: 1px solid rgba(230,184,74,.2);
+        border-radius: 10px;
+        padding: 12px 14px;
+        color: #c9b477;
+        background: rgba(230,184,74,.055);
+        font-size: 11px;
+        line-height: 1.7;
+    }
+
+    @@media(max-width: 1050px) {
+        .vf-stat-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .vf-filter {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media(max-width: 600px) {
+        .vf-stat-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .vf-filter {
+            grid-template-columns: 1fr;
+        }
+
+        .vf-panel {
+            padding: 14px;
+        }
+
+        .vf-trend-item {
+            grid-template-columns: 75px minmax(0, 1fr);
+        }
+    }
+</style>
+
+<div class="vh-finance vf-finance">
+
+    <div class="vf-header">
+        <div>
+            <h1><icon name="chart-line" size="27" /> Thu chi CLB</h1>
+            <p>Quản lý doanh thu, chi phí, đề xuất và tình hình tài chính của CLB Vũ Hổ.</p>
+        </div>
+
+        <a asp-action="Create" class="vf-primary-btn">
+            <icon name="plus" size="16" />
+            Tạo đề xuất chi
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    @if (Model.IsAdmin)
+    {
+        <div class="vf-stat-grid">
+
+            <div class="vf-stat" style="--vf-color:#50d69a;--vf-glow:rgba(39,174,112,.12)">
+                <div class="vf-stat-label">
+                    <icon name="trending-up" size="17" />
+                    TỔNG KHOẢN THU
+                </div>
+                <div class="vf-stat-value">@Model.IncomeTotal.ToString("N0") đ</div>
+                <div class="vf-stat-sub">Gói tập và đơn hàng hợp lệ, cộng khoản thu thủ công nếu có.</div>
+            </div>
+
+            <div class="vf-stat" style="--vf-color:#ff7784;--vf-glow:rgba(213,55,70,.12)">
+                <div class="vf-stat-label">
+                    <icon name="trending-down" size="17" />
+                    CHI PHÍ ĐÃ DUYỆT
+                </div>
+                <div class="vf-stat-value">@Model.ApprovedExpenseTotal.ToString("N0") đ</div>
+                <div class="vf-stat-sub">Chỉ tính các khoản chi đã được Admin duyệt.</div>
+            </div>
+
+            <div class="vf-stat" style="--vf-color:#e6b84a;--vf-glow:rgba(230,184,74,.12)">
+                <div class="vf-stat-label">
+                    <icon name="wallet" size="17" />
+                    CHÊNH LỆCH THU CHI
+                </div>
+                <div class="vf-stat-value">@balance.ToString("N0") đ</div>
+                <div class="vf-stat-sub">Tổng thu hợp lệ trừ chi phí đã duyệt.</div>
+            </div>
+
+            <div class="vf-stat" style="--vf-color:#e6b84a;--vf-glow:rgba(230,184,74,.12)">
+                <div class="vf-stat-label">
+                    <icon name="clock" size="17" />
+                    CHI PHÍ CHỜ DUYỆT
+                </div>
+                <div class="vf-stat-value">@Model.PendingExpenseTotal.ToString("N0") đ</div>
+                <div class="vf-stat-sub">Khoản chi Staff đã gửi, đang chờ xử lý.</div>
+            </div>
+
+        </div>
+
+        <section class="vf-panel">
+            <div class="vf-panel-heading">
+                <div>
+                    <h2><icon name="chart-line" size="18" /> Biến động thu chi</h2>
+                    <p>So sánh doanh thu và chi phí đã duyệt theo ngày trong khoảng lọc.</p>
+                </div>
+
+                <div class="vf-legend">
+                    <span><i style="background:#38ca8a"></i> Thu</span>
+                    <span><i style="background:#e34758"></i> Chi</span>
+                </div>
+            </div>
+
+            @if (Model.Trend.Count > 0)
+            {
+                <div class="vf-trend-list">
+                    @foreach (var point in Model.Trend)
+                    {
+                        var incomeWidth = maxTrendValue <= 0 ? 0 :
+                            (int)Math.Round((double)(point.Income / maxTrendValue * 100m));
+
+                        var expenseWidth = maxTrendValue <= 0 ? 0 :
+                            (int)Math.Round((double)(point.Expense / maxTrendValue * 100m));
+
+                        <div class="vf-trend-item">
+                            <div class="vf-trend-date">@point.Date.ToString("dd/MM/yyyy")</div>
+
+                            <div>
+                                <div class="vf-bars">
+                                    <div class="vf-bar income" style="width:@incomeWidth%"></div>
+                                    <div class="vf-bar expense" style="width:@expenseWidth%"></div>
+                                </div>
+
+                                <div class="vf-trend-values">
+                                    <span>Thu: @point.Income.ToString("N0") đ</span>
+                                    <span>Chi: @point.Expense.ToString("N0") đ</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="vf-empty">Chưa có dữ liệu thu chi trong khoảng thời gian này.</div>
+            }
+        </section>
+
+        <section class="vf-panel">
+            <div class="vf-panel-heading">
+                <div>
+                    <h2><icon name="chart-pie" size="18" /> Chi phí theo danh mục</h2>
+                    <p>Thống kê các khoản chi đã được duyệt.</p>
+                </div>
+            </div>
+
+            @if (Model.ExpenseByCategory.Count > 0)
+            {
+                <div class="vf-category-list">
+                    @foreach (var item in Model.ExpenseByCategory)
+                    {
+                        var categoryWidth = maxCategoryValue <= 0 ? 0 :
+                            (int)Math.Round((double)(item.Amount / maxCategoryValue * 100m));
+
+                        <div>
+                            <div class="vf-category-top">
+                                <span class="vf-category-name">@item.Category</span>
+                                <span class="vf-category-amount">@item.Amount.ToString("N0") đ</span>
+                            </div>
+                            <div class="vf-category-track">
+                                <div class="vf-category-progress" style="width:@categoryWidth%"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="vf-empty">Chưa có khoản chi được duyệt để thống kê.</div>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="vf-panel">
+            <div class="vf-panel-heading">
+                <div>
+                    <h2><icon name="lock" size="18" /> Phạm vi dữ liệu của nhân viên</h2>
+                    <p>Bạn chỉ xem được các khoản chi do chính mình tạo.</p>
+                </div>
+            </div>
+
+            <div class="vf-stat">
+                <div class="vf-stat-label">
+                    <icon name="clock" size="17" />
+                    ĐỀ XUẤT ĐANG CHỜ DUYỆT
+                </div>
+                <div class="vf-stat-value" style="color:#e6b84a">
+                    @Model.PendingExpenseTotal.ToString("N0") đ
+                </div>
+            </div>
+        </div>
+    }
+
+    <section class="vf-panel">
+        <div class="vf-panel-heading">
+            <div>
+                <h2><icon name="filter" size="18" /> Bộ lọc giao dịch</h2>
+                <p>Chọn thời gian và từ khóa để tìm giao dịch.</p>
+            </div>
+        </div>
+
+        <form method="get" class="vf-filter">
+            <div>
+                <label for="fromDate">TỪ NGÀY</label>
+                <input id="fromDate"
+                       type="date"
+                       name="fromDate"
+                       value="@Model.FromDate.ToString("yyyy-MM-dd")"
+                       class="form-control" />
+            </div>
+
+            <div>
+                <label for="toDate">ĐẾN NGÀY</label>
+                <input id="toDate"
+                       type="date"
+                       name="toDate"
+                       value="@Model.ToDate.ToString("yyyy-MM-dd")"
+                       class="form-control" />
+            </div>
+
+            <div>
+                <label for="keyword">TÌM KIẾM</label>
+                <input id="keyword"
+                       type="text"
+                       name="keyword"
+                       value="@Model.Keyword"
+                       class="form-control"
+                       maxlength="100"
+                       placeholder="Tên giao dịch, nguồn..." />
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger vf-btn">
+                    <icon name="search" size="15" /> Lọc
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary vf-btn d-flex align-items-center justify-content-center">
+                    Đặt lại
+                </a>
+            </div>
+        </form>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <a asp-action="Export"
+               asp-route-fromDate="@Model.FromDate.ToString("yyyy-MM-dd")"
+               asp-route-toDate="@Model.ToDate.ToString("yyyy-MM-dd")"
+               class="btn btn-outline-warning btn-sm">
+                <icon name="download" size="15" /> Xuất CSV mở bằng Excel
+            </a>
+
+            <span class="small text-muted align-self-center">
+                Tối đa 366 ngày mỗi lần truy vấn.
+            </span>
+        </div>
+    </section>
+
+    <section class="vf-panel">
+        <div class="vf-panel-heading">
+            <div>
+                <h2><icon name="receipt" size="18" /> Sổ giao dịch</h2>
+                <p>Danh sách các khoản thu, chi và trạng thái xử lý.</p>
+            </div>
+
+            <span class="badge bg-secondary">
+                @Model.Rows.Count giao dịch
+            </span>
+        </div>
+
+        <div class="vf-table-wrap">
+            <table class="vf-table">
+                <thead>
+                    <tr>
+                        <th>Ngày</th>
+                        <th>Loại</th>
+                        <th>Nguồn</th>
+                        <th>Nội dung giao dịch</th>
+                        <th>Người tạo</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Số tiền</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="vf-empty">
+                                <icon name="inbox" size="30" />
+                                <div class="mt-2">Không có giao dịch trong khoảng thời gian này.</div>
+                            </td>
+                        </tr>
+                    }
+
+                    @foreach (var row in Model.Rows)
+                    {
+                        var isIncome = row.Type == FinancialEntryType.Income;
+
+                        var statusClass = row.Status switch
+                        {
+                            "Đã duyệt" => "approved",
+                            "Đã xác nhận" => "approved",
+                            "Đã thanh toán" => "approved",
+                            "Từ chối" => "rejected",
+                            _ => "pending"
+                        };
+
+                        <tr>
+                            <td>@row.Date.ToString("dd/MM/yyyy HH:mm")</td>
+
+                            <td>
+                                <span class="vf-type @(isIncome ? "income" : "expense")">
+                                    <icon name="@(isIncome ? "trending-up" : "trending-down")" size="13" />
+                                    @(isIncome ? "THU" : "CHI")
+                                </span>
+                            </td>
+
+                            <td>@row.Source</td>
+
+                            <td>
+                                <div class="fw-bold">
+                                    @if (!string.IsNullOrWhiteSpace(row.SourceUrl))
+                                    {
+                                        <a href="@row.SourceUrl">@row.Title</a>
+                                    }
+                                    else
+                                    {
+                                        @row.Title
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(row.Description))
+                                {
+                                    <small class="text-muted d-block mt-1">@row.Description</small>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(row.ReceiptUrl))
+                                {
+                                    <a href="@row.ReceiptUrl"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="d-inline-block mt-1">
+                                        <icon name="image" size="13" /> Xem chứng từ
+                                    </a>
+                                }
+                            </td>
+
+                            <td>@(string.IsNullOrWhiteSpace(row.CreatedBy) ? "Hệ thống" : row.CreatedBy)</td>
+
+                            <td>
+                                <span class="vf-status @statusClass">@row.Status</span>
+                            </td>
+
+                            <td class="text-end">
+                                <span class="@(isIncome ? "vf-amount-income" : "vf-amount-expense")">
+                                    @(isIncome ? "+" : "−")@row.Amount.ToString("N0") đ
+                                </span>
+                            </td>
+
+                            <td>
+                                @if (Model.IsAdmin &&
+                                     row.EntryId.HasValue &&
+                                     !isIncome &&
+                                     row.Status == "Chờ duyệt")
+                                {
+                                    <div class="vf-action-group">
+
+                                        <form asp-action="Review"
+                                              asp-route-id="@row.EntryId"
+                                              method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="approve" value="true" />
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-success vf-action">
+                                                Duyệt
+                                            </button>
+                                        </form>
+
+                                        <form asp-action="Review"
+                                              asp-route-id="@row.EntryId"
+                                              method="post"
+                                              onsubmit="return confirm('Bạn có chắc muốn từ chối khoản chi này?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="approve" value="false" />
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger vf-action">
+                                                Từ chối
+                                            </button>
+                                        </form>
+
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="vf-note">
+        <strong>Lưu ý về số liệu:</strong>
+        Chênh lệch thu chi = Tổng khoản thu hợp lệ − Tổng khoản chi đã duyệt.
+        Khoản chi đang chờ duyệt hoặc đã bị từ chối không được tính vào chi phí đã duyệt.
+        Đây là số liệu quản lý thu chi của CLB, không tự động được xem là lợi nhuận kế toán.
+    </div>
+
+</div>

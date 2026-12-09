@@ -56,6 +56,46 @@
                 </ul>
             </div>
 
+            @if (!isHLV && ViewBag.TransferHistory is List<CLBVo.Models.SubscriptionTransferRequest> transferHistory && transferHistory.Count > 0)
+            {
+                <div class="mt-4" style="position:relative; z-index:1">
+                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Lịch sử chuyển nhượng gói</h3>
+                    <div class="table-responsive">
+                        <table class="table table-dark table-striped align-middle">
+                            <thead><tr><th>Ngày gửi</th><th>Vai trò</th><th>Đối tượng</th><th>Trạng thái</th><th>Ghi chú Admin</th></tr></thead>
+                            <tbody>
+                            @foreach (var request in transferHistory)
+                            {
+                                <tr>
+                                    <td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@(request.FromMemberId == Model.Id ? "Người chuyển" : "Người nhận")</td>
+                                    <td>@(request.FromMemberId == Model.Id ? request.ToMemberName : request.FromMemberName)</td>
+                                    <td>@(request.Status switch { CLBVo.Models.SubscriptionTransferStatus.Pending => "Đang chờ Admin", CLBVo.Models.SubscriptionTransferStatus.Approved => "Đã duyệt", _ => "Đã từ chối" })</td>
+                                    <td>@(string.IsNullOrWhiteSpace(request.AdminNote) ? "—" : request.AdminNote)</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
+            @if (!isHLV && ViewBag.PauseHistory is List<CLBVo.Models.PauseRequest> pauseHistory && pauseHistory.Count > 0)
+            {
+                <div class="mt-4" style="position:relative; z-index:1">
+                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Lịch sử bảo lưu gói</h3>
+                    <div class="table-responsive"><table class="table table-dark table-striped align-middle">
+                        <thead><tr><th>Ngày gửi</th><th>Thời gian xin bảo lưu</th><th>Trạng thái</th><th>Ghi chú Admin</th></tr></thead>
+                        <tbody>@foreach (var request in pauseHistory)
+                        {
+                            <tr><td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@request.StartDate.ToString("dd/MM/yyyy") – @request.EndDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(request.Status switch { CLBVo.Models.PauseStatus.Pending => "Đang chờ Admin", CLBVo.Models.PauseStatus.Approved => "Đã duyệt", _ => "Đã từ chối" })</td>
+                                <td>@(string.IsNullOrWhiteSpace(request.AdminNote) ? "—" : request.AdminNote)</td></tr>
+                        }</tbody>
+                    </table></div>
+                </div>
+            }
+
             <!-- NHÓM CHỨC NĂNG DÀNH RIÊNG CHO MEMBER -->
             <div style="margin-top:30px; display:flex; flex-direction:column; gap:20px; position:relative; z-index:1">
                 
@@ -72,6 +112,12 @@
                         <a href="/portal/pause-request" class="btn btn-secondary">
     <icon name="pause-circle" size="16" /> Bảo lưu gói tập
 </a>
+                        @if (!isHLV)
+                        {
+                            <a href="/portal/transfer-request" class="btn btn-secondary">
+                                <icon name="users" size="16" /> Chuyển nhượng gói tập
+                            </a>
+                        }
                         <a href="/cua-hang" class="btn btn-secondary">
                             <icon name="shopping-cart" size="16" /> Mua sắm (Cửa hàng)
                         </a>
