@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
     <link rel="icon" type="image/png" href="~/images/logo.png" />
+    <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
 </head>
 <body class="admin-body">
     @await Html.PartialAsync("_EnvironmentBanner")
@@ -94,6 +95,35 @@
         </span>
 
         <span class="nav-label">Trợ lý AI</span>
+    </a>
+}
+
+@if ((User.IsInRole("Admin") || User.IsInRole("Staff") || User.IsInRole("Coach")) && CanAccess("support-inbox"))
+{
+    <a asp-controller="AdminAiAssistant"
+       asp-action="Inbox"
+       class="admin-nav-item"
+       data-tooltip="Hộp thư hỗ trợ"
+       id="supportInboxNavItem">
+        <span class="admin-nav-unread-dot" id="supportInboxUnreadDot" hidden></span>
+
+        <span class="nav-icon">
+            <icon name="chat" size="20" />
+        </span>
+
+        <span class="nav-label">Hộp thư hỗ trợ</span>
+    </a>
+
+    <a asp-controller="AdminAiAssistant"
+       asp-action="Faq"
+       class="admin-nav-item"
+       data-tooltip="Câu trả lời mẫu AI">
+
+        <span class="nav-icon">
+            <icon name="help-circle" size="20" />
+        </span>
+
+        <span class="nav-label">Câu trả lời mẫu</span>
     </a>
 }
 
@@ -370,6 +400,7 @@
                         setCount("adminNotificationBadge", counts.total);
                         setDot("adminPaymentUnreadDot", counts.payments);
                         setDot("adminRegistrationUnreadDot", counts.registrations);
+                        setDot("supportInboxUnreadDot", counts.supportInbox);
                         const bell = document.getElementById("adminNotificationBell");
                         if (bell) bell.classList.toggle("has-unread", counts.total > 0);
                     })
@@ -421,6 +452,8 @@
     </script>
 
     @await Html.PartialAsync("_ValidationScriptsPartial")
-    @await RenderSectionAsync("Scripts", required: false)
+    @await Html.PartialAsync("_ChatWidget")
+<script src="~/js/chat.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

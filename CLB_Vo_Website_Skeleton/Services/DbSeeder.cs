@@ -18,7 +18,7 @@ public static class DbSeeder
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
 
         // 1. Seed Roles
-        string[] roles = { "Admin", "Staff", "Member" };
+        string[] roles = { "Admin", "Staff", "Coach", "Member" };
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -33,6 +33,8 @@ public static class DbSeeder
                 .Select(permission => permission.PermissionKey)
                 .ToListAsync();
             var missingPermissions = RolePermissionCatalog.All
+                .GroupBy(permission => permission.Key, StringComparer.Ordinal)
+                .Select(group => group.First())
                 .Where(permission => !configuredKeys.Contains(permission.Key, StringComparer.Ordinal))
                 .Select(permission => new RolePermission
             {

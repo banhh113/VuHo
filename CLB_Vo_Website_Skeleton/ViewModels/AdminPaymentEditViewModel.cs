@@ -46,6 +46,10 @@ public class AdminPaymentEditViewModel
 
     public string Status { get; set; } = "";
     public bool IsConfirmed { get; set; }
+    public string? RefundReason { get; set; }
+    public DateTime? RefundRequestedAt { get; set; }
+    public DateTime? RefundReviewedAt { get; set; }
+    public string? RefundReviewedByName { get; set; }
     public List<SelectListItem> Members { get; set; } = new();
     public List<SelectListItem> Packages { get; set; } = new();
     public List<SelectListItem> Orders { get; set; } = new();

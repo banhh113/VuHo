@@ -1,57 +1,34 @@
 @model CLBVo.ViewModels.SubscriptionTransferInputModel
-@{
-    ViewData["Title"] = "Yêu cầu chuyển nhượng gói tập";
-}
-
-<section class="section" style="padding-top:140px">
-    <div class="container" style="max-width:760px">
-        <div class="admin-panel" style="padding:32px">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-                <div>
-                    <p class="section-eyebrow">TÀI KHOẢN VÕ SINH</p>
-                    <h1 class="h3 mb-0">Yêu cầu chuyển nhượng gói</h1>
-                </div>
-                <a asp-action="Index" class="btn btn-secondary">Quay về tài khoản</a>
-            </div>
-
-            <p>Gói tập vẫn thuộc về bạn cho đến khi Admin duyệt yêu cầu. Người nhận cần có tài khoản võ sinh trong CLB.</p>
-            <form asp-action="RequestTransfer" method="post" class="admin-form">
-                @Html.AntiForgeryToken()
-                <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
-                <div class="form-group">
-                    <label asp-for="SubscriptionId">Gói tập muốn chuyển</label>
-                    <select asp-for="SubscriptionId" class="form-control">
-                        <option value="">-- Chọn gói tập --</option>
-                        @foreach (var subscription in ViewBag.TransferSubscriptions as List<CLBVo.Models.MemberSubscription> ?? new())
-                        {
-                            <option value="@subscription.Id">@subscription.Package?.Name · còn @subscription.RemainingSessions buổi · hết hạn @subscription.EndDate.ToString("dd/MM/yyyy")</option>
-                        }
-                    </select>
-                    <span asp-validation-for="SubscriptionId" class="text-danger"></span>
-                </div>
-                <div class="form-group">
-                    <label asp-for="RecipientName">Họ tên người nhận</label>
-                    <input asp-for="RecipientName" class="form-control" autocomplete="name" />
-                    <span asp-validation-for="RecipientName" class="text-danger"></span>
-                </div>
-                <div class="form-group">
-                    <label asp-for="RecipientPhone">Số điện thoại tài khoản người nhận</label>
-                    <input asp-for="RecipientPhone" class="form-control" inputmode="tel" autocomplete="tel" />
-                    <span asp-validation-for="RecipientPhone" class="text-danger"></span>
-                </div>
-                <div class="form-group">
-                    <label asp-for="Reason">Lý do chuyển nhượng</label>
-                    <textarea asp-for="Reason" class="form-control" rows="4" maxlength="500"></textarea>
-                    <span asp-validation-for="Reason" class="text-danger"></span>
-                </div>
-                @if ((ViewBag.TransferSubscriptions as List<CLBVo.Models.MemberSubscription> ?? new()).Count == 0)
-                {
-                    <div class="alert alert-info">Bạn chưa có gói phù hợp hoặc đang có yêu cầu bảo lưu/chuyển nhượng chờ xử lý.</div>
-                }
-                <button type="submit" class="btn btn-primary" disabled="@(((ViewBag.TransferSubscriptions as List<CLBVo.Models.MemberSubscription> ?? new()).Count == 0))">
-                    Gửi yêu cầu
-                </button>
-            </form>
-        </div>
+@{ ViewData["Title"] = "Yêu cầu chuyển nhượng gói tập"; var subs = ViewBag.TransferSubscriptions as List<CLBVo.Models.MemberSubscription> ?? new(); }
+<div class="portal-wrap">
+    <div class="portal-header">
+        <div><h1>Yêu cầu chuyển nhượng gói</h1><p>Gói vẫn thuộc về bạn cho đến khi Admin duyệt. Người nhận cần có tài khoản võ sinh trong CLB.</p></div>
+        <a asp-action="Index" class="btn btn-secondary portal-back"><icon name="arrow-left" size="16" /> Quay về tài khoản</a>
     </div>
-</section>
+    <div class="admin-panel">
+        <form asp-action="RequestTransfer" method="post" class="admin-form">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+            <div class="form-group">
+                <label asp-for="SubscriptionId">Gói tập muốn chuyển</label>
+                <select asp-for="SubscriptionId" class="form-control">
+                    <option value="">-- Chọn gói tập --</option>
+                    @foreach (var subscription in subs)
+                    {
+                        <option value="@subscription.Id">@subscription.Package?.Name · còn @subscription.RemainingSessions buổi · hết hạn @subscription.EndDate.ToString("dd/MM/yyyy")</option>
+                    }
+                </select>
+                <span asp-validation-for="SubscriptionId" class="text-danger"></span>
+            </div>
+            <div class="portal-form-grid">
+                <div class="form-group"><label asp-for="RecipientName">Họ tên người nhận</label><input asp-for="RecipientName" class="form-control" autocomplete="name" /><span asp-validation-for="RecipientName" class="text-danger"></span></div>
+                <div class="form-group"><label asp-for="RecipientPhone">Số điện thoại tài khoản người nhận</label><input asp-for="RecipientPhone" class="form-control" inputmode="tel" autocomplete="tel" /><span asp-validation-for="RecipientPhone" class="text-danger"></span></div>
+            </div>
+            <div class="form-group"><label asp-for="Reason">Lý do chuyển nhượng</label><textarea asp-for="Reason" class="form-control" rows="4" maxlength="500"></textarea><span asp-validation-for="Reason" class="text-danger"></span></div>
+            @if (subs.Count == 0) { <div class="portal-alert">Bạn chưa có gói phù hợp hoặc đang có yêu cầu chờ xử lý.</div> }
+            <div class="form-actions portal-actions-full">
+                <button type="submit" class="btn btn-primary" disabled="@(subs.Count == 0)"><icon name="send" size="16" /> Gửi yêu cầu</button>
+            </div>
+        </form>
+    </div>
+</div>

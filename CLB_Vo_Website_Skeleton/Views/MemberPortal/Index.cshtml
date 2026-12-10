@@ -3,152 +3,154 @@
     ViewData["Title"] = "Trang cá nhân";
     ViewData["Robots"] = "noindex, nofollow";
     bool isHLV = ViewBag.IsHLV ?? false;
+    var sub = ViewBag.ActiveSubscription as CLBVo.Models.MemberSubscription ?? ViewBag.LatestSubscription as CLBVo.Models.MemberSubscription;
+    var usedSessions = sub != null ? Math.Max(0, sub.TotalSessions - sub.RemainingSessions) : 0;
+    var pct = sub != null && sub.TotalSessions > 0 ? (int)Math.Round(100.0 * usedSessions / sub.TotalSessions) : 0;
+    var bookings = ViewBag.UpcomingBookings as List<CLBVo.Models.ClassBooking>;
+    var recent = ViewBag.RecentAttendance as List<CLBVo.Models.AttendanceRecord>;
 }
+<div class="portal-wrap">
+    @if (TempData["Success"] != null) { <div class="portal-alert">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="portal-alert portal-alert-error">@TempData["Error"]</div> }
 
-<section class="section" style="padding-top:140px">
-    <div class="container" style="max-width:800px">
-        <div class="admin-panel" style="padding:40px; position:relative; overflow:hidden">
-            
-            <!-- Background mờ -->
-            <div style="position:absolute; top:-50px; right:-50px; opacity:0.05; pointer-events:none;">
-                <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="img-fluid" style="width:300px" loading="eager" />
-            </div>
-
-            <div style="display:flex; align-items:center; gap:24px; margin-bottom:30px; position:relative; z-index:1">
-                <img src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/logo.png" : CloudinaryUrl.Optimize(Model.AvatarUrl, 400))" class="img-fluid" loading="lazy"
-                     style="width:120px; height:120px; border-radius:50%; object-fit:cover; border:4px solid var(--gold); box-shadow:0 8px 24px rgba(245,197,24,0.3)" />
-                <div>
-                    <h1 style="margin:0; font-size:2rem">Chào @Model.FullName!</h1>
-                    <p style="color:var(--gold); font-weight:800; margin:8px 0 0 0; text-transform:uppercase; letter-spacing:2px">
-                        @(isHLV ? "Huấn Luyện Viên" : "Võ Sinh")
-                    </p>
-                </div>
-            </div>
-
-            @if (isHLV)
+    <section class="admin-panel portal-hero">
+        <img src="~/images/logo.png" alt="" class="portal-hero-bg" />
+        <div class="portal-user">
+            @if (!string.IsNullOrEmpty(Model.AvatarUrl))
             {
-                <div class="alert alert-success" style="background:rgba(16,185,129,0.1); border-left:4px solid #10b981; color:#10b981; font-weight:600">
-                    <strong>Quyền HLV:</strong> Chào mừng Thầy/Cô. Các tính năng quản lý lớp học và điểm danh đang được cập nhật.
-                </div>
+                <img src="@CloudinaryUrl.Optimize(Model.AvatarUrl, 400)" alt="@Model.FullName" class="portal-avatar" loading="lazy" />
             }
             else
             {
-                <div class="alert alert-success" style="background:rgba(59,130,246,0.1); border-left:4px solid #3b82f6; color:#60a5fa; font-weight:600">
-                    <strong>Quyền Võ Sinh:</strong> Chào mừng bạn đến với CLB Vũ Hổ. Chúc bạn có những buổi tập hiệu quả!
-                </div>
+                <div class="portal-avatar-fallback">@Model.FullName.Trim().FirstOrDefault()</div>
             }
-            
-            <div style="background:rgba(255,255,255,0.02); padding:20px; border-radius:10px; border:1px solid var(--border); margin-top:20px; position:relative; z-index:1">
-                <h3 style="color:var(--gold); font-size:1rem; margin-bottom:10px">Thông tin cá nhân</h3>
-                <p style="color:var(--gray); line-height:1.6; margin:0">@(string.IsNullOrEmpty(Model.Description) ? "Chưa có mô tả." : Model.Description)</p>
-                <a asp-controller="MemberPortal" asp-action="EditProfile" class="btn btn-secondary" style="margin-top:14px">
-                    <icon name="pencil" size="16" /> Cập nhật hồ sơ và thông tin liên hệ
-                </a>
-            </div>
-
-            <div style="background:rgba(255,255,255,0.02); padding:20px; border-radius:10px; border:1px solid var(--border); margin-top:20px; position:relative; z-index:1">
-                <h3 style="color:var(--gold); font-size:1rem; margin-bottom:10px">Thông tin Tài khoản</h3>
-                <ul class="info-list" style="margin:0">
-                    <li><strong>Tên đăng nhập (Email):</strong> @ViewBag.AccountEmail</li>
-                    <li><strong>Mã ID:</strong> <code style="font-size:0.8rem;color:#c2cbd6">@ViewBag.AccountId</code></li>
-                    <li><strong>Quyền hạn:</strong> @(isHLV ? "Huấn luyện viên (HLV)" : "Võ sinh (Member)")</li>
-                    <li><strong>Trạng thái:</strong> <span style="color:#10b981">Đang hoạt động</span></li>
-                </ul>
-            </div>
-
-            @if (!isHLV && ViewBag.TransferHistory is List<CLBVo.Models.SubscriptionTransferRequest> transferHistory && transferHistory.Count > 0)
-            {
-                <div class="mt-4" style="position:relative; z-index:1">
-                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Lịch sử chuyển nhượng gói</h3>
-                    <div class="table-responsive">
-                        <table class="table table-dark table-striped align-middle">
-                            <thead><tr><th>Ngày gửi</th><th>Vai trò</th><th>Đối tượng</th><th>Trạng thái</th><th>Ghi chú Admin</th></tr></thead>
-                            <tbody>
-                            @foreach (var request in transferHistory)
-                            {
-                                <tr>
-                                    <td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                                    <td>@(request.FromMemberId == Model.Id ? "Người chuyển" : "Người nhận")</td>
-                                    <td>@(request.FromMemberId == Model.Id ? request.ToMemberName : request.FromMemberName)</td>
-                                    <td>@(request.Status switch { CLBVo.Models.SubscriptionTransferStatus.Pending => "Đang chờ Admin", CLBVo.Models.SubscriptionTransferStatus.Approved => "Đã duyệt", _ => "Đã từ chối" })</td>
-                                    <td>@(string.IsNullOrWhiteSpace(request.AdminNote) ? "—" : request.AdminNote)</td>
-                                </tr>
-                            }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            }
-
-            @if (!isHLV && ViewBag.PauseHistory is List<CLBVo.Models.PauseRequest> pauseHistory && pauseHistory.Count > 0)
-            {
-                <div class="mt-4" style="position:relative; z-index:1">
-                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Lịch sử bảo lưu gói</h3>
-                    <div class="table-responsive"><table class="table table-dark table-striped align-middle">
-                        <thead><tr><th>Ngày gửi</th><th>Thời gian xin bảo lưu</th><th>Trạng thái</th><th>Ghi chú Admin</th></tr></thead>
-                        <tbody>@foreach (var request in pauseHistory)
-                        {
-                            <tr><td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@request.StartDate.ToString("dd/MM/yyyy") – @request.EndDate.ToString("dd/MM/yyyy")</td>
-                                <td>@(request.Status switch { CLBVo.Models.PauseStatus.Pending => "Đang chờ Admin", CLBVo.Models.PauseStatus.Approved => "Đã duyệt", _ => "Đã từ chối" })</td>
-                                <td>@(string.IsNullOrWhiteSpace(request.AdminNote) ? "—" : request.AdminNote)</td></tr>
-                        }</tbody>
-                    </table></div>
-                </div>
-            }
-
-            <!-- NHÓM CHỨC NĂNG DÀNH RIÊNG CHO MEMBER -->
-            <div style="margin-top:30px; display:flex; flex-direction:column; gap:20px; position:relative; z-index:1">
-                
-                <!-- Nhóm 1: Tiện ích -->
-                <div>
-                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Tiện ích của Võ sinh</h3>
-                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                        <a href="/portal/feedback" class="btn btn-secondary">
-                            <icon name="star" size="16" /> Tiến bộ & Đánh giá
-                        </a>
-                        <a href="/portal/booking" class="btn btn-secondary">
-                            <icon name="calendar" size="16" /> Đặt chỗ lớp học
-                        </a>
-                        <a href="/portal/pause-request" class="btn btn-secondary">
-    <icon name="pause-circle" size="16" /> Bảo lưu gói tập
-</a>
-                        @if (!isHLV)
-                        {
-                            <a href="/portal/transfer-request" class="btn btn-secondary">
-                                <icon name="users" size="16" /> Chuyển nhượng gói tập
-                            </a>
-                        }
-                        <a href="/cua-hang" class="btn btn-secondary">
-                            <icon name="shopping-cart" size="16" /> Mua sắm (Cửa hàng)
-                        </a>
-                        <a href="/cua-hang/don-cua-toi" class="btn btn-secondary">
-                            <icon name="list" size="16" /> Đơn hàng của tôi
-                        </a>
-                    </div>
-                    <p style="color:var(--gray); margin:12px 0 0">
-                        Khi đến CLB, dùng camera điện thoại quét mã điểm danh đang hiển thị trên màn hình của Admin/nhân viên.
-                    </p>
-                </div>
-
-                <!-- Nhóm 2: Tài khoản -->
-                <div>
-                    <h3 style="color:var(--gold); font-size:1rem; margin-bottom:12px">Tài khoản</h3>
-                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                        <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-secondary">
-                            <icon name="key-round" size="16" /> Đổi mật khẩu
-                        </a>
-                        <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-red">Đăng xuất</button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Nhóm 3: Quay lại -->
-                <div>
-                    <a href="/" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Về trang chủ</a>
-                </div>
+            <div>
+                <h1>Chào, @Model.FullName!</h1>
+                <p class="portal-role">@(isHLV ? "Huấn Luyện Viên" : "Võ Sinh")</p>
+                @if (!string.IsNullOrEmpty(Model.Level)) { <span class="portal-level">@Model.Level</span> }
             </div>
         </div>
+    </section>
+
+    @if (!isHLV)
+    {
+        <div class="portal-stats">
+            <div class="portal-stat"><div class="num">@(sub?.Package?.Name ?? "—")</div><div class="lbl">Gói tập hiện tại</div>
+                @if (sub != null) { <div class="portal-progress"><i style="width:@pct%"></i></div> }</div>
+            <div class="portal-stat"><div class="num">@(sub?.RemainingSessions.ToString() ?? "—")</div><div class="lbl">Buổi còn lại@(sub != null ? $" / {sub.TotalSessions}" : "")</div></div>
+            <div class="portal-stat"><div class="num">@(sub?.EndDate.ToString("dd/MM/yyyy") ?? "—")</div><div class="lbl">Hạn gói@(sub != null ? $" (còn {ViewBag.DaysLeft} ngày)" : "")</div></div>
+            <div class="portal-stat"><div class="num">@(bookings?.Count ?? 0)</div><div class="lbl">Lịch sắp tới</div></div>
+        </div>
+    }
+
+    <div class="portal-grid">
+        <section class="portal-section">
+            <h3>Thông tin cá nhân</h3>
+            <p style="color:var(--gray);line-height:1.6;margin:0">@(string.IsNullOrEmpty(Model.Description) ? "Chưa có mô tả." : Model.Description)</p>
+            <ul class="info-list" style="margin-top:12px">
+                <li><strong>Email:</strong> @ViewBag.AccountEmail</li>
+                <li><strong>Điện thoại:</strong> @(string.IsNullOrEmpty(Model.Phone) ? "—" : Model.Phone)</li>
+                <li><strong>Ngày tham gia:</strong> @(Model.JoinDate?.ToString("dd/MM/yyyy") ?? "—")</li>
+                <li><strong>Trạng thái:</strong> <span style="color:#10b981">Đang hoạt động</span></li>
+            </ul>
+            <a asp-controller="MemberPortal" asp-action="EditProfile" class="btn btn-secondary" style="margin-top:14px"><icon name="pencil" size="16" /> Cập nhật hồ sơ</a>
+        </section>
+
+        @if (!isHLV && bookings != null && bookings.Count > 0)
+        {
+            <section class="portal-section">
+                <h3>Lịch tập sắp tới</h3>
+                <ul class="info-list" style="margin:0">
+                    @foreach (var b in bookings)
+                    {
+                        <li><strong>@b.BookingDate.ToString("dd/MM/yyyy")</strong> — @b.Schedule?.Name, @b.Schedule?.StartTime.ToString(@"hh\:mm")–@b.Schedule?.EndTime.ToString(@"hh\:mm")</li>
+                    }
+                </ul>
+                <a href="/portal/booking" class="btn btn-secondary" style="margin-top:14px"><icon name="calendar" size="16" /> Đặt thêm lớp</a>
+            </section>
+        }
+        else if (!isHLV && recent != null && recent.Count > 0)
+        {
+            <section class="portal-section">
+                <h3>Buổi tập gần đây</h3>
+                <ul class="info-list" style="margin:0">
+                    @foreach (var a in recent)
+                    {
+                        <li>@a.CheckInTime.ToString("dd/MM/yyyy HH:mm") — @(string.IsNullOrEmpty(a.Note) ? "Đã điểm danh" : a.Note)</li>
+                    }
+                </ul>
+            </section>
+        }
     </div>
-</section>
+
+    @if (!isHLV && ViewBag.TransferHistory is List<CLBVo.Models.SubscriptionTransferRequest> transferHistory && transferHistory.Count > 0)
+    {
+        <section class="portal-section" style="margin-top:20px">
+            <h3>Lịch sử chuyển nhượng gói</h3>
+            <div class="portal-table-wrap">
+                <table class="table table-dark table-striped align-middle">
+                    <thead><tr><th>Ngày gửi</th><th>Vai trò</th><th>Đối tượng</th><th>Trạng thái</th><th>Ghi chú Admin</th></tr></thead>
+                    <tbody>
+                    @foreach (var request in transferHistory)
+                    {
+                        <tr>
+                            <td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(request.FromMemberId == Model.Id ? "Người chuyển" : "Người nhận")</td>
+                            <td>@(request.FromMemberId == Model.Id ? request.ToMemberName : request.FromMemberName)</td>
+                            <td>@(request.Status switch { CLBVo.Models.SubscriptionTransferStatus.Pending => "Đang chờ Admin", CLBVo.Models.SubscriptionTransferStatus.Approved => "Đã duyệt", _ => "Đã từ chối" })</td>
+                            <td>@(string.IsNullOrWhiteSpace(request.AdminNote) ? "—" : request.AdminNote)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (!isHLV && ViewBag.PauseHistory is List<CLBVo.Models.PauseRequest> pauseHistory && pauseHistory.Count > 0)
+    {
+        <section class="portal-section" style="margin-top:20px">
+            <h3>Lịch sử bảo lưu gói</h3>
+            <div class="portal-table-wrap">
+                <table class="table table-dark table-striped align-middle">
+                    <thead><tr><th>Ngày gửi</th><th>Thời gian xin bảo lưu</th><th>Trạng thái</th><th>Ghi chú Admin</th></tr></thead>
+                    <tbody>@foreach (var request in pauseHistory)
+                    {
+                        <tr><td>@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@request.StartDate.ToString("dd/MM/yyyy") – @request.EndDate.ToString("dd/MM/yyyy")</td>
+                            <td>@(request.Status switch { CLBVo.Models.PauseStatus.Pending => "Đang chờ Admin", CLBVo.Models.PauseStatus.Approved => "Đã duyệt", _ => "Đã từ chối" })</td>
+                            <td>@(string.IsNullOrWhiteSpace(request.AdminNote) ? "—" : request.AdminNote)</td></tr>
+                    }</tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section class="portal-section" style="margin-top:20px">
+        <h3>Tiện ích của Võ sinh</h3>
+        <div class="portal-actions">
+            <a href="/portal/my-qr" class="portal-action"><icon name="camera" size="20" /> Quét QR điểm danh</a>
+            <a href="/portal/booking" class="portal-action"><icon name="calendar" size="20" /> Đặt chỗ lớp học</a>
+            <a href="/portal/feedback" class="portal-action"><icon name="star" size="20" /> Tiến bộ &amp; Đánh giá</a>
+            <a href="/portal/pause-request" class="portal-action"><icon name="clock" size="20" /> Bảo lưu gói tập</a>
+            @if (!isHLV)
+            {
+                <a href="/portal/transfer-request" class="portal-action"><icon name="users" size="20" /> Chuyển nhượng gói</a>
+            }
+            <a href="/cua-hang" class="portal-action"><icon name="inbox" size="20" /> Cửa hàng</a>
+            <a href="/cua-hang/don-cua-toi" class="portal-action"><icon name="file-text" size="20" /> Đơn hàng của tôi</a>
+        </div>
+        <p style="color:var(--gray);margin:14px 0 0">Khi đến CLB, vào <strong>Quét QR điểm danh</strong> và dùng camera điện thoại quét mã đang hiển thị tại quầy để điểm danh.</p>
+    </section>
+
+    <section class="portal-section" style="margin-top:20px">
+        <h3>Tài khoản</h3>
+        <div class="portal-actions">
+            <a asp-controller="Account" asp-action="ChangePassword" class="portal-action"><icon name="key-round" size="20" /> Đổi mật khẩu</a>
+            <a href="/" class="portal-action"><icon name="arrow-left" size="20" /> Về trang chủ</a>
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="portal-action danger" style="width:100%;background:transparent;border:1px solid var(--border)"><icon name="x" size="20" /> Đăng xuất</button>
+            </form>
+        </div>
+    </section>
+</div>

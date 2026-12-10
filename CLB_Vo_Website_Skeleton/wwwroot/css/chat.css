@@ -1,6 +1,9 @@
 /* Trợ lý FAQ (chat widget) — tách từ _Layout.cshtml, giữ nguyên giao diện */
 .ai-chat-toggle { position: fixed; bottom: 24px; right: 80px; width: 56px; height: 56px; border-radius: 50%; background: var(--red); color: #fff; border: none; box-shadow: 0 4px 20px rgba(230,57,70,0.5); cursor: pointer; display: grid; place-items: center; z-index: 999; transition: transform 0.2s; }
 .ai-chat-toggle:hover { transform: scale(1.1); }
+.ai-chat-toggle { position: fixed; }
+.ai-chat-unread-dot { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold, #f5c518); border: 2px solid #161616; pointer-events: none; }
+.ai-chat-unread-dot[hidden] { display: none; }
 .ai-chat-toggle svg { width: 28px; height: 28px; }
 .ai-chat-window { position: fixed; bottom: 90px; right: 24px; width: 340px; height: 450px; background: #161616; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); display: flex; flex-direction: column; z-index: 1000; overflow: hidden; }
 .ai-chat-header { background: var(--red); padding: 12px 16px; color: #fff; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
@@ -14,3 +17,16 @@
     
 .ai-chat-close { background: none; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; padding: 4px; border-radius: 6px; }
 .ai-chat-close:hover { background: rgba(255,255,255,0.15); }
+
+.ai-chat-suggest { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: #111; }
+.ai-chat-suggest button { background: #222; color: #ddd; border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; font-size: 0.78rem; cursor: pointer; }
+.ai-chat-suggest button:hover { background: #2c2c2c; }
+.ai-chat-suggest .ai-chat-clear { margin-left: auto; color: #ff8a8a; }
+.ai-chat-suggest .ai-chat-human { color: var(--gold); border-color: rgba(230,184,74,.45); }
+.ai-msg-staff { background: #25452f; color: #dff3e4; align-self: flex-start; border-bottom-left-radius: 4px; }
+.ai-msg-system { background: transparent; color: #9a9a9a; align-self: center; text-align: center; font-size: .8rem; font-style: italic; }
+.ai-msg { white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 480px) {
+  .ai-chat-window { left: 12px; right: 12px; width: auto; bottom: 86px; }
+  .ai-chat-toggle { right: 16px; }
+}

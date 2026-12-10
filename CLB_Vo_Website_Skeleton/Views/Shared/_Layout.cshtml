@@ -59,6 +59,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css" />
     <link rel="icon" type="image/png" href="~/images/logo.png" />
@@ -348,5 +349,6 @@
     @await RenderSectionAsync("Scripts", required: false)
     
     <partial name="_ChatWidget" />
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

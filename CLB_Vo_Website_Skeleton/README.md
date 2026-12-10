@@ -11,7 +11,7 @@ Dự án website quản lý câu lạc bộ võ thuật Vũ Hổ, cung cấp gi�
 - **Cloud Storage:** Cloudinary (Lưu trữ ảnh)
 - **Frontend:** HTML5, CSS3, JavaScript, Bootstrap 5.3, Chart.js, Lucide Icons.
 - **Thanh toán:** VietQR
-- **AI:** Tích hợp Google Gemini API (Chatbot)
+- **AI:** Trợ lý AI Vũ Hổ dùng Google Gemini API với dữ liệu CLB theo quyền (xem mục 6)
 
 ## 3. Yêu cầu hệ thống
 - .NET 10 SDK
@@ -91,3 +91,9 @@ Dự án website quản lý câu lạc bộ võ thuật Vũ Hổ, cung cấp gi�
   dotnet run -- --migrate-uploads-to-cloudinary --execute
   ```
 - **Staging banner integration:** partial `Views/Shared/_EnvironmentBanner.cshtml` đã sẵn sàng; hook cần đặt trong `Views/Shared/_Layout.cshtml` ngay sau thẻ `<body>`: `@await Html.PartialAsync("_EnvironmentBanner")`.
+
+## 6. Trợ lý AI Vũ Hổ
+- **Mô hình:** Google Gemini qua `AISettings:ApiKey` / `AISettings__ApiKey` (model cấu hình bằng `AISettings:Model`, mặc định trong `appsettings.example.json`). Không có API key thì trợ lý vẫn trả lời bằng dữ liệu nội bộ (fallback cục bộ), không gọi mạng.
+- **Phạm vi theo đăng nhập (xử lý phía server, không nhận Role/MemberId từ trình duyệt):** Khách chưa đăng nhập chỉ hỏi thông tin công khai (gói tập, lịch tập, học phí, tập thử). Hội viên đã đăng nhập tra được gói tập/điểm danh/đơn đăng ký **của chính mình** trong Member Portal; trợ lý không tự gia hạn hay thay đổi dữ liệu. Staff chỉ xem dữ liệu do mình xử lý (và tồn kho khi có quyền `inventory`); Admin xem tổng hợp toàn CLB tại trang trợ lý quản trị và panel trên Dashboard.
+- **Hội thoại:** widget trên toàn site (kể cả khu vực quản trị) và trang trợ lý quản trị dùng chung một backend (`AiAssistantService`). Lịch sử được lưu trong DB (`AiConversations`/`AiChatMessages`, migration `AddAiConversations`); khách được nhận cookie httpOnly ngẫu nhiên, hội thoại khách tự xóa sau 7 ngày. Bấm **Xóa hội thoại** để xóa phía server.
+- **Vận hành:** tạo backup rồi áp dụng migration như mục 5 trước khi chạy bản mới (`dotnet ef database update`). Endpoint: `POST /api/AIChat/ask`, `GET /api/AIChat/history`, `POST /api/AIChat/clear`, `POST /admin/assistant/ask` (Admin/Staff, quyền `ai-assistant`).

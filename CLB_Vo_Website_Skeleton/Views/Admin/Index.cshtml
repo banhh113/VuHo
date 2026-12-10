@@ -180,6 +180,23 @@
     </div>
 </div>
 
+
+<!-- AI ASSISTANT PANEL -->
+<div class="admin-panel mt-4">
+    <div class="panel-header">
+        <h2><icon name="bot" size="20" /> Trợ lý AI Vũ Hổ</h2>
+        <a asp-controller="AdminAiAssistant" asp-action="Index">Mở trợ lý AI</a>
+    </div>
+    <p class="empty-state">Hỏi nhanh về doanh thu, thu chi, hội viên, gói sắp hết hạn, điểm danh, tồn kho và việc chờ xử lý. Trợ lý trả lời theo quyền Admin/Staff và không tự sửa dữ liệu.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <a asp-controller="AdminAiAssistant" asp-action="Index" class="list-action">Tổng kết hoạt động CLB</a>
+        <a asp-controller="AdminAiAssistant" asp-action="Index" class="list-action">Gói sắp hết hạn</a>
+        <a asp-controller="AdminAiAssistant" asp-action="Index" class="list-action">Việc chờ xử lý</a>
+        <a asp-controller="AdminAiAssistant" asp-action="Inbox" class="list-action">Hộp thư hỗ trợ trực tiếp</a>
+        <a asp-controller="AdminAiAssistant" asp-action="Faq" class="list-action">Cài đặt câu trả lời mẫu</a>
+    </div>
+</div>
+
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>

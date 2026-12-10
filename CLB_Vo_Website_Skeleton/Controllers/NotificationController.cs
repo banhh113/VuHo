@@ -68,8 +68,9 @@ public class NotificationController : Controller
         var total = await unread.CountAsync();
         var payments = await unread.CountAsync(notification => notification.Url == AdminNotificationUrls.Payments);
         var registrations = await unread.CountAsync(notification => notification.Url == AdminNotificationUrls.Registrations);
+        var supportInbox = await unread.CountAsync(notification => notification.Url == AdminNotificationUrls.SupportInbox);
 
-        return Json(new { total, payments, registrations });
+        return Json(new { total, payments, registrations, supportInbox });
     }
 
     // API lấy số lượng chưa đọc để hiển thị lên icon chuông

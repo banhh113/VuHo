@@ -1,0 +1,55 @@
+@{
+    ViewData["Title"] = ViewBag.Faq == null ? "Thêm câu trả lời mẫu" : "Sửa câu trả lời mẫu";
+    Layout = "_AdminLayout";
+    var faq = ViewBag.Faq as CLBVo.Models.AiFaq;
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="help-circle" size="24" /> @(faq == null ? "Thêm câu trả lời mẫu" : "Sửa câu trả lời mẫu")</h1>
+        <p class="admin-subtitle">Trợ lý sẽ ưu tiên trả lời đúng nội dung này khi câu hỏi của khách/Member khớp từ khóa (không phân biệt dấu và hoa thường).</p>
+    </div>
+    <a asp-controller="AdminAiAssistant" asp-action="Faq" class="btn btn-dark"><icon name="arrow-left" size="16" /> Quay lại danh sách</a>
+</div>
+
+<div class="admin-panel" style="max-width:820px">
+    <form asp-controller="AdminAiAssistant" asp-action="FaqSave" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@(faq?.Id ?? 0)" />
+
+        <div class="form-group">
+            <label for="topic">Chủ đề (hiển thị)</label>
+            <input type="text" id="topic" name="topic" maxlength="200" required value="@faq?.Topic" placeholder="Ví dụ: Boxing là gì?" />
+        </div>
+
+        <div class="form-group">
+            <label for="keywords">Từ khóa để khớp câu hỏi (phân cách bằng dấu chấm phẩy ;)</label>
+            <input type="text" id="keywords" name="keywords" value="@faq?.Keywords" placeholder="Ví dụ: boxing là gì; boxing la gi; boxing tập sao" />
+            <small>Gõ có dấu hay không dấu đều được — hệ thống tự bỏ dấu khi so khớp.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="answer">Câu trả lời mẫu gửi cho người hỏi</label>
+            <textarea id="answer" name="answer" rows="6" maxlength="4000" required placeholder="Ví dụ: Boxing là môn võ đấm bốc hiện đại...">@faq?.Answer</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="priority">Độ ưu tiên (0–100, càng cao càng ưu tiên khi nhiều mục cùng khớp)</label>
+            <input type="number" id="priority" name="priority" min="0" max="100" value="@(faq?.Priority ?? 0)" style="max-width:160px" />
+        </div>
+
+        <div class="form-group">
+            <label>Áp dụng cho</label>
+            <div style="display:flex;gap:22px;flex-wrap:wrap">
+                <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:#ddd;text-transform:none;letter-spacing:normal;font-size:.95rem"><input type="checkbox" name="isActive" checked="@(faq?.IsActive != false)" style="accent-color:var(--red);width:16px;height:16px" /> Đang bật</label>
+                <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:#ddd;text-transform:none;letter-spacing:normal;font-size:.95rem"><input type="checkbox" name="appliesToPublic" checked="@(faq?.AppliesToPublic != false)" style="accent-color:var(--red);width:16px;height:16px" /> Khách chưa đăng nhập</label>
+                <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:#ddd;text-transform:none;letter-spacing:normal;font-size:.95rem"><input type="checkbox" name="appliesToMember" checked="@(faq?.AppliesToMember != false)" style="accent-color:var(--red);width:16px;height:16px" /> Hội viên</label>
+            </div>
+        </div>
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
+            <button type="submit" class="btn btn-primary"><icon name="save" size="16" /> Lưu câu trả lời mẫu</button>
+            <a asp-controller="AdminAiAssistant" asp-action="Faq" class="btn btn-dark"><icon name="x" size="16" /> Hủy, quay lại danh sách</a>
+        </div>
+    </form>
+</div>

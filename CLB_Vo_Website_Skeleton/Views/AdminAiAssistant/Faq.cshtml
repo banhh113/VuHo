@@ -1,0 +1,96 @@
+@{
+    ViewData["Title"] = "Câu trả lời mẫu cho trợ lý AI";
+    Layout = "_AdminLayout";
+    var faqs = ViewBag.Faqs as IEnumerable<CLBVo.Models.AiFaq> ?? Enumerable.Empty<CLBVo.Models.AiFaq>();
+}
+
+<style>
+    .vh-faq-alert { display:flex; align-items:center; gap:10px; padding:13px 16px; border-radius:10px; margin-bottom:16px; font-size:.92rem; }
+    .vh-faq-alert.ok { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.4); color:#34d399; }
+    .vh-faq-alert.err { background:rgba(230,57,70,0.12); border:1px solid rgba(230,57,70,0.4); color:var(--red); }
+    .vh-faq-alert .ico { flex-shrink:0; }
+    .vh-faq-actions { display:flex; gap:8px; justify-content:flex-end; }
+    .vh-faq-actions .btn { padding:8px 14px; font-size:.8rem; }
+    .vh-faq-topic { color:var(--white); font-weight:700; }
+    .vh-faq-keywords { color:var(--gray); font-size:.82rem; }
+    .vh-faq-answer { color:#ddd; font-size:.88rem; white-space:pre-wrap; word-break:break-word; max-width:460px; }
+</style>
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="help-circle" size="24" /> Câu trả lời mẫu cho trợ lý AI</h1>
+        <p class="admin-subtitle">Khi câu hỏi của khách/Member khớp từ khóa, trợ lý sẽ ưu tiên trả lời đúng nội dung này thay vì tự soạn.</p>
+    </div>
+    <div class="vh-faq-actions">
+        <a asp-controller="AdminAiAssistant" asp-action="Inbox" class="btn btn-dark"><icon name="chat" size="16" /> Hộp thư hỗ trợ</a>
+        <a asp-controller="AdminAiAssistant" asp-action="Index" class="btn btn-dark"><icon name="bot" size="16" /> Trợ lý AI</a>
+        <a asp-controller="AdminAiAssistant" asp-action="FaqNew" class="btn btn-primary"><icon name="plus" size="16" /> Thêm câu trả lời mẫu</a>
+    </div>
+</div>
+
+@if (TempData["AiOk"] != null)
+{
+    <div class="vh-faq-alert ok"><icon name="circle-check" size="18" /> @TempData["AiOk"]</div>
+}
+@if (TempData["AiError"] != null)
+{
+    <div class="vh-faq-alert err"><icon name="triangle-alert" size="18" /> @TempData["AiError"]</div>
+}
+
+<div style="overflow-x:auto">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Chủ đề</th>
+                <th>Từ khóa</th>
+                <th>Câu trả lời mẫu</th>
+                <th>Ưu tiên</th>
+                <th>Trạng thái</th>
+                <th style="text-align:right">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (!faqs.Any())
+        {
+            <tr>
+                <td colspan="6" style="text-align:center;color:var(--gray);padding:36px 18px">
+                    <icon name="help-circle" size="32" /><br />
+                    Chưa có câu trả lời mẫu nào. Bấm “Thêm câu trả lời mẫu” để tạo mục đầu tiên.
+                </td>
+            </tr>
+        }
+        @foreach (var f in faqs)
+        {
+            <tr>
+                <td class="vh-faq-topic">@f.Topic</td>
+                <td class="vh-faq-keywords">@f.Keywords</td>
+                <td><div class="vh-faq-answer">@f.Answer</div></td>
+                <td>@f.Priority</td>
+                <td>
+                    @if (f.IsActive)
+                    {
+                        <span class="status-badge status-confirmed"><icon name="check" size="12" /> Đang bật</span>
+                    }
+                    else
+                    {
+                        <span class="status-badge status-archived"><icon name="x" size="12" /> Đã tắt</span>
+                    }
+                    <span class="status-badge status-archived" title="Áp dụng">
+                        <icon name="users" size="12" />
+                        @(f.AppliesToPublic ? "Khách" : "")@(f.AppliesToPublic && f.AppliesToMember ? " + " : "")@(f.AppliesToMember ? "Hội viên" : "")
+                    </span>
+                </td>
+                <td>
+                    <div class="vh-faq-actions">
+                        <a asp-controller="AdminAiAssistant" asp-action="FaqEdit" asp-route-id="@f.Id" class="btn btn-dark" title="Sửa"><icon name="pencil" size="15" /> Sửa</a>
+                        <form asp-controller="AdminAiAssistant" asp-action="FaqDelete" asp-route-id="@f.Id" method="post" style="display:inline" onsubmit="return confirm('Xóa câu trả lời mẫu này?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-red" title="Xóa"><icon name="trash-2" size="15" /> Xóa</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

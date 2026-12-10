@@ -12,6 +12,7 @@ public static class AdminNotificationUrls
 {
     public const string Payments = "/admin/payments";
     public const string Registrations = "/admin/registrations";
+    public const string SupportInbox = "/admin/assistant/inbox";
 }
 
 public sealed class NotificationService : INotificationService
@@ -63,6 +64,13 @@ public sealed class NotificationService : INotificationService
         if (recipients.Count == 0) return;
 
         var createdAt = TimeHelper.NowVN();
+        if (url == AdminNotificationUrls.SupportInbox)
+        {
+            var recent = await _db.Notifications.AnyAsync(
+                n => n.Url == url && n.CreatedAt > createdAt.AddMinutes(-2),
+                cancellationToken);
+            if (recent) return;
+        }
         var notifications = recipients.Values.Select(user => new Notification
         {
             UserId = user.Id,

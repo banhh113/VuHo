@@ -1,0 +1,173 @@
+@{
+    ViewData["Title"] = "Quét mã điểm danh";
+    ViewData["Robots"] = "noindex, nofollow";
+    var member = ViewBag.Member as CLBVo.Models.Member;
+    var todayAttendance = ViewBag.TodayAttendance as CLBVo.Models.AttendanceRecord;
+    var history = ViewBag.AttendanceHistory as List<CLBVo.Models.AttendanceRecord> ?? new();
+}
+<div class="portal-wrap">
+    <div class="portal-header">
+        <div><h1>Quét mã điểm danh</h1><p>Hướng camera vào mã QR đang hiển thị tại quầy CLB để điểm danh.</p></div>
+        <a href="/portal" class="btn btn-secondary portal-back"><icon name="arrow-left" size="16" /> Trang cá nhân</a>
+    </div>
+
+    @if (todayAttendance != null)
+    {
+        <div class="portal-alert" style="border-left-color:#16a34a;display:flex;gap:12px;align-items:center">
+            <icon name="check" size="22" />
+            <span>Bạn đã điểm danh hôm nay lúc <strong>@todayAttendance.CheckInTime.ToString("HH:mm")</strong>.</span>
+        </div>
+    }
+    else if (member != null)
+    {
+        <div class="portal-alert" style="display:flex;gap:12px;align-items:center">
+            <icon name="user" size="22" />
+            <span>Xin chào <strong>@member.FullName</strong> — hôm nay bạn chưa điểm danh.</span>
+        </div>
+    }
+
+    <section class="admin-panel" style="text-align:center">
+        <h2 style="color:var(--gold);margin:0 0 6px;font-size:1.2rem">Quét mã tại quầy</h2>
+        <p style="color:var(--gray);margin:0 0 16px">Mã QR được CLB hiển thị tại quầy lễ tân. Đưa điện thoại lại gần và giữ ổn định trong khung hình.</p>
+
+        <div id="scanner" style="position:relative;width:min(420px,100%);margin:0 auto;aspect-ratio:1;background:#000;border-radius:12px;overflow:hidden">
+            <video id="scannerVideo" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>
+            <div style="position:absolute;inset:12% 10%;border:3px dashed var(--gold);border-radius:12px;pointer-events:none"></div>
+        </div>
+
+        <p id="scanStatus" role="status" aria-live="polite" style="margin:16px 0 4px;color:var(--gray)">Nhấn nút bên dưới để mở camera.</p>
+        <p id="scanError" role="alert" style="margin:0 0 8px;color:#f87171" hidden></p>
+
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px">
+            <button type="button" id="startScanBtn" class="btn btn-primary"><icon name="camera" size="16" /> Quét bằng camera</button>
+            <button type="button" id="stopScanBtn" class="btn btn-secondary" hidden><icon name="x" size="16" /> Dừng quét</button>
+            <label class="btn btn-secondary" for="qrFileInput" style="cursor:pointer"><icon name="image" size="16" /> Chọn ảnh mã QR</label>
+            <input id="qrFileInput" type="file" accept="image/*" hidden />
+        </div>
+        <p style="color:var(--gray);font-size:.85rem;margin:12px 0 0">Camera cần quyền truy cập và hoạt động tốt nhất trên HTTPS. Nếu camera bị từ chối, hãy chọn ảnh chụp mã QR ở quầy.</p>
+    </section>
+
+    <section class="portal-section" style="margin-top:20px">
+        <h3>Lịch sử điểm danh</h3>
+        @if (history.Count == 0)
+        {
+            <p style="color:var(--gray)">Chưa có lần điểm danh nào.</p>
+        }
+        else
+        {
+            <div class="portal-table-wrap">
+                <table class="table table-dark table-striped align-middle">
+                    <thead><tr><th>Thời gian</th><th>Ghi chú</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in history)
+                        {
+                            <tr><td>@a.CheckInTime.ToString("dd/MM/yyyy HH:mm")</td><td>@(string.IsNullOrEmpty(a.Note) ? "Đã điểm danh" : a.Note)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-WjlgvqY5yvhxQIOa8GBKjOr4gYqJDF9OPWts7hgeDjD9WhARkT5il/lGzDdCSKc2" crossorigin="anonymous"></script>
+    <script>
+        (function () {
+            var video = document.getElementById('scannerVideo');
+            var startBtn = document.getElementById('startScanBtn');
+            var stopBtn = document.getElementById('stopScanBtn');
+            var fileInput = document.getElementById('qrFileInput');
+            var status = document.getElementById('scanStatus');
+            var errorEl = document.getElementById('scanError');
+            var stream = null, rafId = null, scanning = false, done = false;
+
+            function showError(msg) { errorEl.hidden = !msg; errorEl.textContent = msg || ''; }
+            function setStatus(msg) { status.textContent = msg; }
+
+            function stopCamera() {
+                scanning = false;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = null;
+                if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+                startBtn.hidden = false; stopBtn.hidden = true;
+            }
+
+            function goToCheckIn(raw) {
+                if (done) return;
+                done = true; stopCamera();
+                var target = null;
+                try {
+                    var url = new URL(raw, window.location.origin);
+                    if (url.pathname === '/qr/check-in') target = url.pathname + url.hash;
+                } catch (e) { /* khong phai URL hop le */ }
+                if (!target) {
+                    done = false;
+                    showError('Mã QR không đúng định dạng của CLB. Hãy quét lại mã đang hiển thị tại quầy.');
+                    setStatus('Quét thất bại. Vui lòng thử lại.');
+                    return;
+                }
+                setStatus('Đã nhận mã, đang chuyển đến điểm danh...');
+                window.location.href = target;
+            }
+
+            async function startCamera() {
+                showError('');
+                if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showError('Thiết bị/trình duyệt chưa hỗ trợ camera (cần HTTPS). Hãy dùng nút "Chọn ảnh mã QR" hoặc ứng dụng Camera mặc định để quét.');
+                    return;
+                }
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+                } catch (e) {
+                    showError('Không mở được camera. Hãy cấp quyền camera cho trình duyệt hoặc dùng nút "Chọn ảnh mã QR".');
+                    return;
+                }
+                video.srcObject = stream;
+                await video.play().catch(function () {});
+                scanning = true;
+                startBtn.hidden = true; stopBtn.hidden = false;
+                setStatus('Đang quét... hướng camera vào mã QR tại quầy.');
+                tick();
+            }
+
+            var canvas = document.createElement('canvas');
+            var ctx = canvas.getContext('2d', { willReadFrequently: true });
+            function tick() {
+                if (!scanning) return;
+                if (video.readyState >= 2 && video.videoWidth > 0) {
+                    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    var code = window.jsQR ? jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' }) : null;
+                    if (code && code.data) { goToCheckIn(code.data); return; }
+                }
+                rafId = requestAnimationFrame(tick);
+            }
+
+            startBtn.addEventListener('click', startCamera);
+            stopBtn.addEventListener('click', function () { stopCamera(); setStatus('Đã dừng quét. Nhấn "Quét bằng camera" để thử lại.'); });
+            window.addEventListener('pagehide', stopCamera);
+
+            fileInput.addEventListener('change', function () {
+                var file = fileInput.files && fileInput.files[0];
+                if (!file) return;
+                showError('');
+                var url = URL.createObjectURL(file);
+                var img = new Image();
+                img.onload = function () {
+                    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+                    ctx.drawImage(img, 0, 0);
+                    URL.revokeObjectURL(url);
+                    var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    var code = window.jsQR ? jsQR(data.data, data.width, data.height) : null;
+                    if (code && code.data) goToCheckIn(code.data);
+                    else { showError('Không đọc được mã QR trong ảnh đã chọn. Hãy chụp lại rõ nét hơn.'); setStatus('Chưa nhận diện được mã QR.'); }
+                };
+                img.onerror = function () { URL.revokeObjectURL(url); showError('Không đọc được file ảnh đã chọn.'); };
+                img.src = url;
+                fileInput.value = '';
+            });
+        })();
+    </script>
+}

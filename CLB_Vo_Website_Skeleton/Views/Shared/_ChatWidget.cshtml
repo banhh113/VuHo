@@ -1,15 +1,43 @@
 ﻿<div id="ai-chat-widget">
     <button id="ai-chat-toggle" class="ai-chat-toggle" aria-label="Mở trợ lý ảo" aria-expanded="false" aria-controls="ai-chat-window">
+        <span id="ai-chat-unread-dot" class="ai-chat-unread-dot" hidden aria-label="Tin nhắn mới từ nhân viên"></span>
         <icon name="bot" size="28" />
     </button>
     
-    <div id="ai-chat-window" class="ai-chat-window" style="display:none;" role="dialog" aria-label="Trợ lý Vũ Hổ">
+    @{ var vhAiScope = User.Identity?.IsAuthenticated == true ? (User.IsInRole("Admin") ? "admin" : User.IsInRole("Staff") ? "staff" : "member") : "public"; var vhAiTitle = vhAiScope == "admin" ? "Trợ lý AI quản trị" : vhAiScope == "staff" ? "Trợ lý AI Staff" : vhAiScope == "member" ? "Trợ lý AI hội viên" : "Trợ lý AI Vũ Hổ"; }
+<div id="ai-chat-window" class="ai-chat-window" style="display:none;" data-ai-scope="@vhAiScope" role="dialog" aria-label="Trợ lý Vũ Hổ">
         <div class="ai-chat-header">
-            <span><icon name="bot" size="16" /> Trợ lý Vũ Hổ</span>
+            <span id="ai-chat-title"><icon name="bot" size="16" /> @vhAiTitle</span>
             <button id="ai-chat-close" class="ai-chat-close" aria-label="Đóng trợ lý"><icon name="x" size="16" /></button>
         </div>
         <div id="ai-chat-messages" class="ai-chat-messages">
             <div class="ai-msg ai-msg-bot">Xin chào! Tôi có thể giúp gì cho bạn về CLB Vũ Hổ?</div>
+        </div>
+        <div class="ai-chat-suggest" id="ai-chat-suggest" role="group" aria-label="Câu hỏi gợi ý">
+            @if (vhAiScope == "member")
+            {
+                <button type="button" data-ai-q="Gói tập của tôi còn bao nhiêu buổi và khi nào hết hạn?">Gói tập của tôi</button>
+                <button type="button" data-ai-q="Tôi đã điểm danh bao nhiêu buổi tháng này?">Điểm danh của tôi</button>
+                <button type="button" data-ai-q="Đơn đăng ký tập thử của tôi thế nào?">Tập thử của tôi</button>
+            }
+            else if (vhAiScope == "admin" || vhAiScope == "staff")
+            {
+                <button type="button" data-ai-q="Tóm tắt tình hình hoạt động của CLB">Tổng kết CLB</button>
+                <button type="button" data-ai-q="Có việc gì đang chờ xử lý không?">Việc chờ xử lý</button>
+                <button type="button" data-ai-q="Sản phẩm nào sắp hết hàng?">Hàng sắp hết</button>
+            }
+            else
+            {
+                <button type="button" data-ai-q="Học phí và gói tập hiện tại của CLB?">Học phí &amp; gói tập</button>
+                <button type="button" data-ai-q="Lịch tập hàng tuần của CLB?">Lịch tập</button>
+                <button type="button" data-ai-q="Đăng ký tập thử như thế nào?">Đăng ký tập thử</button>
+            }
+            @if (vhAiScope == "public" || vhAiScope == "member")
+            {
+                <button type="button" id="ai-chat-human" class="ai-chat-human">Gặp nhân viên</button>
+                <button type="button" id="ai-chat-back-ai" class="ai-chat-human" hidden>Quay lại AI</button>
+            }
+            <button type="button" id="ai-chat-clear" class="ai-chat-clear">Xóa hội thoại</button>
         </div>
         <div class="ai-chat-input-wrap">
             <input type="text" id="ai-chat-input" maxlength="500" placeholder="Nhập câu hỏi..." aria-label="Nhập câu hỏi" />

@@ -1,0 +1,185 @@
+@{
+    ViewData["Title"] = "Hộp thư hỗ trợ trực tiếp";
+    Layout = "_AdminLayout";
+}
+
+<style>
+    .vh-inbox-shell { display:grid; grid-template-columns:330px minmax(0,1fr); gap:16px; align-items:start; }
+    .vh-inbox-list .panel-header h2,
+    .vh-inbox-main .panel-header h2 { display:flex; align-items:center; gap:8px; }
+    .vh-inbox-list .panel-header .ico,
+    .vh-inbox-main .panel-header .ico { color:var(--gold); flex-shrink:0; }
+    .vh-inbox-filter { display:flex; align-items:center; gap:7px; font-size:.82rem; color:var(--gray); cursor:pointer; white-space:nowrap; }
+    .vh-inbox-filter input { accent-color:var(--red); width:16px; height:16px; cursor:pointer; }
+    .vh-inbox-items { margin:-6px -22px -22px; }
+    .vh-inbox-item { width:100%; text-align:left; background:none; border:none; border-bottom:1px solid var(--border); color:#eee; padding:12px 16px; cursor:pointer; font-family:inherit; }
+    .vh-inbox-item:hover { background:rgba(230,57,70,0.06); }
+    .vh-inbox-item.active { background:rgba(230,57,70,0.06); box-shadow:inset 3px 0 0 var(--gold); }
+    .vh-inbox-item small { color:var(--gray); display:block; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .vh-badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.68rem; font-weight:700; background:rgba(120,120,120,0.15); color:var(--gray); border:1px solid rgba(120,120,120,0.35); vertical-align:middle; }
+    .vh-badge.unread { background:rgba(230,57,70,0.15); color:var(--red); border:1px solid rgba(230,57,70,0.4); }
+    .vh-badge.human { background:rgba(245,197,24,0.15); color:var(--gold); border:1px solid rgba(245,197,24,0.4); }
+    .vh-inbox-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .vh-inbox-actions .btn { padding:8px 16px; font-size:.82rem; }
+    .vh-inbox-msgs { min-height:360px; max-height:52vh; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; margin:-6px -22px 0; }
+    .vh-msg { max-width:78%; padding:10px 13px; border-radius:12px; white-space:pre-wrap; word-break:break-word; font-size:.92rem; }
+    .vh-msg.user { background:var(--red); color:#fff; align-self:flex-start; border-bottom-left-radius:4px; }
+    .vh-msg.staff { background:#25452f; color:#dff3e4; align-self:flex-end; border-bottom-right-radius:4px; }
+    .vh-msg.assistant { background:#2a2a2a; color:#ddd; align-self:flex-start; border-bottom-left-radius:4px; }
+    .vh-msg.system { background:transparent; color:var(--gray); align-self:center; text-align:center; font-style:italic; }
+    .vh-msg small { display:block; opacity:.75; margin-bottom:4px; font-size:.72rem; }
+    .vh-inbox-form { display:flex; gap:8px; padding:14px 0 0; margin-top:14px; border-top:1px solid var(--border); }
+    .vh-inbox-form input { flex:1; background:#0e0e0e; border:1px solid var(--border); color:var(--white); padding:11px 14px; border-radius:8px; font-family:var(--font-body); font-size:.95rem; }
+    .vh-inbox-form input:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(245,197,24,0.15); }
+    .vh-inbox-empty { padding:22px 16px; color:var(--gray); font-size:.9rem; }
+    @@media (max-width:900px){ .vh-inbox-shell{grid-template-columns:1fr;} }
+</style>
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="chat" size="24" /> Hộp thư hỗ trợ trực tiếp</h1>
+        <p class="admin-subtitle">Nhận cuộc trò chuyện từ khách/Member khi họ bấm “Gặp nhân viên” và trả lời trực tiếp trong cùng khung chat của họ.</p>
+    </div>
+    <div class="vh-inbox-actions">
+        <a asp-controller="AdminAiAssistant" asp-action="Index" class="btn btn-dark"><icon name="bot" size="16" /> Trợ lý AI</a>
+        <a asp-controller="AdminAiAssistant" asp-action="Faq" class="btn btn-dark"><icon name="help-circle" size="16" /> Câu trả lời mẫu</a>
+    </div>
+</div>
+
+<div class="vh-inbox-shell">
+    <aside class="admin-panel vh-inbox-list">
+        <div class="panel-header">
+            <h2><icon name="inbox" size="18" /> Hội thoại</h2>
+            <label class="vh-inbox-filter"><input type="checkbox" id="vh-human-only" checked /> Chỉ người thật</label>
+        </div>
+        <div class="vh-inbox-items" id="vh-inbox-items"><div class="vh-inbox-empty">Đang tải…</div></div>
+    </aside>
+
+    <section class="admin-panel vh-inbox-main">
+        <div class="panel-header">
+            <h2><icon name="chat" size="18" /> <span id="vh-current-title">Chọn một hội thoại</span></h2>
+            <span class="vh-inbox-actions">
+                <button type="button" class="btn btn-dark" id="vh-assign-btn" hidden><icon name="check" size="16" /> Tôi tiếp nhận</button>
+                <button type="button" class="btn btn-outline-red" id="vh-close-btn" hidden><icon name="x" size="16" /> Đóng phiên người thật</button>
+            </span>
+        </div>
+        <div class="vh-inbox-msgs" id="vh-msgs"><div class="vh-inbox-empty">Chọn hội thoại bên trái để xem và trả lời trực tiếp. Khách sẽ nhận được tin trả lời trong khung chat của họ (họ tự tải lại khi mở khung chat).</div></div>
+        <form class="vh-inbox-form" id="vh-reply-form">
+            @Html.AntiForgeryToken()
+            <input id="vh-reply-input" maxlength="2000" placeholder="Nhập câu trả lời gửi trực tiếp cho khách..." aria-label="Câu trả lời" />
+            <button type="submit" class="btn btn-primary" id="vh-reply-send"><icon name="send" size="16" /> Gửi trực tiếp</button>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    const listBox = document.getElementById('vh-inbox-items');
+    const msgs = document.getElementById('vh-msgs');
+    const title = document.getElementById('vh-current-title');
+    const humanOnly = document.getElementById('vh-human-only');
+    const assignBtn = document.getElementById('vh-assign-btn');
+    const closeBtn = document.getElementById('vh-close-btn');
+    const form = document.getElementById('vh-reply-form');
+    const input = document.getElementById('vh-reply-input');
+    let currentId = null;
+    let currentMode = 'ai';
+
+    function el(tag, cls, text) { const d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; return d; }
+    function fmtTime(v) { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' : d.toLocaleString('vi-VN'); }
+
+    async function loadList() {
+        try {
+            const res = await fetch('/admin/assistant/inbox-data?humanOnly=' + (humanOnly.checked ? 'true' : 'false'), { headers: { 'Accept': 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+            listBox.replaceChildren();
+            const items = Array.isArray(data.items) ? data.items : [];
+            if (!items.length) { listBox.appendChild(el('div', 'vh-inbox-empty', 'Chưa có hội thoại nào. Khi khách/Member bấm “Gặp nhân viên”, hội thoại sẽ hiện tại đây.')); return; }
+            items.forEach(it => {
+                const b = el('button', 'vh-inbox-item' + (it.conversationId === currentId ? ' active' : ''));
+                b.type = 'button';
+                const head = el('span', null);
+                head.appendChild(el('strong', null, it.scope === 'member' ? 'Hội viên' : 'Khách'));
+                head.appendChild(document.createTextNode(' '));
+                if (it.mode === 'human') head.appendChild(el('span', 'vh-badge human', 'Người thật'));
+                if (it.hasCustomerUnread) { head.appendChild(document.createTextNode(' ')); head.appendChild(el('span', 'vh-badge unread', 'Tin mới')); }
+                if (it.isMine) { head.appendChild(document.createTextNode(' ')); head.appendChild(el('span', 'vh-badge', 'Của tôi')); }
+                b.appendChild(head);
+                b.appendChild(el('small', null, it.lastMessageText || '(chưa có tin nhắn)'));
+                b.appendChild(el('small', null, fmtTime(it.lastMessageAt) + (it.pageContext ? ' · ' + it.pageContext : '')));
+                b.addEventListener('click', () => openConversation(it.conversationId, it));
+                listBox.appendChild(b);
+            });
+        } catch (e) { listBox.replaceChildren(); listBox.appendChild(el('div', 'vh-inbox-empty', 'Không tải được danh sách. Vui lòng tải lại trang.')); }
+    }
+
+    function renderMessages(list) {
+        msgs.replaceChildren();
+        (list || []).forEach(m => {
+            const role = m.role === 'staff' ? 'staff' : m.role === 'user' ? 'user' : m.role === 'system' ? 'system' : 'assistant';
+            const d = el('div', 'vh-msg ' + role);
+            const who = m.senderName ? m.senderName + ' · ' : '';
+            d.appendChild(el('small', null, who + fmtTime(m.createdAt)));
+            d.appendChild(document.createTextNode(m.text || ''));
+            msgs.appendChild(d);
+        });
+        msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    async function openConversation(id, item) {
+        currentId = id;
+        currentMode = (item && item.mode) || 'human';
+        title.textContent = 'Hội thoại ' + String(id).slice(0, 8) + (item && item.assignedToName ? ' · ' + item.assignedToName + ' đang hỗ trợ' : '');
+        assignBtn.hidden = currentMode === 'human' && item && item.isMine;
+        closeBtn.hidden = currentMode !== 'human';
+        document.querySelectorAll('.vh-inbox-item').forEach(x => x.classList.remove('active'));
+        try {
+            const res = await fetch('/admin/assistant/conversation/' + encodeURIComponent(id), { headers: { 'Accept': 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+            if (Array.isArray(data.messages)) renderMessages(data.messages);
+        } catch (e) { /* giữ nguyên */ }
+        loadList();
+    }
+
+    async function postAction(url, fields) {
+        const body = new URLSearchParams(fields || {});
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'RequestVerificationToken': token },
+            body: body
+        });
+        return res.ok ? res.json().catch(() => ({})) : null;
+    }
+
+    assignBtn.addEventListener('click', async () => {
+        if (!currentId) return;
+        const data = await postAction('/admin/assistant/conversation/' + encodeURIComponent(currentId) + '/assign');
+        if (data) { currentMode = data.mode || 'human'; assignBtn.hidden = true; closeBtn.hidden = false; title.textContent = data.reply || title.textContent; loadList(); }
+    });
+
+    closeBtn.addEventListener('click', async () => {
+        if (!currentId) return;
+        const data = await postAction('/admin/assistant/conversation/' + encodeURIComponent(currentId) + '/close');
+        if (data) { currentMode = 'ai'; closeBtn.hidden = true; assignBtn.hidden = false; loadList(); }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!currentId || !text) return;
+        const data = await postAction('/admin/assistant/conversation/' + encodeURIComponent(currentId) + '/reply', { message: text });
+        if (data) {
+            input.value = '';
+            openConversation(currentId, { mode: data.mode || 'human' });
+            loadList();
+        }
+    });
+
+    humanOnly.addEventListener('change', loadList);
+    loadList();
+    setInterval(loadList, 30000);
+})();
+</script>
+}

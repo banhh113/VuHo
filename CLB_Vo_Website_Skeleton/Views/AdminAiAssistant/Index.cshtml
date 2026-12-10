@@ -396,6 +396,8 @@
         <div>
             <h1><icon name="bot" size="27" /> Trợ lý AI quản trị</h1>
             <p>Trung tâm hỗ trợ phân tích và quản lý hoạt động CLB Vũ Hổ.</p>
+            <p class="vh-ai-scope-note">Đang xem theo quyền: @(User.IsInRole("Admin") ? "Admin (toàn CLB)" : "Staff (dữ liệu do bạn xử lý)") · Lịch sử hội thoại được lưu trên hệ thống theo tài khoản của bạn.</p>
+            <p class="vh-ai-scope-note"><a asp-controller="AdminAiAssistant" asp-action="Inbox" style="color:#e6b84a;font-weight:800">Hộp thư hỗ trợ trực tiếp</a> · <a asp-controller="AdminAiAssistant" asp-action="Faq" style="color:#e6b84a;font-weight:800">Câu trả lời mẫu AI</a></p>
         </div>
 
         <div class="vh-ai-status">
@@ -416,7 +418,7 @@
                     <p>Trợ lý dữ liệu và vận hành CLB</p>
                 </div>
 
-                <span class="vh-ai-top-label">ADMIN ONLY</span>
+                <span class="vh-ai-top-label">@(User.IsInRole("Admin") ? "ADMIN" : "STAFF")</span>
             </div>
 
             <div id="chatHistory"
@@ -476,6 +478,21 @@
             </button>
 
             <button type="button" class="vh-ai-prompt"
+                    data-question="Gói tập nào sắp hết hạn trong 7 ngày tới?">
+                Gói sắp hết hạn
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Tình hình điểm danh tháng này thế nào?">
+                Điểm danh tháng này
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
+                    data-question="Có bao nhiêu đăng ký và đơn hàng đang chờ xử lý?">
+                Việc chờ xử lý
+            </button>
+
+            <button type="button" class="vh-ai-prompt"
                     data-question="Có bao nhiêu hội viên mới trong tháng này?">
                 Thống kê hội viên mới
             </button>
@@ -525,6 +542,9 @@
     const token = tokenInput ? tokenInput.value : "";
 
     let turns = [];
+    let conversationId = null;
+    try { conversationId = sessionStorage.getItem("admin-ai-conv-v2"); } catch { conversationId = null; }
+    const pageContext = window.location.pathname || "/admin/assistant";
 
     try {
         turns = JSON.parse(sessionStorage.getItem(storageKey) || "[]")
@@ -642,7 +662,9 @@
                 },
                 body: new URLSearchParams({
                     question: question,
-                    historyJson: JSON.stringify(previousHistory)
+                    historyJson: JSON.stringify(previousHistory),
+                    pageContext: pageContext,
+                    conversationId: conversationId || ""
                 })
             });
 
@@ -654,6 +676,11 @@
 
             if (!result.reply || typeof result.reply !== "string") {
                 throw new Error("AI chưa trả về nội dung hợp lệ.");
+            }
+
+            if (result.conversationId) {
+                conversationId = result.conversationId;
+                try { sessionStorage.setItem("admin-ai-conv-v2", conversationId); } catch { }
             }
 
             removeTyping();
@@ -713,11 +740,30 @@
         });
     });
 
-    clearButton.addEventListener("click", () => {
+    clearButton.addEventListener("click", async () => {
+        try {
+            await fetch("/admin/assistant/clear", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                    "RequestVerificationToken": token
+                },
+                body: new URLSearchParams({
+                    conversationId: conversationId || "",
+                    pageContext: pageContext
+                })
+            }).then(r => r.ok ? r.json() : null).then(data => {
+                if (data && data.conversationId) {
+                    conversationId = data.conversationId;
+                    try { sessionStorage.setItem("admin-ai-conv-v2", conversationId); } catch { }
+                }
+            }).catch(() => {});
+        } catch { }
         turns = [];
 
         try {
             sessionStorage.removeItem(storageKey);
+            sessionStorage.removeItem("admin-ai-conv-v2");
         } catch {
             // Không làm gián đoạn giao diện nếu trình duyệt chặn sessionStorage.
         }
@@ -726,6 +772,25 @@
         status.textContent = "Đã xóa lịch sử trò chuyện.";
     });
 
+    async function loadDbHistory() {
+        try {
+            const url = "/admin/assistant/history" + (conversationId ? ("?conversationId=" + encodeURIComponent(conversationId)) : "");
+            const response = await fetch(url, { headers: { "Accept": "application/json" } });
+            if (!response.ok) return;
+            const data = await response.json().catch(() => ({}));
+            if (Array.isArray(data.messages) && data.messages.length > 0) {
+                turns = data.messages
+                    .filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string")
+                    .slice(-20);
+                renderHistory();
+                status.textContent = "Đã khôi phục hội thoại trên hệ thống.";
+            }
+        } catch {
+            // Giữ lịch sử cục bộ nếu không tải được từ hệ thống.
+        }
+    }
+
     renderHistory();
+    loadDbHistory();
 })();
 </script>

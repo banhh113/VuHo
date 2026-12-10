@@ -1,78 +1,51 @@
 @model CLBVo.ViewModels.PauseRequestInputModel
-@{
-    ViewData["Title"] = "Yêu cầu bảo lưu gói tập";
-    var sub = ViewBag.ActiveSub as CLBVo.Models.MemberSubscription;
-}
-
-<section class="section" style="padding-top:140px">
-    <div class="container" style="max-width:600px">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1 class="section-title mb-0">Xin bảo lưu gói tập</h1>
-            <a href="/portal" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
-        </div>
-
-        @if (TempData["Error"] != null) { <div class="alert alert-error">@TempData["Error"]</div> }
-
-        <div class="admin-panel">
-            <div class="mb-4" style="background:rgba(245,197,24,0.1); padding:16px; border-radius:8px; border-left:4px solid var(--gold)">
-                <p class="mb-1"><strong>Gói hiện tại:</strong> @sub?.Package?.Name</p>
-                <p class="mb-0"><strong>Hạn sử dụng:</strong> @sub?.EndDate.ToString("dd/MM/yyyy") (Còn @((sub?.EndDate - DateTime.Today)?.Days ?? 0) ngày)</p>
-            </div>
-
-            <form asp-action="RequestPause" method="post">
-                @Html.AntiForgeryToken()
-                <div asp-validation-summary="All" class="alert alert-error"></div>
-                <input asp-for="SubscriptionId" type="hidden" />
-
-                <div class="row mb-3">
-                    <div class="col-6">
-                        <label asp-for="StartDate" class="form-label text-warning">Từ ngày *</label>
-                        <input asp-for="StartDate" type="date" class="form-control" required
-                               min="@CLBVo.Helpers.TimeHelper.NowVN().Date.ToString("yyyy-MM-dd")" />
-                        <span asp-validation-for="StartDate" class="text-danger"></span>
-                    </div>
-                    <div class="col-6">
-                        <label asp-for="EndDate" class="form-label text-warning">Đến ngày *</label>
-                        <input asp-for="EndDate" type="date" class="form-control" required
-                               min="@CLBVo.Helpers.TimeHelper.NowVN().Date.ToString("yyyy-MM-dd")" />
-                        <span asp-validation-for="EndDate" class="text-danger"></span>
-                    </div>
-                </div>
-
-                <div class="mb-4">
-                    <label asp-for="Reason" class="form-label text-warning">Lý do bảo lưu *</label>
-                    <textarea asp-for="Reason" rows="3" class="form-control" required maxlength="500"
-                              placeholder="VD: Em bận thi học kỳ, xin nghỉ 1 tuần..."></textarea>
-                    <span asp-validation-for="Reason" class="text-danger"></span>
-                </div>
-
-                <button type="submit" class="btn btn-primary w-100"><icon name="send" size="16" /> Gửi yêu cầu</button>
-            </form>
-        </div>
+@{ ViewData["Title"] = "Yêu cầu bảo lưu gói tập"; var sub = ViewBag.ActiveSub as CLBVo.Models.MemberSubscription; }
+<div class="portal-wrap">
+    <div class="portal-header">
+        <div><h1>Xin bảo lưu gói tập</h1><p>Admin sẽ duyệt yêu cầu của bạn.</p></div>
+        <a href="/portal" class="btn btn-secondary portal-back"><icon name="arrow-left" size="16" /> Quay lại</a>
     </div>
-</section>
-
+    @if (TempData["Error"] != null) { <div class="portal-alert portal-alert-error">@TempData["Error"]</div> }
+    <div class="admin-panel">
+        <div class="portal-alert">
+            <p style="margin:0 0 4px"><strong>Gói hiện tại:</strong> @sub?.Package?.Name</p>
+            <p style="margin:0"><strong>Hạn sử dụng:</strong> @sub?.EndDate.ToString("dd/MM/yyyy") (Còn @((sub?.EndDate - DateTime.Today)?.Days ?? 0) ngày)</p>
+        </div>
+        <form asp-action="RequestPause" method="post" class="admin-form">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="alert alert-error"></div>
+            <input asp-for="SubscriptionId" type="hidden" />
+            <div class="portal-form-grid">
+                <div class="form-group">
+                    <label asp-for="StartDate" class="text-warning">Từ ngày *</label>
+                    <input asp-for="StartDate" type="date" class="form-control" required min="@CLBVo.Helpers.TimeHelper.NowVN().Date.ToString("yyyy-MM-dd")" />
+                    <span asp-validation-for="StartDate" class="text-danger"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="EndDate" class="text-warning">Đến ngày *</label>
+                    <input asp-for="EndDate" type="date" class="form-control" required min="@CLBVo.Helpers.TimeHelper.NowVN().Date.ToString("yyyy-MM-dd")" />
+                    <span asp-validation-for="EndDate" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label asp-for="Reason" class="text-warning">Lý do bảo lưu *</label>
+                <textarea asp-for="Reason" rows="3" class="form-control" required maxlength="500" placeholder="VD: Em bận thi học kỳ, xin nghỉ 1 tuần..."></textarea>
+                <span asp-validation-for="Reason" class="text-danger"></span>
+            </div>
+            <div class="form-actions portal-actions-full">
+                <button type="submit" class="btn btn-primary"><icon name="send" size="16" /> Gửi yêu cầu</button>
+            </div>
+        </form>
+    </div>
+</div>
 @section Scripts {
     <script>
         (function ($) {
-            $.validator.addMethod("dateonaftertoday", function (value, element, minimum) {
-                return this.optional(element) || value >= minimum;
-            });
-            $.validator.unobtrusive.adapters.add("dateonaftertoday", ["min"], function (options) {
-                options.rules.dateonaftertoday = options.params.min;
-                options.messages.dateonaftertoday = options.message;
-            });
-
-            $.validator.addMethod("dateonafterproperty", function (value, element, otherName) {
-                const other = $(element.form).find(":input").filter(function () {
-                    return this.name.toLowerCase() === otherName.toLowerCase();
-                }).val();
-                return this.optional(element) || (!!other && value >= other);
-            });
-            $.validator.unobtrusive.adapters.add("dateonafterproperty", ["other"], function (options) {
-                options.rules.dateonafterproperty = options.params.other;
-                options.messages.dateonafterproperty = options.message;
-            });
+            if (!$ || !$.validator) return;
+            $.validator.addMethod("dateonaftertoday", function (v, e, minimum) { return this.optional(e) || v >= minimum; });
+            $.validator.unobtrusive.adapters.add("dateonaftertoday", ["min"], function (options) { options.rules.dateonaftertoday = options.params.min; options.messages.dateonaftertoday = options.message; });
+            $.validator.addMethod("dateonafterproperty", function (v, e, otherName) { var o = $(e.form).find(":input").filter(function () { return this.name.toLowerCase() === otherName.toLowerCase(); }).val(); return this.optional(e) || (!!o && v >= o); });
+            $.validator.unobtrusive.adapters.add("dateonafterproperty", ["other"], function (options) { options.rules.dateonafterproperty = options.params.other; options.messages.dateonafterproperty = options.message; });
         })(jQuery);
     </script>
 }

@@ -22,8 +22,8 @@ public static class RolePermissionCatalog
         new RolePermissionDefinition("member-feedback", "Gửi đánh giá", "Gửi và xem đánh giá, tiến bộ cá nhân."),
         new RolePermissionDefinition("member-payments", "Thanh toán gói tập", "Tạo yêu cầu thanh toán và xác nhận đã chuyển khoản."),
         new RolePermissionDefinition("shop-use", "Mua hàng", "Sử dụng giỏ hàng và xem đơn mua của bản thân."),
-        new RolePermissionDefinition("coach-schedule", "Lịch dạy huấn luyện viên", "Xem lịch dạy và danh sách lớp được phân công."),
-        new RolePermissionDefinition("ai-assistant","Trợ lý AI","Admin xem báo cáo quản trị; Staff chỉ xem dữ liệu thuộc phạm vi cá nhân được cấp.")
+        new RolePermissionDefinition("support-inbox", "Hộp thư hỗ trợ", "Xem và trả lời trực tiếp khách trong khung chat khi khách chuyển sang người thật. Cấp riêng cho Staff/HLV cần trực hộp thư."),
+        new RolePermissionDefinition("coach-schedule", "Lịch dạy huấn luyện viên", "Xem lịch dạy và danh sách lớp được phân công.")
     };
 
     public static bool Contains(string key) => All.Any(item => item.Key == key);
@@ -35,7 +35,12 @@ public static class RolePermissionCatalog
             "dashboard", "registrations", "check-in", "feedback-management",
             "shop-management", "payment-management", "member-payments", "shop-use",
             "financial-management", "inventory-management",
-            "coach-schedule", "ai-assistant"
+            "coach-schedule", "ai-assistant", "support-inbox"
+        },
+        "Coach" => new[]
+        {
+            "dashboard", "check-in", "feedback-management",
+            "coach-schedule", "support-inbox"
         },
         "Member" => new[]
         {

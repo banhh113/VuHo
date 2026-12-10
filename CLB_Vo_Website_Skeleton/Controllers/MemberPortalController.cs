@@ -22,17 +22,20 @@ public class MemberPortalController : Controller
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IAuditService _auditService;
     private readonly IConfiguration _configuration;
+    private readonly CloudinaryService _cloudinary;
 
     public MemberPortalController(
         AppDbContext db,
         UserManager<IdentityUser> userManager,
         IAuditService auditService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        CloudinaryService cloudinary)
     {
         _db = db;
         _userManager = userManager;
         _auditService = auditService;
         _configuration = configuration;
+        _cloudinary = cloudinary;
     }
 
     [HttpGet("")]
@@ -65,6 +68,28 @@ public class MemberPortalController : Controller
                 .ToListAsync(HttpContext.RequestAborted);
         }
 
+        var today = TimeHelper.NowVN().Date;
+        var sub = await _db.MemberSubscriptions.AsNoTracking()
+            .Include(s => s.Package)
+            .Where(s => s.MemberId == member.Id && s.Status != SubscriptionStatus.Cancelled && s.EndDate >= today)
+            .OrderByDescending(s => s.EndDate)
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+        ViewBag.ActiveSubscription = sub != null && sub.Status == SubscriptionStatus.Active ? sub : null;
+        ViewBag.LatestSubscription = sub;
+        var now = TimeHelper.NowVN();
+        ViewBag.UpcomingBookings = await _db.ClassBookings.AsNoTracking()
+            .Include(b => b.Schedule)
+            .Where(b => b.MemberId == member.Id && b.Status == BookingStatus.Booked && b.BookingDate >= now.Date)
+            .OrderBy(b => b.BookingDate).ThenBy(b => b.Schedule!.StartTime)
+            .Take(5)
+            .ToListAsync(HttpContext.RequestAborted);
+        ViewBag.RecentAttendance = await _db.AttendanceRecords.AsNoTracking()
+            .OrderByDescending(a => a.CheckInTime)
+            .Where(a => a.MemberId == member.Id)
+            .Take(5)
+            .ToListAsync(HttpContext.RequestAborted);
+        ViewBag.DaysLeft = sub != null && sub.Status == SubscriptionStatus.Active ? (sub.EndDate.Date - today).Days : 0;
+
         return View(member);
     }
 
@@ -78,16 +103,30 @@ public class MemberPortalController : Controller
             consent.MemberId == member.Id
             && consent.ConsentType == ConsentTypes.DataProcessing
             && consent.PolicyVersion == PolicyVersionHelper.GetCurrent(_configuration));
+        ViewBag.AvatarUrl = member.AvatarUrl;
         return View("EditProfile", model);
     }
 
     [HttpPost("profile")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditProfile([Bind(Prefix = "")] MemberProfileInputModel model)
+    public async Task<IActionResult> EditProfile([Bind(Prefix = "")] MemberProfileInputModel model, IFormFile? avatar)
     {
         var member = await GetCurrentMemberAsync();
         if (member == null) return NotFound();
         if (!ModelState.IsValid) return View("EditProfile", model);
+
+        if (avatar != null && avatar.Length > 0)
+        {
+            var ext = Path.GetExtension(avatar.FileName).ToLowerInvariant();
+            if (avatar.Length > 5 * 1024 * 1024 || (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp"))
+            {
+                ModelState.AddModelError("", "Ảnh đại diện phải là JPG/PNG/WebP và tối đa 5MB.");
+                ViewBag.AvatarUrl = member.AvatarUrl;
+                return View("EditProfile", model);
+            }
+            var url = await _cloudinary.UploadAsync(avatar, "members");
+            if (!string.IsNullOrEmpty(url)) member.AvatarUrl = url;
+        }
 
         member.FullName = model.FullName.Trim();
         member.Phone = CleanPhone(model.Phone);
@@ -132,9 +171,23 @@ public class MemberPortalController : Controller
     }
 
     [HttpGet("my-qr")]
-    public IActionResult MyQr()
+    public async Task<IActionResult> MyQr()
     {
-        return RedirectToAction(nameof(Index));
+        var member = await GetCurrentMemberAsync();
+        if (member == null) return NotFound();
+
+        var today = TimeHelper.NowVN().Date;
+        ViewBag.TodayAttendance = await _db.AttendanceRecords.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.MemberId == member.Id
+                && a.CheckInTime >= today
+                && a.CheckInTime < today.AddDays(1), HttpContext.RequestAborted);
+        ViewBag.AttendanceHistory = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.MemberId == member.Id)
+            .OrderByDescending(a => a.CheckInTime)
+            .Take(10)
+            .ToListAsync(HttpContext.RequestAborted);
+        ViewBag.Member = member;
+        return View();
     }
 
     [HttpGet("booking")]

@@ -14,6 +14,40 @@
 
 @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
 
+<section class="admin-panel mb-4" aria-labelledby="refundSectionTitle">
+    <h2 id="refundSectionTitle" class="h5">Hoàn trả thanh toán</h2>
+    <p><strong>Trạng thái:</strong> @Model.Status</p>
+    @if (!string.IsNullOrWhiteSpace(Model.RefundReason))
+    {
+        <p><strong>Lý do hội viên:</strong> @Model.RefundReason</p>
+        <p><strong>Gửi lúc:</strong> @(Model.RefundRequestedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</p>
+    }
+    @if (Model.Status == "RefundRequested")
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <form asp-action="ApproveRefund" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Duyệt hoàn tiền và hủy gói đang hoạt động liên quan?');">
+                @Html.AntiForgeryToken()
+                <input name="adminNote" maxlength="500" class="form-control mb-2" placeholder="Ghi chú xử lý (không bắt buộc)" />
+                <button class="btn btn-success" type="submit">Duyệt hoàn tiền</button>
+            </form>
+            <form asp-action="RejectRefund" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <input name="adminNote" maxlength="500" minlength="3" required class="form-control mb-2" placeholder="Lý do từ chối" />
+                <button class="btn btn-outline-danger" type="submit">Từ chối yêu cầu</button>
+            </form>
+        </div>
+    }
+    else if (Model.Status == "Refunded")
+    {
+        <p class="text-success">Đã ghi nhận hoàn tiền và hủy gói tập liên quan.</p>
+        <p><strong>Người xử lý:</strong> @Model.RefundReviewedByName · @Model.RefundReviewedAt?.ToString("dd/MM/yyyy HH:mm")</p>
+    }
+    else if (Model.Status == "Confirmed")
+    {
+        <p class="text-muted mb-0">Chưa có yêu cầu hoàn tiền từ hội viên.</p>
+    }
+</section>
+
 <div class="admin-form">
     <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
         @Html.AntiForgeryToken()

@@ -170,7 +170,7 @@ public class AdminPaymentsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ApproveRefund(int id, string? adminNote)
     {
-        if (adminNote?.Length > 500) { TempData["Error"] = "Ghi chú tối đa 500 ký tự."; return RedirectToAction(nameof(Index)); }
+        if (adminNote?.Length > 500) { TempData["Error"] = "Ghi chú tối đa 500 ký tự."; return RedirectToAction(nameof(Edit), new { id }); }
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
         var payment = await _db.PackagePayments.Include(item => item.Member)
             .FirstOrDefaultAsync(item => item.Id == id, HttpContext.RequestAborted);
@@ -179,7 +179,7 @@ public class AdminPaymentsController : Controller
         {
             await transaction.RollbackAsync(HttpContext.RequestAborted);
             TempData["Error"] = "Yêu cầu hoàn tiền đã được xử lý hoặc không còn hợp lệ.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Edit), new { id });
         }
 
         payment.Status = PackagePaymentStatus.Refunded;
@@ -203,7 +203,7 @@ public class AdminPaymentsController : Controller
             await _notificationService.NotifyUserAsync(payment.Member.UserId, "Yêu cầu hoàn tiền đã được duyệt",
                 $"Khoản {payment.Amount:N0}đ cho giao dịch {payment.ReferenceCode} đã được ghi nhận hoàn. Gói tập liên quan đã bị hủy.", "/portal", HttpContext.RequestAborted);
         TempData["Success"] = "Đã ghi nhận hoàn tiền và hủy gói tập liên quan.";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Edit), new { id });
     }
 
     [HttpPost("refund/{id:int}/reject")]
@@ -212,11 +212,11 @@ public class AdminPaymentsController : Controller
     public async Task<IActionResult> RejectRefund(int id, string? adminNote)
     {
         if (string.IsNullOrWhiteSpace(adminNote) || adminNote.Trim().Length < 3 || adminNote.Length > 500)
-        { TempData["Error"] = "Cần nhập lý do từ chối (3–500 ký tự)."; return RedirectToAction(nameof(Index)); }
+        { TempData["Error"] = "Cần nhập lý do từ chối (3–500 ký tự)."; return RedirectToAction(nameof(Edit), new { id }); }
         var payment = await _db.PackagePayments.FirstOrDefaultAsync(item => item.Id == id, HttpContext.RequestAborted);
         if (payment == null) return NotFound();
         if (payment.Status != PackagePaymentStatus.RefundRequested)
-        { TempData["Error"] = "Yêu cầu hoàn tiền đã được xử lý."; return RedirectToAction(nameof(Index)); }
+        { TempData["Error"] = "Yêu cầu hoàn tiền đã được xử lý."; return RedirectToAction(nameof(Edit), new { id }); }
         payment.Status = PackagePaymentStatus.Confirmed;
         payment.RefundReviewedAt = TimeHelper.NowVN();
         payment.RefundReviewedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -225,7 +225,7 @@ public class AdminPaymentsController : Controller
         await _db.SaveChangesAsync(HttpContext.RequestAborted);
         await _auditService.LogAsync("RejectRefund", "PackagePayment", id.ToString(), $"Từ chối yêu cầu hoàn tiền: {payment.AdminNote}");
         TempData["Success"] = "Đã từ chối yêu cầu hoàn tiền.";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Edit), new { id });
     }
 
     [HttpGet("edit/{id:int}")]
@@ -254,7 +254,11 @@ public class AdminPaymentsController : Controller
             ReviewedAt = payment.ReviewedAt,
             AdminNote = payment.AdminNote,
             Status = payment.Status.ToString(),
-            IsConfirmed = payment.Status == PackagePaymentStatus.Confirmed
+            IsConfirmed = payment.Status == PackagePaymentStatus.Confirmed,
+            RefundReason = payment.RefundReason,
+            RefundRequestedAt = payment.RefundRequestedAt,
+            RefundReviewedAt = payment.RefundReviewedAt,
+            RefundReviewedByName = payment.RefundReviewedByName
         };
 
         await PopulatePaymentEditOptionsAsync(model);

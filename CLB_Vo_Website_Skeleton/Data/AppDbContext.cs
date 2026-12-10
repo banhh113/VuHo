@@ -59,6 +59,9 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
     public DbSet<DiscountRedemption> DiscountRedemptions => Set<DiscountRedemption>();
     public DbSet<SubscriptionTransferRequest> SubscriptionTransferRequests => Set<SubscriptionTransferRequest>();
+    public DbSet<AiConversation> AiConversations => Set<AiConversation>();
+    public DbSet<AiFaq> AiFaqs => Set<AiFaq>();
+    public DbSet<AiChatMessage> AiChatMessages => Set<AiChatMessage>();
 
     public override int SaveChanges()
     {
@@ -277,6 +280,45 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
 
         modelBuilder.Entity<ConsentRecord>()
             .HasIndex(consent => consent.RegistrationId);
+
+        modelBuilder.Entity<AiConversation>(entity =>
+        {
+            entity.HasKey(conversation => conversation.Id);
+            entity.Property(conversation => conversation.Scope).IsRequired().HasMaxLength(20);
+            entity.Property(conversation => conversation.PageContext).HasMaxLength(200);
+            entity.Property(conversation => conversation.SessionKey).HasMaxLength(120);
+            entity.Property(conversation => conversation.Mode).IsRequired().HasMaxLength(10).HasDefaultValue("ai");
+            entity.Property(conversation => conversation.AssignedToUserId).HasMaxLength(450);
+            entity.Property(conversation => conversation.AssignedToName).HasMaxLength(200);
+            entity.HasIndex(conversation => conversation.UserId);
+            entity.HasIndex(conversation => conversation.SessionKey);
+            entity.HasIndex(conversation => conversation.UpdatedAt);
+            entity.HasIndex(conversation => new { conversation.Mode, conversation.UpdatedAt });
+            entity.HasMany(conversation => conversation.Messages)
+                .WithOne(message => message.Conversation)
+                .HasForeignKey(message => message.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AiChatMessage>(entity =>
+        {
+            entity.HasKey(message => message.Id);
+            entity.Property(message => message.Role).IsRequired().HasMaxLength(20);
+            entity.Property(message => message.Text).IsRequired();
+            entity.Property(message => message.SenderName).HasMaxLength(200);
+            entity.HasIndex(message => new { message.ConversationId, message.CreatedAt });
+        });
+
+        modelBuilder.Entity<AiFaq>(entity =>
+        {
+            entity.HasKey(faq => faq.Id);
+            entity.Property(faq => faq.Topic).IsRequired().HasMaxLength(200);
+            entity.Property(faq => faq.Keywords).IsRequired();
+            entity.Property(faq => faq.Answer).IsRequired();
+            entity.Property(faq => faq.CreatedByUserId).HasMaxLength(450);
+            entity.Property(faq => faq.UpdatedByUserId).HasMaxLength(450);
+            entity.HasIndex(faq => new { faq.IsActive, faq.Priority });
+        });
     }
 
     private void EnsureConsentRecordsAreAppendOnly()
