@@ -1,0 +1,202 @@
+@model CLBVo.ViewModels.AdminClasses.ClassDetailViewModel
+@{
+    ViewData["Title"] = "Chi tiết lớp " + Model.Class.Name;
+    Layout = "_AdminLayout";
+    var c = Model.Class;
+    ViewBag.Page = Model.Members.Page; ViewBag.TotalPages = Model.Members.TotalPages; ViewBag.TotalCount = Model.Members.TotalCount;
+    string Initials(string n) => string.Join("", n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0])).ToUpperInvariant();
+}
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <h1>@c.Name</h1>
+                @if (!string.IsNullOrWhiteSpace(c.ClassCode)) { <span class="vh-code">@c.ClassCode</span> }
+                <span class="vh-badge @(c.Status == "Suspended" ? "vh-badge-suspended" : c.Status == "Ended" ? "vh-badge-ended" : "vh-badge-active")">@c.StatusLabel</span>
+                @if (c.IsFull) { <span class="vh-badge vh-badge-full">Đã đầy</span> }
+            </div>
+            <p>
+                @(c.Discipline ?? "Chưa có bộ môn") ·
+                <icon name="calendar" size="15" /> @c.ScheduleLabel ·
+                @(string.IsNullOrWhiteSpace(c.LocationName) ? "Chưa gán cơ sở" : c.LocationName) ·
+                HLV: <strong style="color:#fff">@(string.IsNullOrWhiteSpace(c.CoachName) ? "Chưa phân công" : c.CoachName)</strong>
+            </p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Index" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Danh sách</a>
+            <a asp-action="Edit" asp-route-id="@c.Id" class="vh-btn vh-btn-ghost"><icon name="edit" size="18" /> Sửa lớp</a>
+            <a asp-action="Assign" asp-route-id="@c.Id" class="vh-btn vh-btn-gold"><icon name="plus" size="18" /> Xếp võ sinh</a>
+        </div>
+    </div>
+
+    @if (TempData["ClassSuccess"] != null) { <div class="vh-alert" role="status">@TempData["ClassSuccess"]</div> }
+    @if (TempData["ClassError"] != null) { <div class="vh-alert vh-alert-error" role="alert">@TempData["ClassError"]</div> }
+
+    <div class="vh-stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="vh-stat"><div class="num">@c.EnrolledCount@(c.Capacity.HasValue ? "/" + c.Capacity.Value : "")</div><div class="lbl">Sĩ số hiện tại / tối đa</div></div>
+        <div class="vh-stat"><div class="num">@(c.Capacity.HasValue ? c.SeatsLeft.ToString() : "—")</div><div class="lbl">Chỗ trống còn lại</div></div>
+        <div class="vh-stat"><div class="num">@c.FillPercent%</div><div class="lbl">Tỷ lệ lấp đầy</div></div>
+        <div class="vh-stat"><div class="num">@Model.AttendanceThisMonth</div><div class="lbl">Buổi điểm danh QR tháng này</div></div>
+    </div>
+
+    <div class="vh-progress" role="progressbar" aria-valuenow="@c.FillPercent" aria-valuemin="0" aria-valuemax="100">
+        <i class="@(c.IsFull ? "full" : "")" style="width:@c.FillPercent%"></i>
+    </div>
+
+    <div class="vh-grid-main">
+        <section class="vh-panel" style="padding:0;overflow:hidden">
+            <div style="padding:20px 20px 0">
+                <h2 style="margin-bottom:12px"><icon name="list" size="18" /> Võ sinh trong lớp (@Model.Members.TotalCount)</h2>
+                <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:16px">
+                    <div class="vh-field" style="flex:1;min-width:200px">
+                        <label for="search">Tìm võ sinh</label>
+                        <input id="search" name="search" class="vh-input" value="@Model.Search" placeholder="Tên hoặc số điện thoại" />
+                    </div>
+                    <div class="vh-field">
+                        <label for="sort">Sắp xếp</label>
+                        <select id="sort" name="sort" class="vh-select">
+                            <option value="name" selected="@(Model.Sort == "name")">Tên A–Z</option>
+                            <option value="newest" selected="@(Model.Sort == "newest")">Vào lớp gần đây</option>
+                            <option value="oldest" selected="@(Model.Sort == "oldest")">Vào lớp lâu nhất</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="vh-btn vh-btn-gold vh-btn-sm"><icon name="filter" size="16" /> Lọc</button>
+                </form>
+            </div>
+
+            @if (!Model.Members.Any())
+            {
+                <div class="vh-empty">
+                    <icon name="inbox" size="44" />
+                    <p class="mt-2">Lớp chưa có võ sinh nào khớp tìm kiếm.</p>
+                    <a asp-action="Assign" asp-route-id="@c.Id" class="vh-btn vh-btn-gold vh-btn-sm mt-2"><icon name="plus" size="16" /> Xếp võ sinh vào lớp</a>
+                </div>
+            }
+            else
+            {
+                <div class="vh-table-wrap" style="border:none;border-radius:0">
+                    <table class="vh-table">
+                        <thead><tr><th>Võ sinh</th><th>Liên hệ</th><th>Ngày vào lớp</th><th>Buổi QR của lớp</th><th>Thao tác</th></tr></thead>
+                        <tbody>
+                        @foreach (var m in Model.Members)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="vh-member">
+                                        @if (!string.IsNullOrWhiteSpace(m.AvatarUrl)) { <img class="vh-avatar" src="@m.AvatarUrl" alt="" /> }
+                                        else { <span class="vh-avatar-fb">@Initials(m.FullName)</span> }
+                                        <span><strong style="color:#fff">@m.FullName</strong>@if (!string.IsNullOrWhiteSpace(m.MemberCode)) { <span class="text-muted small"> · @m.MemberCode</span> }</span>
+                                    </span>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(m.Phone) ? "—" : m.Phone)</td>
+                                <td>@m.EnrolledAt.ToString("dd/MM/yyyy")</td>
+                                <td><span class="vh-pill">@m.AttendanceCount buổi</span></td>
+                                <td>
+                                    <span style="display:flex;gap:6px;flex-wrap:wrap">
+                                        <a asp-controller="AdminMembers" asp-action="Details" asp-route-id="@m.MemberId" class="vh-btn vh-btn-ghost vh-btn-sm"><icon name="eye" size="15" /> Hồ sơ</a>
+                                        <a asp-action="History" asp-route-memberId="@m.MemberId" class="vh-btn vh-btn-ghost vh-btn-sm"><icon name="clock" size="15" /> Lịch sử</a>
+                                        <button type="button" class="vh-btn vh-btn-ghost vh-btn-sm" data-bs-toggle="modal" data-bs-target="#transferModal-@m.EnrollmentId"><icon name="arrow-right" size="15" /> Chuyển lớp</button>
+                                        <button type="button" class="vh-btn vh-btn-danger vh-btn-sm" data-bs-toggle="modal" data-bs-target="#removeModal-@m.EnrollmentId"><icon name="circle-x" size="15" /> Gỡ</button>
+                                    </span>
+                                    @* Modal chuyển lớp *@
+                                    <div class="modal fade" id="transferModal-@m.EnrollmentId" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content" style="background:#14181d;border:1px solid var(--border,#2b3440);border-radius:16px">
+                                                <form asp-action="Transfer" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="enrollmentId" value="@m.EnrollmentId" />
+                                                    <div class="modal-header"><h5 class="modal-title" style="color:#fff">Chuyển lớp — @m.FullName</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+                                                    <div class="modal-body">
+                                                        <div class="vh-field mb-3">
+                                                            <label for="target-@m.EnrollmentId">Lớp đích (đang hoạt động)</label>
+                                                            <select id="target-@m.EnrollmentId" name="targetClassId" class="vh-select" required>
+                                                                <option value="">— Chọn lớp đích —</option>
+                                                                @foreach (var o in Model.TransferTargetOptions) { <option value="@o.Value">@o.Text</option> }
+                                                            </select>
+                                                        </div>
+                                                        <div class="vh-field"><label for="note-t-@m.EnrollmentId">Ghi chú (không bắt buộc)</label><input id="note-t-@m.EnrollmentId" name="note" class="vh-input" placeholder="Lý do chuyển lớp" /></div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="vh-btn vh-btn-ghost vh-btn-sm" data-bs-dismiss="modal">Huỷ</button>
+                                                        <button type="submit" class="vh-btn vh-btn-gold vh-btn-sm">Xác nhận chuyển</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    @* Modal gỡ khỏi lớp *@
+                                    <div class="modal fade" id="removeModal-@m.EnrollmentId" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content" style="background:#14181d;border:1px solid var(--border,#2b3440);border-radius:16px">
+                                                <form asp-action="RemoveMember" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="enrollmentId" value="@m.EnrollmentId" />
+                                                    <div class="modal-header"><h5 class="modal-title" style="color:#fff">Gỡ võ sinh khỏi lớp?</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+                                                    <div class="modal-body">
+                                                        <p class="mb-3">Gỡ <strong style="color:#fff">@m.FullName</strong> khỏi lớp <strong style="color:#fff">@c.Name</strong>? Lịch sử thay đổi vẫn được lưu để tra cứu.</p>
+                                                        <div class="vh-field"><label for="note-r-@m.EnrollmentId">Lý do (không bắt buộc)</label><input id="note-r-@m.EnrollmentId" name="note" class="vh-input" placeholder="VD: đổi lịch học" /></div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="vh-btn vh-btn-ghost vh-btn-sm" data-bs-dismiss="modal">Huỷ</button>
+                                                        <button type="submit" class="vh-btn vh-btn-danger vh-btn-sm">Xác nhận gỡ</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <div style="padding:0 20px 20px"><partial name="_Pagination" /></div>
+            }
+        </section>
+
+        <aside style="display:flex;flex-direction:column;gap:20px">
+            <section class="vh-panel">
+                <h3><icon name="calendar" size="18" /> Thông tin lớp</h3>
+                <div class="vh-meta">
+                    <span><icon name="award" size="15" /> Bộ môn: <strong style="color:#fff">@(c.Discipline ?? "Chưa cập nhật")</strong></span>
+                    <span><icon name="avatar" size="15" /> HLV phụ trách: <strong style="color:#fff">@(string.IsNullOrWhiteSpace(c.CoachName) ? "Chưa phân công" : c.CoachName)</strong></span>
+                    <span><icon name="clock" size="15" /> Lịch tập: <strong style="color:#fff">@c.ScheduleLabel</strong></span>
+                    <span><icon name="map-pin" size="15" /> Địa điểm: <strong style="color:#fff">@(string.IsNullOrWhiteSpace(c.LocationName) ? "Chưa gán cơ sở" : c.LocationName)</strong></span>
+                    <span><icon name="check-circle" size="15" /> Trạng thái: <strong style="color:#fff">@c.StatusLabel</strong></span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+                    <form asp-action="ToggleStatus" asp-route-id="@c.Id" method="post" onsubmit="return confirm('@(c.Status == "Active" ? "Tạm ngưng lớp này? Võ sinh đã xếp vẫn giữ nguyên, chỉ không xếp thêm được." : "Mở lại lớp này?")')">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="vh-btn @(c.Status == "Active" ? "vh-btn-danger" : "vh-btn-gold") vh-btn-sm">
+                            @(c.Status == "Active" ? "Tạm ngưng lớp" : "Mở lại lớp")
+                        </button>
+                    </form>
+                    <form asp-action="Delete" asp-route-id="@c.Id" method="post" onsubmit="return confirm('Xoá vĩnh viễn lớp này? Hành động này không thể hoàn tác (lớp còn võ sinh sẽ bị từ chối xoá).')">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="vh-btn vh-btn-danger vh-btn-sm"><icon name="circle-x" size="15" /> Xoá lớp</button>
+                    </form>
+                </div>
+            </section>
+
+            <section class="vh-panel">
+                <h3><icon name="clock" size="18" /> Lịch sử thay đổi thành viên</h3>
+                @if (Model.RecentHistory.Any())
+                {
+                    <ul class="vh-hist">
+                        @foreach (var h in Model.RecentHistory)
+                        {
+                            <li>
+                                <strong style="color:#fff">@h.MemberName</strong> — @h.ActionLabel<br />
+                                <span class="text-muted small">@(h.FromClassName ?? "—") → @(h.ToClassName ?? "—") · @h.CreatedAt.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrWhiteSpace(h.Note) ? "" : " · " + h.Note)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else { <p class="text-muted mb-0">Chưa có thay đổi nào trong lớp này.</p> }
+            </section>
+        </aside>
+    </div>
+</div>

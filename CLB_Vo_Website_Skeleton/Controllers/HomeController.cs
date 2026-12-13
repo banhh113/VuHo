@@ -2,6 +2,7 @@ using CLBVo.Data;
 using CLBVo.Helpers;
 using CLBVo.Filters;
 using CLBVo.ViewModels;
+using CLBVo.ViewModels.AdminClasses;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
@@ -59,6 +60,37 @@ public class HomeController : Controller
 
     var tournamentCount = await _db.Tournaments.AsNoTracking().CountAsync();
 
+    // Lớp đang hoạt động ở trang chủ: chỉ dữ liệu công khai, không lộ danh sách võ sinh.
+    // Hôm nay tính theo giờ Việt Nam (server Render chạy UTC).
+    var todayVn = TimeHelper.NowVN().Date;
+    var activeClassesRaw = await _db.ClassSchedules.AsNoTracking()
+        .Where(c => c.IsActive && c.Status == ClassStatus.Active)
+        .Select(c => new HomeClassCardViewModel
+        {
+            Id = c.Id,
+            Name = c.Name,
+            ClassCode = c.ClassCode,
+            Discipline = c.Discipline,
+            CoachName = c.CoachName,
+            DayOfWeek = c.DayOfWeek,
+            StartTime = c.StartTime,
+            EndTime = c.EndTime,
+            LocationName = c.ClubLocation != null ? c.ClubLocation.Name : null,
+            EnrolledCount = c.Enrollments.Count(e => e.Status == "Active"),
+            Capacity = c.Capacity,
+            IsToday = c.DayOfWeek == (DayOfWeek)todayVn.DayOfWeek
+        })
+        .ToListAsync();
+    // Lớp học hôm nay lên trước; còn lại theo thứ/giờ. Sắp xếp trong bộ nhớ vì
+    // TimeSpan không ORDER BY được ở tầng DB (SQLite test) — danh sách chỉ tối đa 12.
+    var activeClasses = activeClassesRaw
+        .OrderByDescending(c => c.IsToday)
+        .ThenBy(c => c.DayOfWeek)
+        .ThenBy(c => c.StartTime)
+        .ThenBy(c => c.Name)
+        .Take(12)
+        .ToList();
+
     var topAchievements = await _db.TournamentResults
         .AsNoTracking()
         .Include(r => r.Tournament)
@@ -86,6 +118,12 @@ public class HomeController : Controller
 
         TopAchievements = topAchievements,
 
+        LatestTournaments = await _db.Tournaments.AsNoTracking()
+            .OrderByDescending(t => t.Year)
+            .ThenByDescending(t => t.Id)
+            .Take(3)
+            .ToListAsync(),
+
         ClubInfo = await _db.ClubInfos.AsNoTracking().FirstOrDefaultAsync(),
 
         TimeSlots = await _db.TimeSlots
@@ -100,7 +138,9 @@ public class HomeController : Controller
             .Where(l => l.IsActive)
             .OrderBy(l => l.SortOrder)
             .ThenBy(l => l.Id)
-            .ToListAsync()
+            .ToListAsync(),
+
+        ActiveClasses = activeClasses
     };
 
     return View(vm);

@@ -44,7 +44,6 @@
                     <form asp-action="AddToCart" method="post" class="admin-panel mt-4">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="productId" value="@Model.Id" />
-                        <div asp-validation-summary="All" class="alert alert-error mb-3"></div>
                         <label for="quantity" class="form-label text-warning">Số lượng</label>
                         <input id="quantity" name="quantity" type="number" value="1" min="1" max="@Model.Stock"
                                class="form-control mb-3" required data-val="true"

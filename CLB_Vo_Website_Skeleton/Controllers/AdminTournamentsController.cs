@@ -87,7 +87,18 @@ public class AdminTournamentsController : Controller
             .FirstOrDefaultAsync(t => t.Id == id);
         if (tournament == null) return NotFound();
 
+        await LoadMemberOptionsAsync();
         return View(tournament);
+    }
+
+    // Danh sách VĐV có tài khoản để chọn nhanh khi thêm huy chương trong trang giải đấu.
+    // VĐV không có tài khoản thì nhập tên tay (MemberId = null), không cần tạo Member.
+    private async Task LoadMemberOptionsAsync()
+    {
+        ViewBag.Members = await _db.Members
+            .Where(m => !m.IsDeleted)
+            .OrderBy(m => m.FullName)
+            .ToListAsync();
     }
 
     [HttpPost("edit/{id}")]
@@ -138,11 +149,16 @@ public class AdminTournamentsController : Controller
         }
     }
 
-    // ==================== THÀNH TÍCH CLB ====================
+    // ==================== THÀNH TÍCH / HUY CHƯƠNG ====================
+    // - Chọn VĐV có tài khoản (memberId) -> lưu MemberId + tên của VĐV đó
+    // - Không chọn, nhập tên tay (memberName) -> MemberId = null (VĐV không có tài khoản),
+    //   vẫn hiển thị thành tích + tính vào huy chương CLB, chỉ không có link trang cá nhân
+    // - Để trống cả hai -> thành tích chung của CLB ("CLB Vũ Hổ")
 
     [HttpPost("add-result/{tournamentId}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddResult(int tournamentId, string? medal, string? category, string? note)
+    public async Task<IActionResult> AddResult(int tournamentId, string? medal, string? category, string? note,
+        int? memberId, string? memberName)
     {
         var tournament = await _db.Tournaments.FindAsync(tournamentId);
         if (tournament == null) return NotFound();
@@ -153,19 +169,53 @@ public class AdminTournamentsController : Controller
             return RedirectToAction(nameof(Edit), new { id = tournamentId });
         }
 
+        var trimmedName = string.IsNullOrWhiteSpace(memberName) ? null : memberName.Trim();
+        if (trimmedName != null && trimmedName.Length > 150)
+        {
+            TempData["Error"] = "Tên VĐV quá dài (tối đa 150 ký tự).";
+            return RedirectToAction(nameof(Edit), new { id = tournamentId });
+        }
+
+        int? resolvedMemberId = null;
+        string resolvedName;
+
+        if (memberId.HasValue && memberId.Value > 0)
+        {
+            var member = await _db.Members.FirstOrDefaultAsync(m => m.Id == memberId.Value && !m.IsDeleted);
+            if (member == null)
+            {
+                TempData["Error"] = "VĐV đã chọn không còn tồn tại.";
+                return RedirectToAction(nameof(Edit), new { id = tournamentId });
+            }
+
+            resolvedMemberId = member.Id;
+            resolvedName = member.FullName;
+        }
+        else if (!string.IsNullOrEmpty(trimmedName))
+        {
+            // VĐV không có tài khoản: chỉ lưu tên nhập tay
+            resolvedName = trimmedName;
+        }
+        else
+        {
+            resolvedName = "CLB Vũ Hổ";
+        }
+
         var result = new TournamentResult
         {
             TournamentId = tournamentId,
-            MemberId = null,
-            MemberName = "CLB Vũ Hổ",
-            Medal = medal,
+            MemberId = resolvedMemberId,
+            MemberName = resolvedName,
+            Medal = medal.Trim(),
             Category = string.IsNullOrWhiteSpace(category) ? null : category.Trim(),
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()
         };
 
         _db.TournamentResults.Add(result);
         await _db.SaveChangesAsync();
-        TempData["Success"] = "Đã thêm thành tích CLB.";
+        TempData["Success"] = resolvedMemberId.HasValue || !string.IsNullOrEmpty(trimmedName)
+            ? $"Đã thêm huy chương cho {resolvedName}."
+            : "Đã thêm thành tích CLB.";
         return RedirectToAction(nameof(Edit), new { id = tournamentId });
     }
 

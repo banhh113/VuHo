@@ -1,0 +1,38 @@
+@model List<CLBVo.ViewModels.AdminClasses.ClassHistoryRowViewModel>
+@{
+    ViewData["Title"] = "Lịch sử lớp — " + ViewBag.MemberName;
+    Layout = "_AdminLayout";
+}
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="clock" size="26" /> Lịch sử thay đổi lớp</h1>
+            <p>Võ sinh: <strong style="color:#fff">@ViewBag.MemberName</strong></p>
+        </div>
+        <div class="vh-head-actions">
+            <a href="javascript:history.back()" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Quay lại</a>
+        </div>
+    </div>
+
+    <section class="vh-panel">
+        @if (Model.Any())
+        {
+            <ul class="vh-hist">
+                @foreach (var h in Model)
+                {
+                    <li>
+                        <strong style="color:#fff">@h.ActionLabel</strong>
+                        <span class="text-muted small">· @h.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span><br />
+                        <span>@(h.FromClassName ?? "—") → @(h.ToClassName ?? "—")@(string.IsNullOrWhiteSpace(h.Note) ? "" : " · " + h.Note)</span>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="vh-empty"><icon name="clock" size="44" /><p class="mt-2">Võ sinh này chưa từng được xếp/chuyển/gỡ khỏi lớp nào.</p></div>
+        }
+    </section>
+</div>

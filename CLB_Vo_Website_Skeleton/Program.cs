@@ -26,11 +26,12 @@ static bool IsMissingOrPlaceholder(string? value) =>
     || value.Contains("REPLACE_WITH_", StringComparison.OrdinalIgnoreCase);
 
 if (IsMissingOrPlaceholder(builder.Configuration["JwtSecret"]))
-    throw new InvalidOperationException("LỖI BẢO MẬT: Cần cấu hình JwtSecret bằng User Secrets hoặc biến môi trường.");
+    throw new InvalidOperationException("LỖI BẢO MẬT: Cần cấu hình JwtSecret bằng User Secrets (dotnet user-secrets set \"JwtSecret\" \"<secret-dai-ngau-nhien-it-nhat-32-ky-tu>\") hoặc biến môi trường JwtSecret. Tuyệt đối không hardcode secret vào source code/appsettings.json đã commit.");
 
-// ĐÃ HẠ XUỐNG 16 KÝ TỰ ĐỂ KHỚP VỚI BIẾN TRÊN RENDER
-if (builder.Configuration["JwtSecret"]!.Length < 16)
-    throw new InvalidOperationException("LỖI BẢO MẬT: JwtSecret phải có ít nhất 16 ký tự.");
+// JwtSecret dùng làm khóa HMAC-SHA256: yêu cầu tối thiểu 32 ký tự (256-bit).
+// Chỉ kiểm tra ĐỘ DÀI — TUYỆT ĐỐI không log giá trị secret.
+if (builder.Configuration["JwtSecret"]!.Length < 32)
+    throw new InvalidOperationException("LỖI BẢO MẬT: JwtSecret phải có ít nhất 32 ký tự. Tạo secret ngẫu nhiên dài (vd: [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))).");
 
 // Kiểm tra cấu hình môi trường Production
 if (!builder.Environment.IsDevelopment())

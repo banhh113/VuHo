@@ -90,6 +90,17 @@ public class MemberPortalController : Controller
             .ToListAsync(HttpContext.RequestAborted);
         ViewBag.DaysLeft = sub != null && sub.Status == SubscriptionStatus.Active ? (sub.EndDate.Date - today).Days : 0;
 
+        // Lớp học của tôi: võ sinh chỉ xem lớp của chính mình (Active enrollment), không tự đổi lớp.
+        var myEnrollment = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.ClassSchedule)
+            .ThenInclude(c => c!.ClubLocation)
+            .FirstOrDefaultAsync(e => e.MemberId == member.Id && e.Status == "Active", HttpContext.RequestAborted);
+        ViewBag.MyEnrollment = myEnrollment;
+        ViewBag.MyClassAttendanceCount = myEnrollment != null
+            ? await _db.AttendanceRecords.AsNoTracking()
+                .CountAsync(a => a.MemberId == member.Id && a.ClassId == myEnrollment.ClassId, HttpContext.RequestAborted)
+            : 0;
+
         return View(member);
     }
 

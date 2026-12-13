@@ -26,7 +26,53 @@
 .ai-msg-staff { background: #25452f; color: #dff3e4; align-self: flex-start; border-bottom-left-radius: 4px; }
 .ai-msg-system { background: transparent; color: #9a9a9a; align-self: center; text-align: center; font-size: .8rem; font-style: italic; }
 .ai-msg { white-space: pre-wrap; word-break: break-word; }
-@media (max-width: 480px) {
-  .ai-chat-window { left: 12px; right: 12px; width: auto; bottom: 86px; }
-  .ai-chat-toggle { right: 16px; }
+/* ===== Mobile (≤768px): bottom sheet gần kín màn hình, không phải hộp 340px thu nhỏ =====
+   Panel chiếm toàn bộ bề ngang, chừa 12px trên/dưới để vẫn thấy trang phía sau và
+   không đè nút điều hướng. Panel dùng dvh (hỗ trợ thanh địa chỉ mobile) và JS
+   (chat.js) đặt --ai-chat-bottom khi bàn phím mở để ô nhập luôn nổi trên bàn phím.
+   Trên mobile nút mở chat nằm ngay trên hàng tab: .bottom-tab cao ~60px + safe-area. */
+@media (max-width: 768px) {
+  body.chat-open { overflow: hidden; }
+  body.chat-open .scroll-top { opacity: 0 !important; pointer-events: none !important; }
+
+  .ai-chat-toggle {
+    right: 16px;
+    /* Chạm thoải mái: 56px, nổi trên .bottom-tab (~60px) và vùng an toàn */
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    width: 56px; height: 56px;
+  }
+
+  .ai-chat-window {
+    left: 8px; right: 8px; width: auto;
+    top: 12px; bottom: calc(12px + var(--ai-chat-bottom, 0px));
+    height: auto; max-height: none;
+    border-radius: 18px;
+    animation: aiChatSheetIn .28s cubic-bezier(.22, 1, .36, 1);
+    font-size: 16px; /* gốc 16px: iOS không tự phóng to khi chạm vào ô nhập */
+    overscroll-behavior: contain;
+  }
+  @keyframes aiChatSheetIn {
+    from { transform: translateY(24px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+
+  .ai-chat-header { padding: 14px 16px; font-size: 1.05rem; }
+  .ai-chat-close { min-width: 44px; min-height: 44px; justify-content: center; }
+
+  .ai-chat-messages { padding: 16px 14px; gap: 12px; -webkit-overflow-scrolling: touch; }
+  .ai-msg { max-width: 88%; font-size: 1rem; padding: 12px 14px; }
+
+  .ai-chat-suggest { padding: 10px 12px; gap: 8px; }
+  .ai-chat-suggest button { min-height: 44px; padding: 10px 16px; font-size: .95rem; }
+
+  .ai-chat-input-wrap {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px; align-items: center;
+  }
+  #ai-chat-input { font-size: 16px; min-height: 48px; padding: 12px 16px; border-radius: 24px; }
+  #ai-chat-send { min-height: 48px; min-width: 64px; font-size: 1rem; margin-left: 0; padding: 12px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-window { animation: none; }
 }

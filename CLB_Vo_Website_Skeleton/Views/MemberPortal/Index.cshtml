@@ -56,6 +56,33 @@
             <a asp-controller="MemberPortal" asp-action="EditProfile" class="btn btn-secondary" style="margin-top:14px"><icon name="pencil" size="16" /> Cập nhật hồ sơ</a>
         </section>
 
+        @if (!isHLV)
+        {
+            var myEnroll = ViewBag.MyEnrollment as CLBVo.Models.ClassEnrollment;
+            var myCls = myEnroll?.ClassSchedule;
+            <section class="portal-section" style="border-top:3px solid var(--gold)">
+                <h3><icon name="graduation-cap" size="18" /> Lớp học của tôi</h3>
+                @if (myCls != null)
+                {
+                    var myDay = myCls.DayOfWeek switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
+                    var myStatus = myCls.Status switch { "Suspended" => "Tạm ngưng", "Ended" => "Đã kết thúc", _ => "Đang tham gia" };
+                    <ul class="info-list" style="margin:0">
+                        <li><strong style="color:#fff;font-size:1.05rem">@myCls.Name</strong> @if (!string.IsNullOrWhiteSpace(myCls.ClassCode)) { <span class="vh-code">@myCls.ClassCode</span> }</li>
+                        <li>Bộ môn: @(string.IsNullOrWhiteSpace(myCls.Discipline) ? "—" : myCls.Discipline)</li>
+                        <li>HLV phụ trách: <strong style="color:#fff">@(string.IsNullOrWhiteSpace(myCls.CoachName) ? "Phòng tập sẽ thông báo" : myCls.CoachName)</strong></li>
+                        <li>Lịch tập: @myDay · @myCls.StartTime.ToString(@"hh\:mm")–@myCls.EndTime.ToString(@"hh\:mm")</li>
+                        <li>Địa điểm: @(myCls.ClubLocation?.Name ?? "Cơ sở chính Vũ Hổ")@(myCls.ClubLocation?.Address != null ? " — " + myCls.ClubLocation.Address : "")</li>
+                        <li>Trạng thái tham gia: <strong style="color:#fff">@myStatus</strong> · Gia nhập lớp @myEnroll!.EnrolledAt.ToString("dd/MM/yyyy") · Đã điểm danh @(ViewBag.MyClassAttendanceCount ?? 0) buổi trong lớp này</li>
+                    </ul>
+                    <p class="text-muted small mb-0" style="margin-top:10px">Muốn đổi lớp, vui lòng liên hệ lễ tân/HLV để được hỗ trợ chuyển lớp.</p>
+                }
+                else
+                {
+                    <p style="margin:0">Bạn chưa được xếp vào lớp cố định. Hãy liên hệ lễ tân để được xếp lớp phù hợp với bộ môn và lịch tập của bạn.</p>
+                }
+            </section>
+        }
+
         @if (!isHLV && bookings != null && bookings.Count > 0)
         {
             <section class="portal-section">

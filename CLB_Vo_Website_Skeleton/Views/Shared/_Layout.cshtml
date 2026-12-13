@@ -30,7 +30,7 @@
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>@fullTitle</title>
     <meta name="description" content="@description" />
     @if (!string.IsNullOrEmpty(robots)) { <meta name="robots" content="@robots" /> }
@@ -62,6 +62,7 @@
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css" />
+    @await RenderSectionAsync("Styles", required: false)
     <link rel="icon" type="image/png" href="~/images/logo.png" />
 </head>
 <body>
@@ -152,7 +153,7 @@
                     </a>
                 }
 
-                <button class="menu-toggle" id="menuToggle" aria-label="Mở menu">
+                <button class="menu-toggle" id="menuToggle" aria-label="Mở menu" aria-expanded="false" aria-controls="mobileMenu">
                     <span></span><span></span><span></span>
                 </button>
             </div>
@@ -160,37 +161,37 @@
 
         <div class="mobile-menu" id="mobileMenu">
             <nav>
-                <a href="/">Trang chủ</a>
-                <a href="/#about">Giới thiệu</a>
-                <a href="/#schedule">Lịch tập</a>
-                <a href="/goi-tap">Gói tập</a>
-                <a href="/cua-hang">Cửa hàng</a>
-                <a href="/#coaches">Đội ngũ HLV</a>
-                <a href="/#news">Tin tức</a>
-                <a href="/thanh-tich">Thành tích</a>
-                <a href="/#contact">Liên hệ</a>
-                
+                <a class="mobile-nav-link" href="/"><span class="mobile-link-title">Trang chủ</span><span class="mobile-link-desc">Tổng quan về CLB Vũ Hổ</span></a>
+                <a class="mobile-nav-link" href="/#about"><span class="mobile-link-title">Giới thiệu</span><span class="mobile-link-desc">Về CLB, sứ mệnh và giá trị</span></a>
+                <a class="mobile-nav-link" href="/#schedule"><span class="mobile-link-title">Lịch tập</span><span class="mobile-link-desc">Giờ tập, địa điểm tập luyện</span></a>
+                <a class="mobile-nav-link" href="/goi-tap"><span class="mobile-link-title">Gói tập</span><span class="mobile-link-desc">Chọn gói tập phù hợp với bạn</span></a>
+                <a class="mobile-nav-link" href="/cua-hang"><span class="mobile-link-title">Cửa hàng</span><span class="mobile-link-desc">Dụng cụ võ thuật chính hãng</span></a>
+                <a class="mobile-nav-link" href="/#coaches"><span class="mobile-link-title">Đội ngũ HLV</span><span class="mobile-link-desc">Huấn luyện viên của CLB</span></a>
+                <a class="mobile-nav-link" href="/#news"><span class="mobile-link-title">Tin tức</span><span class="mobile-link-desc">Thông báo và sự kiện mới nhất</span></a>
+                <a class="mobile-nav-link" href="/thanh-tich"><span class="mobile-link-title">Thành tích</span><span class="mobile-link-desc">Giải đấu và huy chương của CLB</span></a>
+                <a class="mobile-nav-link" href="/#contact"><span class="mobile-link-title">Liên hệ</span><span class="mobile-link-desc">Địa chỉ, điện thoại, giờ mở cửa</span></a>
+
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a href="/cua-hang/gio-hang">Giỏ hàng</a>
-                    <a href="/cua-hang/don-cua-toi">Đơn của tôi</a>
-                    <a href="/notifications">Thông báo <span id="notifBadgeMobile" class="badge bg-danger" style="display:none">0</span></a>
+                    <a class="mobile-nav-link" href="/cua-hang/gio-hang"><span class="mobile-link-title">Giỏ hàng</span><span class="mobile-link-desc">Xem đồ đã thêm vào giỏ hàng</span></a>
+                    <a class="mobile-nav-link" href="/cua-hang/don-cua-toi"><span class="mobile-link-title">Đơn của tôi</span><span class="mobile-link-desc">Theo dõi đơn hàng đã mua</span></a>
+                    <a class="mobile-nav-link" href="/notifications"><span class="mobile-link-title">Thông báo <span id="notifBadgeMobile" class="badge bg-danger" style="display:none">0</span></span><span class="mobile-link-desc">Thông báo dành cho bạn</span></a>
                     @if (canUseAdminPanel)
                     {
-                        <a href="/admin" style="color:var(--gold)">Trang quản trị</a>
+                        <a class="mobile-nav-link mobile-nav-gold" href="/admin"><span class="mobile-link-title">Trang quản trị</span><span class="mobile-link-desc">Quản lý CLB, VĐV và giải đấu</span></a>
                     }
                     else if (User.IsInRole("Staff") && canUseCoachSchedule)
                     {
-                        <a href="/coach" style="color:var(--gold)">Lịch dạy</a>
+                        <a class="mobile-nav-link mobile-nav-gold" href="/coach"><span class="mobile-link-title">Lịch dạy</span><span class="mobile-link-desc">Xem lịch dạy của bạn</span></a>
                     }
                     else if (canUseMemberPortal)
                     {
-                        <a href="/portal" style="color:var(--gold)">Trang cá nhân</a>
+                        <a class="mobile-nav-link mobile-nav-gold" href="/portal"><span class="mobile-link-title">Trang cá nhân</span><span class="mobile-link-desc">Hồ sơ, tiến độ và thành tích của bạn</span></a>
                     }
                 }
                 else
                 {
-                    <a asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                    <a class="mobile-nav-link" asp-controller="Account" asp-action="Login"><span class="mobile-link-title">Đăng nhập</span><span class="mobile-link-desc">Vào tài khoản của bạn</span></a>
                     <a asp-controller="Registration" asp-action="Index" class="mobile-cta">
                         <svg class="ico ico-sm" viewBox="0 0 24 24">
                             <line x1="22" y1="2" x2="11" y2="13"/>
@@ -349,6 +350,5 @@
     @await RenderSectionAsync("Scripts", required: false)
     
     <partial name="_ChatWidget" />
-@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

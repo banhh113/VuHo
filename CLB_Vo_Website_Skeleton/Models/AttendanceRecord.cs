@@ -16,6 +16,10 @@ public class AttendanceRecord
     public int? BookingId { get; set; }
     public ClassBooking? Booking { get; set; }
 
+    // Lớp võ sinh thuộc ở thời điểm điểm danh (chỉ để thống kê theo lớp, không đổi quy tắc trừ buổi)
+    public int? ClassId { get; set; }
+    public ClassSchedule? ClassSchedule { get; set; }
+
     public DateTime CheckInTime { get; set; } = TimeHelper.NowVN();
     public string? Note { get; set; }
 }

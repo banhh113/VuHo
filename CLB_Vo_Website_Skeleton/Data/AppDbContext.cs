@@ -40,6 +40,8 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     // ĐẶT CHỖ & ĐIỂM DANH
     public DbSet<ClassSchedule> ClassSchedules => Set<ClassSchedule>();
     public DbSet<ClassBooking> ClassBookings => Set<ClassBooking>();
+    public DbSet<ClassEnrollment> ClassEnrollments => Set<ClassEnrollment>();
+    public DbSet<ClassEnrollmentHistory> ClassEnrollmentHistories => Set<ClassEnrollmentHistory>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
 
     // ĐÁNH GIÁ & TIẾN BỘ
@@ -155,6 +157,63 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             .WithMany()
             .HasForeignKey(a => a.MemberSubscriptionId)
             .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<AttendanceRecord>()
+            .HasOne(a => a.ClassSchedule)
+            .WithMany()
+            .HasForeignKey(a => a.ClassId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<AttendanceRecord>().HasIndex(a => a.ClassId);
+
+        // CẤU HÌNH LỚP HỌC + XẾP LỚP VÕ SINH
+        modelBuilder.Entity<ClassSchedule>()
+            .HasIndex(c => c.ClassCode)
+            .IsUnique()
+            .HasFilter("[ClassCode] IS NOT NULL");
+        modelBuilder.Entity<ClassSchedule>()
+            .HasOne(c => c.ClubLocation)
+            .WithMany()
+            .HasForeignKey(c => c.ClubLocationId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ClassEnrollment>()
+            .HasOne(e => e.ClassSchedule)
+            .WithMany(c => c.Enrollments)
+            .HasForeignKey(e => e.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ClassEnrollment>()
+            .HasOne(e => e.Member)
+            .WithMany()
+            .HasForeignKey(e => e.MemberId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ClassEnrollment>().HasIndex(e => e.ClassId);
+        modelBuilder.Entity<ClassEnrollment>().HasIndex(e => e.MemberId);
+        // Một võ sinh chỉ có tối đa 1 enrollment Active — chống xếp trùng ở tầng DB
+        modelBuilder.Entity<ClassEnrollment>()
+            .HasIndex(e => e.MemberId)
+            .IsUnique()
+            .HasFilter("[Status] = 'Active'");
+        modelBuilder.Entity<ClassEnrollment>()
+            .HasIndex(e => new { e.ClassId, e.MemberId })
+            .IsUnique()
+            .HasFilter("[Status] = 'Active'");
+
+        modelBuilder.Entity<ClassEnrollmentHistory>()
+            .HasOne(h => h.Member)
+            .WithMany()
+            .HasForeignKey(h => h.MemberId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<ClassEnrollmentHistory>()
+            .HasOne(h => h.FromClass)
+            .WithMany()
+            .HasForeignKey(h => h.FromClassId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<ClassEnrollmentHistory>()
+            .HasOne(h => h.ToClass)
+            .WithMany()
+            .HasForeignKey(h => h.ToClassId)
+            .OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<ClassEnrollmentHistory>().HasIndex(h => h.MemberId);
+        modelBuilder.Entity<ClassEnrollmentHistory>().HasIndex(h => h.CreatedAt);
 
         modelBuilder.Entity<BankAccount>()
             .HasIndex(b => b.IsActive)

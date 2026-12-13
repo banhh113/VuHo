@@ -1,0 +1,156 @@
+@model CLBVo.ViewModels.AdminClasses.AssignMembersViewModel
+@{
+    ViewData["Title"] = "Xếp võ sinh — " + Model.ClassName;
+    Layout = "_AdminLayout";
+    ViewBag.Page = Model.Candidates.Page; ViewBag.TotalPages = Model.Candidates.TotalPages; ViewBag.TotalCount = Model.Candidates.TotalCount;
+    string Initials(string n) => string.Join("", n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0])).ToUpperInvariant();
+}
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="plus" size="26" /> Xếp võ sinh vào lớp</h1>
+            <p>
+                Lớp <strong style="color:#fff">@Model.ClassName</strong>@(string.IsNullOrWhiteSpace(Model.ClassCode) ? "" : " (" + Model.ClassCode + ")") ·
+                Sĩ số <strong style="color:#fff">@Model.EnrolledCount@(Model.Capacity.HasValue ? "/" + Model.Capacity.Value : "")</strong> ·
+                Còn trống: <strong style="color:var(--gold)">@(Model.Capacity.HasValue ? Model.SeatsLeft.ToString() : "không giới hạn")</strong>
+            </p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Details" asp-route-id="@Model.ClassId" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Chi tiết lớp</a>
+        </div>
+    </div>
+
+    @if (TempData["ClassSuccess"] != null) { <div class="vh-alert" role="status">@TempData["ClassSuccess"]</div> }
+    @if (TempData["ClassError"] != null) { <div class="vh-alert vh-alert-error" role="alert">@TempData["ClassError"]</div> }
+    @if (Model.Status != "Active")
+    {
+        <div class="vh-alert vh-alert-error" role="alert">Lớp đang “@CLBVo.ViewModels.AdminClasses.ClassStatus.Label(Model.Status)” — không thể xếp thêm võ sinh. Hãy mở lại lớp trước.</div>
+    }
+    else if (Model.IsFull)
+    {
+        <div class="vh-alert vh-alert-error" role="alert">Lớp đã đạt sĩ số tối đa (@Model.EnrolledCount/@Model.Capacity). Không xếp thêm được — hãy tăng sĩ số hoặc chọn lớp khác.</div>
+    }
+
+    <div class="vh-grid-main">
+        <section class="vh-panel">
+            <h2><icon name="list" size="18" /> Chọn võ sinh</h2>
+            <form method="get" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:16px" id="assignFilter">
+                <div class="vh-field">
+                    <label for="search">Tìm tên / SĐT / mã</label>
+                    <input id="search" name="search" class="vh-input" value="@Model.Search" placeholder="VD: Nguyễn Văn A hoặc 09…" />
+                </div>
+                <div class="vh-field">
+                    <label for="memberStatus">Trạng thái gói</label>
+                    <select id="memberStatus" name="memberStatus" class="vh-select">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.MemberStatus))">Tất cả</option>
+                        <option value="active" selected="@(Model.MemberStatus == "active")">Còn gói hiệu lực</option>
+                        <option value="inactive" selected="@(Model.MemberStatus == "inactive")">Hết / chưa có gói</option>
+                    </select>
+                </div>
+                <div class="vh-field">
+                    <label for="packageCategory">Gói tập</label>
+                    <select id="packageCategory" name="packageCategory" class="vh-select" asp-items="Model.PackageOptions">
+                        <option value="">Tất cả gói</option>
+                    </select>
+                </div>
+                <button type="submit" class="vh-btn vh-btn-gold vh-btn-sm" style="min-height:44px"><icon name="filter" size="16" /> Lọc</button>
+            </form>
+
+            @if (!Model.Candidates.Any())
+            {
+                <div class="vh-empty"><icon name="inbox" size="44" /><p class="mt-2">Không tìm thấy võ sinh nào khớp bộ lọc.</p></div>
+            }
+            else
+            {
+                <form asp-action="Assign" asp-route-id="@Model.ClassId" method="post" id="assignForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="search" value="@Model.Search" />
+                    <input type="hidden" name="memberStatus" value="@Model.MemberStatus" />
+                    <input type="hidden" name="packageCategory" value="@Model.PackageCategory" />
+                    <div style="display:flex;flex-direction:column;gap:10px">
+                        @foreach (var m in Model.Candidates)
+                        {
+                            var blocked = m.IsInThisClass || !string.IsNullOrWhiteSpace(m.CurrentClassName);
+                            <label class="vh-assign-pick" style="@(blocked ? "opacity:.55" : "")">
+                                <input type="checkbox" name="memberIds" value="@m.MemberId" @(blocked ? "disabled" : "") class="vh-assign-check" data-name="@m.FullName" />
+                                @if (!string.IsNullOrWhiteSpace(m.AvatarUrl)) { <img class="vh-avatar" src="@m.AvatarUrl" alt="" /> }
+                                else { <span class="vh-avatar-fb">@Initials(m.FullName)</span> }
+                                <span style="flex:1;min-width:0">
+                                    <strong style="color:#fff">@m.FullName</strong>
+                                    <span class="text-muted small"> · @(m.MemberCode ?? m.MemberId.ToString()) @(string.IsNullOrWhiteSpace(m.Phone) ? "" : "· " + m.Phone)</span><br />
+                                    <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+                                        @if (m.HasActivePackage) { <span class="vh-pill vh-pill-ok">Còn gói: @(m.CurrentPackageName ?? "")@(m.PackageExpiresAt.HasValue ? " · hạn tới " + m.PackageExpiresAt.Value.ToString("dd/MM/yyyy") : "")</span> }
+                                        else { <span class="vh-pill vh-pill-warn">Chưa còn gói hiệu lực</span> }
+                                        @if (m.IsInThisClass) { <span class="vh-pill vh-pill-warn">Đã ở lớp này</span> }
+                                        else if (!string.IsNullOrWhiteSpace(m.CurrentClassName)) { <span class="vh-pill">Đang ở lớp: @m.CurrentClassName</span> }
+                                    </span>
+                                </span>
+                            </label>
+                        }
+                    </div>
+
+                    <partial name="_Pagination" />
+
+                    <div class="vh-sticky-bar" style="margin-top:16px">
+                        <span>Đã chọn: <strong id="vhSelectedCount" style="color:var(--gold)">0</strong> võ sinh</span>
+                        <span class="text-muted small" id="vhSeatsHint">Kiểm tra sĩ số trước khi xác nhận.</span>
+                        <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+                            <button type="button" class="vh-btn vh-btn-ghost vh-btn-sm" id="vhClearSel">Bỏ chọn</button>
+                            <button type="submit" class="vh-btn vh-btn-gold vh-btn-sm" id="vhConfirmBtn" disabled><icon name="check" size="16" /> Xác nhận xếp lớp</button>
+                        </span>
+                    </div>
+                </form>
+            }
+        </section>
+
+        <aside class="vh-panel">
+            <h3><icon name="graduation-cap" size="18" /> Lớp đích</h3>
+            <div class="vh-meta">
+                <span><strong style="color:#fff;font-size:1.05rem">@Model.ClassName</strong>@(string.IsNullOrWhiteSpace(Model.ClassCode) ? "" : " ")@if (!string.IsNullOrWhiteSpace(Model.ClassCode)) { <span class="vh-code">@Model.ClassCode</span> }</span>
+                <span>Sĩ số: <strong style="color:#fff">@Model.EnrolledCount@(Model.Capacity.HasValue ? "/" + Model.Capacity.Value : "")</strong></span>
+                <span>Trạng thái: <strong style="color:#fff">@CLBVo.ViewModels.AdminClasses.ClassStatus.Label(Model.Status)</strong></span>
+            </div>
+            <hr style="border-color:rgba(255,255,255,.1)" />
+            <p class="text-muted small mb-0">
+                Quy tắc: võ sinh đã thuộc một lớp sẽ bị khoá chọn (tránh trùng lớp) — muốn đổi lớp hãy gỡ/chuyển ở trang chi tiết lớp cũ.
+                Lớp đã đầy hoặc tạm ngưng sẽ bị từ chối ở máy chủ kể cả khi vượt qua kiểm tra giao diện.
+            </p>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('assignForm');
+            if (!form) return;
+            var checks = form.querySelectorAll('.vh-assign-check:not(:disabled)');
+            var countEl = document.getElementById('vhSelectedCount');
+            var btn = document.getElementById('vhConfirmBtn');
+            var hint = document.getElementById('vhSeatsHint');
+            var seatsLeft = @(Model.Capacity.HasValue ? Model.SeatsLeft.ToString() : "null");
+            function refresh() {
+                var n = form.querySelectorAll('.vh-assign-check:checked').length;
+                countEl.textContent = n;
+                var over = seatsLeft !== null && n > seatsLeft;
+                btn.disabled = n === 0 || over || @(Model.Status == "Active" ? "false" : "true") || @(Model.IsFull ? "true" : "false");
+                hint.textContent = over
+                    ? ('Vượt quá ' + seatsLeft + ' chỗ trống — bỏ bớt võ sinh.')
+                    : (n === 0 ? 'Chọn ít nhất một võ sinh để tiếp tục.' : 'Sẵn sàng xếp ' + n + ' võ sinh. Hệ thống sẽ kiểm tra lại sĩ số khi lưu.');
+                hint.style.color = over ? '#ff8f8f' : '';
+            }
+            checks.forEach(function (c) { c.addEventListener('change', refresh); });
+            document.getElementById('vhClearSel').addEventListener('click', function () {
+                checks.forEach(function (c) { c.checked = false; }); refresh();
+            });
+            form.addEventListener('submit', function (e) {
+                var n = form.querySelectorAll('.vh-assign-check:checked').length;
+                if (n === 0) { e.preventDefault(); return; }
+                if (!confirm('Xác nhận xếp ' + n + ' võ sinh vào lớp “@Model.ClassName”?')) e.preventDefault();
+            });
+            refresh();
+        })();
+    </script>
+}

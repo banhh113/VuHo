@@ -42,13 +42,23 @@ public class CoachController : Controller
             : user.Email ?? user.UserName ?? user.Id;
 
         var schedules = await _db.ClassSchedules
-            .Where(schedule => schedule.CoachName == coachName && schedule.IsActive)
+            .Where(schedule => (schedule.CoachUserId == user.Id || schedule.CoachName == coachName) && schedule.IsActive)
             .OrderBy(c => c.DayOfWeek)
             .ThenBy(c => c.StartTime)
             .ToListAsync();
 
         ViewBag.Coach = coach;
         ViewBag.CoachDisplayName = coachName;
+
+        // Sĩ số xếp lớp thật của từng lớp HLV phụ trách (khớp với CoachUserId mới hoặc CoachName cũ).
+        var scheduleIds = schedules.Select(s => s.Id).ToList();
+        ViewBag.EnrolledCounts = scheduleIds.Any()
+            ? await _db.ClassEnrollments.AsNoTracking()
+                .Where(e => scheduleIds.Contains(e.ClassId) && e.Status == "Active")
+                .GroupBy(e => e.ClassId)
+                .ToDictionaryAsync(g => g.Key, g => g.Count())
+            : new Dictionary<int, int>();
+        ViewBag.MyScheduleIds = scheduleIds;
 
         ViewBag.TotalStudents = await _db.Members.CountAsync(m => m.Category == "Boxing" || m.Category == "Kickboxing");
 
@@ -66,8 +76,10 @@ public class CoachController : Controller
             var userId = _userManager.GetUserId(User);
             var coach = await _db.Members.AsNoTracking()
                 .FirstOrDefaultAsync(member => member.UserId == userId);
-            if (coach?.Category is not ("HLV" or "Trợ giảng")
-                || !string.Equals(schedule.CoachName, coach.FullName, StringComparison.OrdinalIgnoreCase))
+            var isAssigned = schedule.CoachUserId == userId
+                || (coach?.Category is ("HLV" or "Trợ giảng")
+                    && string.Equals(schedule.CoachName, coach.FullName, StringComparison.OrdinalIgnoreCase));
+            if (!isAssigned)
                 return Forbid();
         }
 
@@ -97,6 +109,21 @@ public class CoachController : Controller
             .OrderBy(b => b.BookingDate)
             .ToListAsync();
         ViewBag.Schedule = schedule;
+
+        // Võ sinh xếp lớp cố định của lớp HLV phụ trách (kèm số buổi QR đã điểm danh trong lớp).
+        var thisMonth = TimeHelper.NowVN();
+        ViewBag.Enrollments = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .Where(e => e.ClassId == id && e.Status == "Active")
+            .OrderBy(e => e.Member!.FullName)
+            .ToListAsync();
+        ViewBag.AttendanceByMember = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.ClassId == id)
+            .GroupBy(a => a.MemberId)
+            .ToDictionaryAsync(g => g.Key, g => g.Count());
+        ViewBag.AttendanceThisMonth = await _db.AttendanceRecords.AsNoTracking()
+            .CountAsync(a => a.ClassId == id && a.CheckInTime.Year == thisMonth.Year && a.CheckInTime.Month == thisMonth.Month);
+
         return View(bookings);
     }
 }

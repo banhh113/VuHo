@@ -1,0 +1,138 @@
+@model CLBVo.ViewModels.AdminClasses.ClassDashboardViewModel
+@{
+    ViewData["Title"] = "Tổng quan lớp học";
+    Layout = "_AdminLayout";
+}
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="chart-line" size="26" /> Tổng quan lớp học</h1>
+            <p>Số liệu lớp, sĩ số và bộ môn — cập nhật trực tiếp từ dữ liệu xếp lớp.</p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Index" class="vh-btn vh-btn-ghost"><icon name="list" size="18" /> Danh sách lớp</a>
+            <a asp-action="Create" class="vh-btn vh-btn-gold"><icon name="plus" size="18" /> Tạo lớp mới</a>
+        </div>
+    </div>
+
+    @if (TempData["ClassSuccess"] != null) { <div class="vh-alert" role="status">@TempData["ClassSuccess"]</div> }
+    @if (TempData["ClassError"] != null) { <div class="vh-alert vh-alert-error" role="alert">@TempData["ClassError"]</div> }
+
+    <div class="vh-stats" aria-label="Thống kê lớp học">
+        <div class="vh-stat"><div class="num">@Model.TotalClasses</div><div class="lbl">Tổng số lớp</div></div>
+        <div class="vh-stat"><div class="num">@Model.ActiveClasses</div><div class="lbl">Đang hoạt động</div></div>
+        <div class="vh-stat"><div class="num">@Model.EnrolledMembers</div><div class="lbl">Võ sinh đã xếp lớp</div></div>
+        <div class="vh-stat"><div class="num">@Model.ClassesWithSeats</div><div class="lbl">Lớp còn chỗ</div></div>
+        <div class="vh-stat red"><div class="num">@Model.FullClasses</div><div class="lbl">Lớp đã đầy</div></div>
+        <div class="vh-stat"><div class="num">@Model.SuspendedClasses</div><div class="lbl">Tạm ngưng (@Model.EndedClasses đã kết thúc)</div></div>
+    </div>
+
+    <div class="vh-alert" role="note">
+        <strong style="color:#fff">@Model.UnenrolledMembers</strong> võ sinh đủ điều kiện vẫn <strong>chưa được xếp lớp</strong>.
+        @if (Model.UnenrolledMembers > 0) { <span>Hãy vào một lớp còn chỗ để xếp thêm võ sinh.</span> }
+    </div>
+
+    <div class="vh-grid-2">
+        <section class="vh-panel">
+            <h3><icon name="chart-pie" size="18" /> Số võ sinh theo lớp (top 8)</h3>
+            @if (Model.MembersPerClass.Any())
+            {
+                <div class="vh-chart-box"><canvas id="vhChartMembers" aria-label="Biểu đồ số võ sinh theo lớp"></canvas></div>
+            }
+            else { <div class="vh-empty"><icon name="chart-line" size="36" /><p class="mt-2">Chưa có dữ liệu — hãy tạo lớp đầu tiên.</p></div> }
+        </section>
+        <section class="vh-panel">
+            <h3><icon name="category" size="18" /> Lớp theo bộ môn</h3>
+            @if (Model.ClassesPerDiscipline.Any())
+            {
+                <div class="vh-chart-box"><canvas id="vhChartDiscipline" aria-label="Biểu đồ lớp theo bộ môn"></canvas></div>
+                <ul style="list-style:none;padding:0;margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+                    @foreach (var d in Model.ClassesPerDiscipline) { <li class="vh-pill">@d.Label: @d.Count lớp</li> }
+                </ul>
+            }
+            else { <div class="vh-empty"><icon name="category" size="36" /><p class="mt-2">Chưa phân bộ môn cho lớp nào.</p></div> }
+        </section>
+    </div>
+
+    <div class="vh-grid-2">
+        <section class="vh-panel">
+            <h3><icon name="clock" size="18" /> Lớp mới tạo gần đây</h3>
+            @if (Model.RecentClasses.Any())
+            {
+                <div style="display:flex;flex-direction:column;gap:10px">
+                    @foreach (var c in Model.RecentClasses)
+                    {
+                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:10px">
+                            <div style="flex:1;min-width:160px">
+                                <strong style="color:#fff">@c.Name</strong>
+                                @if (!string.IsNullOrWhiteSpace(c.ClassCode)) { <span class="vh-code">@c.ClassCode</span> }
+                                <div class="text-muted small">@(c.Discipline ?? "Chưa có bộ môn") · @c.ScheduleLabel</div>
+                            </div>
+                            <span class="vh-pill">@c.CapacityLabel võ sinh</span>
+                            <a asp-action="Details" asp-route-id="@c.Id" class="vh-btn vh-btn-ghost vh-btn-sm">Xem</a>
+                        </div>
+                    }
+                </div>
+            }
+            else { <p class="text-muted">Chưa có lớp nào. <a asp-action="Create" style="color:var(--gold)">Tạo lớp đầu tiên</a>.</p> }
+        </section>
+        <section class="vh-panel">
+            <h3><icon name="calendar" size="18" /> Lịch tập sắp diễn ra (theo ngày trong tuần)</h3>
+            @if (Model.UpcomingClasses.Any())
+            {
+                <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
+                    @foreach (var c in Model.UpcomingClasses)
+                    {
+                        <li style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                            <span class="vh-code">@c.DayLabelText</span>
+                            <span style="flex:1;min-width:150px;color:#fff">@c.Name <span class="text-muted small">· @c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm") @(c.CoachName != null ? "· HLV " + c.CoachName : "")</span></span>
+                            <a asp-action="Details" asp-route-id="@c.Id" class="vh-btn vh-btn-ghost vh-btn-sm">Chi tiết</a>
+                        </li>
+                    }
+                </ul>
+            }
+            else { <p class="text-muted">Hiện không có lớp đang hoạt động nào.</p> }
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            if (typeof Chart === 'undefined') return;
+            Chart.defaults.color = '#9aa5b1';
+            Chart.defaults.borderColor = 'rgba(255,255,255,.08)';
+            var gold = '#f5c518', red = '#e63946';
+            var m = document.getElementById('vhChartMembers');
+            if (m) new Chart(m, {
+                type: 'bar',
+                data: {
+                    labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MembersPerClass.Select(x => x.Label))),
+                    datasets: [{
+                        label: 'Võ sinh',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MembersPerClass.Select(x => x.Count))),
+                        backgroundColor: gold, borderColor: gold, borderWidth: 1, borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+            var d = document.getElementById('vhChartDiscipline');
+            if (d) new Chart(d, {
+                type: 'doughnut',
+                data: {
+                    labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ClassesPerDiscipline.Select(x => x.Label))),
+                    datasets: [{
+                        label: 'Số lớp',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ClassesPerDiscipline.Select(x => x.Count))),
+                        backgroundColor: [gold, red, '#4ade80', '#60a5fa', '#c084fc', '#fb923c', '#9aa5b1'],
+                        borderColor: '#0d0f12', borderWidth: 2
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '62%' }
+            });
+        })();
+    </script>
+}

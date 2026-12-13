@@ -1927,6 +1927,18 @@ h1, h2, h3, h4 {
     font-weight: 600;
 }
 
+/* Không có lỗi thì asp-validation-summary render hộp rỗng — ẩn để không tạo vệt trắng thừa.
+   Rule này phải nằm ở site.css (Layout chính không nạp admin.css). */
+.validation-summary-valid,
+.alert:empty {
+    display: none !important;
+}
+
+/* Span báo lỗi field rỗng (chưa có lỗi) vẫn là block + margin-top — ẩn khi trống. */
+span.text-danger:empty {
+    display: none !important;
+}
+
 .alert-success {
     background: rgba(76,175,80,0.12);
     color: #66bb6a;
@@ -7267,3 +7279,44 @@ input[type="reset"],
         display: block;
     }
 }
+
+/* ===== Home: long text clamp + meaningful card links (2026) ===== */
+.home-truncate-1, .home-truncate-2, .home-truncate-3 {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.home-truncate-1 {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.home-truncate-2, .home-truncate-3 {
+    display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+}
+.home-truncate-2 { -webkit-line-clamp: 2; }
+.home-truncate-3 { -webkit-line-clamp: 3; }
+a.home-card-link { text-decoration: none; color: inherit; display: block; }
+a.home-card-link:hover { text-decoration: none; }
+.why-card.home-card-link, .top-achievement-card.home-card-link, .tournament-card.home-card-link { height: 100%; }
+.home-card-more {
+    display: inline-block; margin-top: 10px;
+    color: var(--red, #d32f2f); font-weight: 600; font-size: .9rem;
+}
+a.home-card-link:hover .home-card-more { text-decoration: underline; }
+a.home-link { color: inherit; text-decoration: none; }
+a.home-link:hover { text-decoration: underline; }
+.cards > *, .why-cards > *, .stats > * { min-width: 0; }
+.card, .member-card, .why-card, .event-item, .schedule-location-item, .top-achievement-card { min-width: 0; }
+.card-body p, .event-body p, .why-card p, .member-card p { overflow-wrap: anywhere; }
+.contact-line, .contact-card p, .contact-card span { overflow-wrap: anywhere; min-width: 0; }
+
+/* ===== Mobile menu (3 gạch cạnh chuông): tiêu đề + mô tả ===== */
+.mobile-menu nav a.mobile-nav-link {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 12px 20px; min-width: 0;
+}
+.mobile-link-title { font-weight: 600; overflow-wrap: anywhere; }
+.mobile-link-desc {
+    font-size: .82rem; font-weight: 400; opacity: .72;
+    overflow-wrap: anywhere; min-width: 0;
+}
+.mobile-nav-gold .mobile-link-title { color: var(--gold, #f4c542); }
+body.menu-open { overflow: hidden; }

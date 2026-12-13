@@ -12,7 +12,6 @@
         </div>
         @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
         @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
-        <div asp-validation-summary="All" class="alert alert-danger"></div>
 
         @if (!Model.Any())
         {

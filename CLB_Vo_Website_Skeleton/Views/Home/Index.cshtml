@@ -23,6 +23,21 @@
             .Select(s => s.Trim())
             .Where(s => !string.IsNullOrEmpty(s))
             .ToList();
+
+    string DayLabel(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "Thứ 2",
+        DayOfWeek.Tuesday => "Thứ 3",
+        DayOfWeek.Wednesday => "Thứ 4",
+        DayOfWeek.Thursday => "Thứ 5",
+        DayOfWeek.Friday => "Thứ 6",
+        DayOfWeek.Saturday => "Thứ 7",
+        _ => "Chủ nhật"
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/home-classes.css" asp-append-version="true" />
 }
 
 <!-- ==================== HERO ==================== -->
@@ -62,7 +77,7 @@
                     </svg>
                     ĐĂNG KÝ TẬP LUYỆN
                 </a>
-                <a class="btn btn-outline-red" href="#about">
+                <a class="btn btn-outline-red" href="#thanh-tich">
                     <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="10"/>
                         <polyline points="12 16 16 12 12 8"/>
@@ -88,25 +103,25 @@
                     <span class="feature-icon">
                         <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                     </span>
-                    <span class="feature-text">Rèn luyện<br />sức khỏe</span>
+                    <a class="feature-text home-link" href="#schedule">Rèn luyện<br />sức khỏe</a>
                 </li>
                 <li>
                     <span class="feature-icon">
                         <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     </span>
-                    <span class="feature-text">Nâng cao<br />kỹ năng</span>
+                    <a class="feature-text home-link" href="#coaches">Nâng cao<br />kỹ năng</a>
                 </li>
                 <li>
                     <span class="feature-icon">
                         <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </span>
-                    <span class="feature-text">Kỷ luật<br />&amp; đoàn kết</span>
+                    <a class="feature-text home-link" href="#boxing">Kỷ luật<br />&amp; đoàn kết</a>
                 </li>
                 <li>
                     <span class="feature-icon">
                         <svg class="ico ico-lg" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
                     </span>
-                    <span class="feature-text">Tự tin<br />vươn lên</span>
+                    <a class="feature-text home-link" href="#thanh-tich">Tự tin<br />vươn lên</a>
                 </li>
             </ul>
         </div>
@@ -128,37 +143,41 @@
         </div>
 
         <div class="why-cards">
-            <div class="why-card reveal">
+            <a class="why-card reveal home-card-link" href="#coaches">
                 <div class="why-icon">
                     <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 </div>
                 <h3>Đội ngũ HLV chuyên nghiệp</h3>
                 <p>Có kinh nghiệm, tận tâm, luôn đồng hành cùng học viên.</p>
-            </div>
+                <span class="home-card-more">Xem đội ngũ HLV</span>
+            </a>
 
-            <div class="why-card reveal">
+            <a class="why-card reveal home-card-link" href="#schedule">
                 <div class="why-icon">
                     <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg>
                 </div>
                 <h3>Chương trình đa dạng</h3>
                 <p>Từ cơ bản đến nâng cao, phù hợp với mọi trình độ.</p>
-            </div>
+                <span class="home-card-more">Xem lịch tập &amp; bộ môn</span>
+            </a>
 
-            <div class="why-card reveal">
+            <a class="why-card reveal home-card-link" href="#about">
                 <div class="why-icon">
                     <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </div>
                 <h3>Môi trường thân thiện</h3>
                 <p>Đoàn kết, tôn trọng, cùng nhau tiến bộ.</p>
-            </div>
+                <span class="home-card-more">Tìm hiểu về CLB</span>
+            </a>
 
-            <div class="why-card reveal">
+            <a class="why-card reveal home-card-link" href="#contact">
                 <div class="why-icon">
                     <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 </div>
                 <h3>Địa điểm thuận tiện</h3>
                 <p>Dễ dàng di chuyển, phù hợp cho học sinh, sinh viên và người đi làm.</p>
-            </div>
+                <span class="home-card-more">Xem địa chỉ &amp; liên hệ</span>
+            </a>
         </div>
 
     </div>
@@ -183,7 +202,7 @@
                                 <svg class="ico ico-lg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                             </div>
                             <div class="schedule-info-card">
-                                <strong>@slot.Name</strong>
+                                <strong class="home-truncate-2" title="@slot.Name">@slot.Name</strong>
                             </div>
                         </div>
                     }
@@ -208,8 +227,8 @@
                         @foreach (var loc in Model.ClubLocations)
                         {
                             <div class="schedule-location-item">
-                                <strong>@loc.Name</strong>
-                                <span>@loc.Address</span>
+                                <strong class="home-truncate-1" title="@loc.Name">@loc.Name</strong>
+                                <span class="home-truncate-3" title="@loc.Address">@loc.Address</span>
                             </div>
                         }
                     </div>
@@ -285,6 +304,102 @@
     </div>
 </section>
 
+<!-- ==================== LỚP HỌC ĐANG HOẠT ĐỘNG ==================== -->
+<section id="classes" class="section home-classes-section reveal" aria-labelledby="home-classes-title">
+    <div class="container">
+        <p class="section-eyebrow">LỚP HỌC</p>
+        <h2 class="section-title dark" id="home-classes-title">Lớp học đang hoạt động</h2>
+        <p class="home-classes-intro">
+            Các lớp đang mở đăng ký của CLB Vũ Hổ. Sĩ số được cập nhật ngay khi có võ sinh đăng ký.
+        </p>
+
+        @if (Model.ActiveClasses.Any())
+        {
+            <div class="home-classes-grid">
+                @foreach (var cls in Model.ActiveClasses)
+                {
+                    var isFull = cls.Capacity.HasValue && cls.EnrolledCount >= cls.Capacity.Value;
+                    var seatsLeft = cls.Capacity.HasValue ? Math.Max(0, cls.Capacity.Value - cls.EnrolledCount) : (int?)null;
+                    <article class="class-card">
+                        <div class="class-card-top">
+                            <div class="class-card-meta">
+                                @if (!string.IsNullOrWhiteSpace(cls.ClassCode))
+                                {
+                                    <span class="class-code">@cls.ClassCode</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(cls.Discipline))
+                                {
+                                    <span class="class-discipline">@cls.Discipline</span>
+                                }
+                            </div>
+                            @if (cls.IsToday)
+                            {
+                                <span class="class-today-badge">Hôm nay</span>
+                            }
+                        </div>
+
+                        <h3 class="class-card-name" title="@cls.Name">@cls.Name</h3>
+
+                        <ul class="class-card-list">
+                            <li>
+                                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <span>@DayLabel(cls.DayOfWeek) · @cls.StartTime.ToString(@"hh\:mm")–@cls.EndTime.ToString(@"hh\:mm")</span>
+                            </li>
+                            @if (!string.IsNullOrWhiteSpace(cls.CoachName))
+                            {
+                                <li>
+                                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                    <span>@cls.CoachName</span>
+                                </li>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(cls.LocationName))
+                            {
+                                <li>
+                                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    <span>@cls.LocationName</span>
+                                </li>
+                            }
+                        </ul>
+
+                        <div class="class-card-footer">
+                            <span class="class-seats @(isFull ? "is-full" : "")">
+                                @if (cls.Capacity.HasValue)
+                                {
+                                    @:Đã đăng ký @cls.EnrolledCount/@cls.Capacity.Value
+                                    @if (isFull) { <text> · Đã đầy</text> }
+                                    else if (seatsLeft.HasValue) { <text> · còn @seatsLeft chỗ</text> }
+                                }
+                                else
+                                {
+                                    @:Đã đăng ký @cls.EnrolledCount võ sinh
+                                }
+                            </span>
+                            @if (isFull)
+                            {
+                                <span class="class-full-label">Đã đầy</span>
+                            }
+                            else
+                            {
+                                <a class="btn btn-primary btn-sm" asp-controller="Registration" asp-action="Index" asp-route-classId="@cls.Id">
+                                    Đăng ký tập thử
+                                    <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                                </a>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="home-classes-empty">
+                <p>Hiện chưa có lớp nào đang mở đăng ký.</p>
+                <a class="btn btn-dark" asp-controller="Registration" asp-action="Index">Đăng ký tập thử</a>
+            </div>
+        }
+    </div>
+</section>
+
 <!-- ==================== ABOUT ==================== -->
 <section id="about" class="section section-dark section-about">
     <div class="container two-col">
@@ -337,8 +452,8 @@
                         </div>
                         <div class="card-body">
                             <small>@post.CreatedAt.ToString("dd/MM/yyyy")</small>
-                            <h3>@post.Title</h3>
-                            <p>@(post.Content.Length > 120 ? post.Content.Substring(0, 120) + "..." : post.Content)</p>
+                            <h3 class="home-truncate-2" title="@post.Title">@post.Title</h3>
+                            <p class="home-truncate-3" title="@post.Content">@(post.Content.Length > 120 ? post.Content.Substring(0, 120) + "..." : post.Content)</p>
                             <a asp-controller="Home" asp-action="PostDetail" asp-route-id="@post.Id">
                                 Đọc thêm <icon name="arrow-right" size="16" />
                             </a>
@@ -369,8 +484,8 @@
                     <div class="event-item">
                         <strong>@ev.EventDate.Day</strong>
                         <div class="event-body">
-                            <h3>@ev.Title</h3>
-                            <p>Tháng @ev.EventDate.Month/@ev.EventDate.Year • @ev.Location</p>
+                            <h3 class="home-truncate-2" title="@ev.Title">@ev.Title</h3>
+                            <p class="home-truncate-1" title="@ev.Location">Tháng @ev.EventDate.Month/@ev.EventDate.Year • @ev.Location</p>
                         </div>
                         <a asp-controller="Home" asp-action="EventDetail" asp-route-id="@ev.Id" class="event-more">
                             Chi tiết <icon name="arrow-right" size="16" />
@@ -406,7 +521,7 @@
                                     <span>ẢNH</span>
                                 }
                             </div>
-                            <h3>@m.FullName</h3>
+                            <h3 class="home-truncate-1" title="@m.FullName">@m.FullName</h3>
                             <p>@m.Role</p>
                         </article>
                     </a>
@@ -444,7 +559,7 @@
                                     <span>ẢNH</span>
                                 }
                             </div>
-                            <h3>@m.FullName</h3>
+                            <h3 class="home-truncate-1" title="@m.FullName">@m.FullName</h3>
                             <p>@m.Role</p>
                         </article>
                     </a>
@@ -478,7 +593,7 @@
                                     <span>ẢNH</span>
                                 }
                             </div>
-                            <h3>@m.FullName</h3>
+                            <h3 class="home-truncate-1" title="@m.FullName">@m.FullName</h3>
                             <p>@m.Role</p>
                         </article>
                     </a>
@@ -516,7 +631,7 @@
                                     <span>ẢNH</span>
                                 }
                             </div>
-                            <h3>@m.FullName</h3>
+                            <h3 class="home-truncate-1" title="@m.FullName">@m.FullName</h3>
                             <p>@m.Role</p>
                         </article>
                     </a>
@@ -531,7 +646,7 @@
 </section>
 
 <!-- ==================== ACHIEVEMENTS ==================== -->
-<section class="section achievement reveal">
+<section id="thanh-tich" class="section achievement reveal">
     <div class="container">
         <div class="section-header">
             <p class="section-eyebrow">THÀNH TÍCH</p>
@@ -581,20 +696,20 @@
                         var tournamentName = a.Tournament?.Name ?? a.TournamentNameText ?? "Không rõ giải";
                         var year = a.Tournament?.Year;
 
-                        <div class="top-achievement-card">
+                        <a class="top-achievement-card home-card-link" href="@(a.TournamentId.HasValue ? $"/thanh-tich/{a.TournamentId.Value}" : "/thanh-tich")" title="@a.MemberName — @tournamentName">
                             <div class="top-achievement-medal @medalClass">
                                 <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
                             </div>
                             <div class="top-achievement-info">
-                                <strong>@a.MemberName</strong>
-                                <div class="top-achievement-event">@tournamentName @(year.HasValue ? $"({year})" : "")</div>
+                                <strong class="home-truncate-1" title="@a.MemberName">@a.MemberName</strong>
+                                <div class="top-achievement-event home-truncate-1" title="@tournamentName">@tournamentName @(year.HasValue ? $"({year})" : "")</div>
                                 @if (!string.IsNullOrEmpty(a.Category))
                                 {
-                                    <div class="top-achievement-category">@a.Category</div>
+                                    <div class="top-achievement-category home-truncate-1" title="@a.Category">@a.Category</div>
                                 }
                             </div>
                             <div class="top-achievement-medal-label">@MedalHelper.DisplayText(a.Medal)</div>
-                        </div>
+                        </a>
                     }
                 </div>
                 <div class="center-actions">
@@ -604,6 +719,35 @@
         }
     </div>
 </section>
+
+<!-- ==================== LATEST TOURNAMENTS ==================== -->
+@if (Model.LatestTournaments.Any())
+{
+<section class="section latest-tournaments reveal">
+    <div class="container">
+        <div class="section-header">
+            <p class="section-eyebrow">GIẢI ĐẤU</p>
+            <h2 class="section-title">Giải đấu mới nhất</h2>
+            <p class="section-subtitle">Bấm vào từng giải để xem chi tiết thành tích và huy chương bên trong.</p>
+        </div>
+        <div class="cards">
+            @foreach (var t in Model.LatestTournaments)
+            {
+                <a class="card tournament-card home-card-link" href="/thanh-tich/@t.Id" title="@t.Name">
+                    <div class="card-body">
+                        <h3 class="home-truncate-2" title="@t.Name">@t.Name</h3>
+                        <p class="home-truncate-3" title="@t.Description">@t.Description</p>
+                        <span class="home-card-more">Xem chi tiết giải đấu</span>
+                    </div>
+                </a>
+            }
+        </div>
+        <div style="text-align:center; margin-top:1.5rem;">
+            <a href="/thanh-tich" class="btn btn-outline-red">Xem tất cả giải đấu <icon name="arrow-right" size="16" /></a>
+        </div>
+    </div>
+</section>
+}
 
 <!-- ==================== GALLERY (VMMAF STYLE) ==================== -->
 <section id="gallery" class="section gallery-section reveal">
@@ -670,7 +814,7 @@
                        data-description="@img.Title">
                         <img src="@CloudinaryUrl.Optimize(img.ImageUrl, 800)" alt="@img.Title" class="img-fluid" loading="lazy" />
                         <div class="gallery-card-overlay">
-                            <h4 class="gallery-card-title">@img.Title</h4>
+                            <h4 class="gallery-card-title home-truncate-2" title="@img.Title">@img.Title</h4>
                         </div>
                         <span class="gallery-card-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -721,8 +865,8 @@
                         foreach (var loc in Model.ClubLocations)
                         {
                             <div class="contact-location">
-                                <strong>@loc.Name</strong>
-                                <span>@loc.Address</span>
+                                <strong class="home-truncate-1" title="@loc.Name">@loc.Name</strong>
+                                <span class="home-truncate-3" title="@loc.Address">@loc.Address</span>
                                 @if (!string.IsNullOrEmpty(loc.MapUrl))
                                 {
                                     <a href="@loc.MapUrl" target="_blank" rel="noopener" class="contact-map-link">

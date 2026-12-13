@@ -19,6 +19,14 @@
                 @Html.AntiForgeryToken()
                 <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
 
+                @if (!string.IsNullOrWhiteSpace(ViewBag.SelectedClassName as string))
+                {
+                    <div class="alert alert-info" role="status">
+                        Bạn đang đăng ký tập thử lớp <strong>@ViewBag.SelectedClassName</strong>.
+                        Đội ngũ CLB sẽ gọi lại để xác nhận lịch tập thử phù hợp.
+                    </div>
+                }
+
                 <div class="hp-field" aria-hidden="true">
                     <label for="website">Website</label>
                     <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" value="" />

@@ -52,9 +52,12 @@
                             </div>
                             <p class="mb-3" style="color:#c2cbd6; font-size:0.9rem">
                                 <icon name="map-pin" size="14" /> Sĩ số tối đa: @(schedule.Capacity.HasValue ? schedule.Capacity + " học viên" : "Không giới hạn")
+                                · Đã xếp lớp: <strong style="color:#fff">@(ViewBag.EnrolledCounts is Dictionary<int, int> ec ? ec.GetValueOrDefault(schedule.Id) : 0) võ sinh</strong>
+                                @if (!string.IsNullOrWhiteSpace(schedule.Discipline)) { <span>· @schedule.Discipline</span> }
+                                @if (!string.IsNullOrWhiteSpace(schedule.ClassCode)) { <span>· @schedule.ClassCode</span> }
                             </p>
                             <a href="/coach/class-detail/@schedule.Id" class="btn btn-primary w-100">
-                                <icon name="users" size="16" /> Xem danh sách học viên đặt chỗ
+                                <icon name="users" size="16" /> Xem danh sách võ sinh của lớp
                             </a>
                         </div>
                     </div>

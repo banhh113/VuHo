@@ -1,0 +1,25 @@
+@model CLBVo.ViewModels.AdminClasses.ClassInputViewModel
+@{ ViewData["Title"] = "Tạo lớp học mới"; Layout = "_AdminLayout"; }
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="plus" size="26" /> Tạo lớp học mới</h1>
+            <p>Đặt tên, mã lớp, bộ môn, lịch tập và phân công HLV phụ trách.</p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Index" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Danh sách lớp</a>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post" class="vh-panel">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <partial name="_Form" />
+        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+            <button type="submit" class="vh-btn vh-btn-gold"><icon name="check" size="18" /> Tạo lớp học</button>
+            <a asp-action="Index" class="vh-btn vh-btn-ghost">Huỷ bỏ</a>
+        </div>
+    </form>
+</div>

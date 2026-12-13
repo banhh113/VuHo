@@ -26,17 +26,28 @@ console.log('%cCLB Vũ Hổ loaded', 'color:#e63946;font-size:14px;font-weight:b
     const menu = document.getElementById('mobileMenu');
     if (!toggle || !menu) return;
 
+    const setMenu = (open) => {
+        toggle.classList.toggle('active', open);
+        menu.classList.toggle('open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.classList.toggle('menu-open', open);
+    };
+
     toggle.addEventListener('click', () => {
-        toggle.classList.toggle('active');
-        menu.classList.toggle('open');
+        setMenu(!menu.classList.contains('open'));
     });
 
-    // Đóng khi click link
+    // Đóng menu khi bấm 1 mục (điều hướng/scroll do handler #6 xử lý tiếp)
     menu.querySelectorAll('a').forEach(a => {
-        a.addEventListener('click', () => {
-            toggle.classList.remove('active');
-            menu.classList.remove('open');
-        });
+        a.addEventListener('click', () => setMenu(false));
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && menu.classList.contains('open')) setMenu(false);
+    });
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 991 && menu.classList.contains('open')) setMenu(false);
     });
 })();
 

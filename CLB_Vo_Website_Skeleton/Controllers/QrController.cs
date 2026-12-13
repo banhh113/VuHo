@@ -184,10 +184,17 @@ public class QrController : Controller
             if (activeSub.RemainingSessions == 0)
                 activeSub.Status = SubscriptionStatus.Expired;
 
+            // Gắn lớp võ sinh đang thuộc (chỉ thống kê theo lớp) — không đổi quy tắc trừ buổi/gói.
+            var enrolledClassId = await _db.ClassEnrollments.AsNoTracking()
+                .Where(e => e.MemberId == member.Id && e.Status == "Active")
+                .Select(e => (int?)e.ClassId)
+                .FirstOrDefaultAsync();
+
             _db.AttendanceRecords.Add(new AttendanceRecord
             {
                 MemberId = member.Id,
                 MemberSubscriptionId = activeSub.Id,
+                ClassId = enrolledClassId,
                 CheckInTime = TimeHelper.NowVN(),
                 Note = $"Điểm danh QR. Gói: {activeSub.Package?.Name}"
             });

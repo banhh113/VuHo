@@ -1,0 +1,26 @@
+@model CLBVo.ViewModels.AdminClasses.ClassInputViewModel
+@{ ViewData["Title"] = "Chỉnh sửa lớp học"; Layout = "_AdminLayout"; }
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="edit" size="26" /> Chỉnh sửa lớp học</h1>
+            <p>Cập nhật thông tin lớp @(Model.ClassCode != null ? "(" + Model.ClassCode + ")" : ""). Võ sinh đã xếp lớp không bị ảnh hưởng.</p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Details" asp-route-id="@Model.Id" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Về chi tiết lớp</a>
+        </div>
+    </div>
+
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="vh-panel">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <partial name="_Form" />
+        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+            <button type="submit" class="vh-btn vh-btn-gold"><icon name="check" size="18" /> Lưu thay đổi</button>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="vh-btn vh-btn-ghost">Huỷ bỏ</a>
+        </div>
+    </form>
+</div>

@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
     <link rel="icon" type="image/png" href="~/images/logo.png" />
     <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="admin-body">
     @await Html.PartialAsync("_EnvironmentBanner")
@@ -127,7 +128,6 @@
     </a>
 }
 
-
             @if (CanAccess("registrations"))
             {
                 <a asp-controller="AdminRegistrations" asp-action="Index" class="admin-nav-item admin-nav-notification-link" data-tooltip="Đăng ký tập">
@@ -162,7 +162,7 @@
                 </details>
             }
 
-            @if (CanAccess("training-management") || CanAccess("coach-schedule"))
+            @if (CanAccess("training-management") || CanAccess("coach-schedule") || CanAccess("class-management"))
             {
                 <!-- NHÓM 2: ĐÀO TẠO & CLB -->
                 <details class="admin-nav-group">
@@ -193,6 +193,11 @@
                         @if (CanAccess("coach-schedule"))
                         {
                             <a asp-controller="Coach" asp-action="Index" class="admin-nav-item">Lịch dạy của HLV</a>
+                        }
+                        @if (CanAccess("class-management"))
+                        {
+                            <a asp-controller="AdminClasses" asp-action="Dashboard" class="admin-nav-item">Tổng quan lớp học</a>
+                            <a asp-controller="AdminClasses" asp-action="Index" class="admin-nav-item">Quản lý lớp & xếp võ sinh</a>
                         }
                     </div>
                 </details>
@@ -241,8 +246,6 @@
                     </div>
                 </details>
             }
-
-            
 
             @if (currentUserIsAdmin || CanAccess("club-settings"))
             {

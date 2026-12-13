@@ -38,13 +38,35 @@ public class RegistrationController : Controller
     private const string CaptchaTimeKey = "RegCaptchaTime";
 
     [HttpGet("")]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int? classId = null)
     {
         ViewBag.TimeSlots = await _db.TimeSlots
             .Where(t => t.IsActive)
             .OrderBy(t => t.SortOrder)
             .ThenBy(t => t.Id)
             .ToListAsync();
+
+        // Từ trang chủ: ?classId=... — chỉ preselect khi lớp còn hoạt động và
+        // chưa đầy; classId không hợp lệ thì bỏ qua lặng lẽ, không đổi luồng đăng ký.
+        if (classId.HasValue && classId.Value > 0)
+        {
+            var cls = await _db.ClassSchedules.AsNoTracking()
+                .Where(c => c.Id == classId.Value && c.IsActive && c.Status == "Active")
+                .Select(c => new
+                {
+                    c.Name,
+                    c.ClassCode,
+                    Enrolled = c.Enrollments.Count(e => e.Status == "Active"),
+                    c.Capacity
+                })
+                .FirstOrDefaultAsync();
+            if (cls != null && (!cls.Capacity.HasValue || cls.Enrolled < cls.Capacity.Value))
+            {
+                ViewBag.SelectedClassName = string.IsNullOrWhiteSpace(cls.ClassCode)
+                    ? cls.Name
+                    : $"{cls.ClassCode} — {cls.Name}";
+            }
+        }
 
         GenerateCaptcha();
         return View(new RegistrationInputModel());

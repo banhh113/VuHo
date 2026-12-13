@@ -96,10 +96,10 @@
         </form>
     </div>
 
-    <!-- Cột phải: thành tích CLB -->
+    <!-- Cột phải: thành tích / huy chương -->
     <div class="admin-panel">
         <div class="panel-header">
-            <h2><icon name="award" size="20" /> Thành tích CLB (@Model.Results.Count)</h2>
+            <h2><icon name="award" size="20" /> Thành tích &amp; huy chương (@Model.Results.Count)</h2>
         </div>
 
         @if (Model.Results.Any())
@@ -114,6 +114,16 @@
                         <div class="@medalCss" style="display:flex"><icon name="@medalIconName" size="22" /></div>
                         <div style="flex:1;min-width:0">
                             <div class="list-title">@MedalHelper.DisplayText(r.Medal)</div>
+                            @if (!string.IsNullOrWhiteSpace(r.MemberName) && r.MemberName != "CLB Vũ Hổ")
+                            {
+                                <div class="list-meta">
+                                    @r.MemberName
+                                    @if (r.MemberId == null)
+                                    {
+                                        <span style="color:#9aa3ad">(chưa có tài khoản)</span>
+                                    }
+                                </div>
+                            }
                             @if (!string.IsNullOrEmpty(r.Category))
                             {
                                 <div class="list-meta">@r.Category</div>
@@ -144,7 +154,7 @@
         <hr style="border-color:rgba(255,255,255,0.1);margin:20px 0" />
 
         <h3 style="font-size:.9rem;color:#f5c518;margin-bottom:12px">
-            Thêm thành tích cho CLB
+            Thêm huy chương / thành tích
         </h3>
         <form asp-action="AddResult" asp-route-tournamentId="@Model.Id" method="post" autocomplete="off">
             @Html.AntiForgeryToken()
@@ -153,20 +163,55 @@
                 <label for="medal">Huy chương / Thành tích *</label>
                 <select id="medal" name="medal" required>
                     <option value="">-- Chọn --</option>
-                    <option value="Giải nhất toàn đoàn">Giải nhất toàn đoàn</option>
-                    <option value="Giải nhì toàn đoàn">Giải nhì toàn đoàn</option>
-                    <option value="Giải ba toàn đoàn">Giải ba toàn đoàn</option>
-                    <option value="Huy chương vàng tập thể">Huy chương vàng tập thể</option>
-                    <option value="Huy chương bạc tập thể">Huy chương bạc tập thể</option>
-                    <option value="Huy chương đồng tập thể">Huy chương đồng tập thể</option>
-                    <option value="Giải khuyến khích">Giải khuyến khích</option>
+                    <optgroup label="VĐV cá nhân">
+                        <option value="Huy chương vàng">Huy chương vàng</option>
+                        <option value="Huy chương bạc">Huy chương bạc</option>
+                        <option value="Huy chương đồng">Huy chương đồng</option>
+                        <option value="Giải nhất cá nhân">Giải nhất cá nhân</option>
+                        <option value="Giải nhì cá nhân">Giải nhì cá nhân</option>
+                        <option value="Giải ba cá nhân">Giải ba cá nhân</option>
+                    </optgroup>
+                    <optgroup label="Thành tích CLB">
+                        <option value="Giải nhất toàn đoàn">Giải nhất toàn đoàn</option>
+                        <option value="Giải nhì toàn đoàn">Giải nhì toàn đoàn</option>
+                        <option value="Giải ba toàn đoàn">Giải ba toàn đoàn</option>
+                        <option value="Huy chương vàng tập thể">Huy chương vàng tập thể</option>
+                        <option value="Huy chương bạc tập thể">Huy chương bạc tập thể</option>
+                        <option value="Huy chương đồng tập thể">Huy chương đồng tập thể</option>
+                        <option value="Giải khuyến khích">Giải khuyến khích</option>
+                    </optgroup>
                 </select>
+            </div>
+
+            <div class="form-group">
+                <label for="athleteSelect">VĐV có tài khoản</label>
+                <select id="athleteSelect" name="memberId">
+                    <option value="">-- Không chọn (nhập tay hoặc thành tích CLB) --</option>
+                    @if (ViewBag.Members is IEnumerable<CLBVo.Models.Member> members)
+                    {
+                        @foreach (var m in members)
+                        {
+                            <option value="@m.Id">@m.FullName@(string.IsNullOrWhiteSpace(m.Role) ? "" : $" - {m.Role}")</option>
+                        }
+                    }
+                </select>
+                <div class="hint">Đã chọn VĐV ở đây thì bỏ trống ô tên bên dưới.</div>
+            </div>
+
+            <div class="form-group">
+                <label for="memberName">Tên VĐV không có tài khoản</label>
+                <input id="memberName" type="text" name="memberName" maxlength="150"
+                       placeholder="VD: Nguyễn Văn A (chưa có tài khoản)" />
+                <div class="hint">
+                    Nhập khi VĐV chưa có tài khoản thành viên. Để trống cả VĐV đã chọn lẫn
+                    ô này thì thành tích tính là <strong>chung của CLB</strong>.
+                </div>
             </div>
 
             <div class="form-group">
                 <label for="category">Hạng cân / Nội dung thi</label>
                 <input id="category" type="text" name="category" maxlength="100"
-                       placeholder="VD: Đối kháng nam, Quyền thuật..." />
+                       placeholder="VD: Đối kháng nam -58kg, Quyền thuật..." />
             </div>
 
             <div class="form-group">
@@ -175,17 +220,17 @@
                           placeholder="VD: Đội tuyển 10 VĐV, do HLV Trần Quang Vinh dẫn dắt..."></textarea>
             </div>
 
-            <button type="submit" class="btn">+ Thêm thành tích CLB</button>
+            <button type="submit" class="btn">+ Thêm huy chương</button>
         </form>
 
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);
                     font-size:.85rem;color:#c2cbd6;line-height:1.6">
             <icon name="lightbulb" size="16" /> <strong style="color:#f5c518">Lưu ý:</strong>
-            Đây là thành tích <strong>chung của CLB</strong> (giải toàn đoàn, giải tập thể).
-            Để thêm thành tích <strong>cá nhân</strong> cho VĐV, vào
+            VĐV <strong>không có tài khoản</strong> vẫn hiện tên + huy chương ở trang giải đấu,
+            chỉ không có link sang trang cá nhân. Khi người đó có tài khoản, vào
             <a asp-controller="AdminMembers" asp-action="Index"
                style="color:#f5c518;text-decoration:underline">Quản lý thành viên</a>
-            <icon name="arrow-right" size="16" /> bấm <strong>Sửa</strong> <icon name="arrow-right" size="16" /> thêm thành tích ở cột phải.
+            <icon name="arrow-right" size="16" /> bấm <strong>Sửa</strong> để quản lý thành tích cá nhân của họ.
         </div>
     </div>
 </div>

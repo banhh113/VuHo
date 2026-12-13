@@ -1,0 +1,113 @@
+@model PagedList<CLBVo.ViewModels.AdminClasses.ClassListItemViewModel>
+@{
+    ViewData["Title"] = "Quản lý lớp học";
+    Layout = "_AdminLayout";
+    ViewBag.Page = Model.Page; ViewBag.TotalPages = Model.TotalPages; ViewBag.TotalCount = Model.TotalCount;
+}
+@section Styles { <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" /> }
+
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="graduation-cap" size="26" /> Quản lý lớp học</h1>
+            <p>Tạo lớp, phân công HLV và xếp võ sinh vào lớp theo phong cách Vũ Hổ Premium.</p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Dashboard" class="vh-btn vh-btn-ghost"><icon name="chart-line" size="18" /> Tổng quan</a>
+            <a asp-action="Create" class="vh-btn vh-btn-gold"><icon name="plus" size="18" /> Tạo lớp mới</a>
+        </div>
+    </div>
+
+    @if (TempData["ClassSuccess"] != null) { <div class="vh-alert" role="status">@TempData["ClassSuccess"]</div> }
+    @if (TempData["ClassError"] != null) { <div class="vh-alert vh-alert-error" role="alert">@TempData["ClassError"]</div> }
+
+    <form method="get" class="vh-panel" style="padding:16px">
+        <div class="vh-filters">
+            <div class="vh-field">
+                <label for="search">Tìm theo tên / mã lớp</label>
+                <input id="search" name="search" class="vh-input" value="@ViewBag.Search" placeholder="VD: Boxing hoặc VH-BOX-01" />
+            </div>
+            <div class="vh-field">
+                <label for="status">Trạng thái</label>
+                <select id="status" name="status" class="vh-select" asp-items="(List<SelectListItem>)ViewBag.StatusOptions"></select>
+            </div>
+            <div class="vh-field">
+                <label for="discipline">Bộ môn</label>
+                <select id="discipline" name="discipline" class="vh-select" asp-items="(List<SelectListItem>)ViewBag.DisciplineOptions">
+                    <option value="">Tất cả bộ môn</option>
+                </select>
+            </div>
+            <div class="vh-field">
+                <label for="sort">Sắp xếp</label>
+                <select id="sort" name="sort" class="vh-select">
+                    <option value="name" selected="@(ViewBag.Sort == "name")">Tên lớp A–Z</option>
+                    <option value="newest" selected="@(ViewBag.Sort == "newest")">Mới tạo nhất</option>
+                    <option value="capacity" selected="@(ViewBag.Sort == "capacity")">Lớp đông võ sinh nhất</option>
+                </select>
+            </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+            <button type="submit" class="vh-btn vh-btn-gold vh-btn-sm"><icon name="filter" size="16" /> Lọc kết quả</button>
+            <a asp-action="Index" class="vh-btn vh-btn-ghost vh-btn-sm">Xoá bộ lọc</a>
+        </div>
+    </form>
+
+    @if (!Model.Any())
+    {
+        <div class="vh-panel vh-empty">
+            <icon name="graduation-cap" size="48" />
+            <h2 class="h5 mt-3" style="color:#fff">Chưa có lớp học nào khớp bộ lọc</h2>
+            <p>Hãy tạo lớp đầu tiên cho CLB hoặc xoá bộ lọc để xem tất cả.</p>
+            <a asp-action="Create" class="vh-btn vh-btn-gold mt-2"><icon name="plus" size="18" /> Tạo lớp mới</a>
+        </div>
+    }
+    else
+    {
+        <div class="vh-cards">
+            @foreach (var c in Model)
+            {
+                var badge = c.Status == "Suspended" ? "vh-badge-suspended" : c.Status == "Ended" ? "vh-badge-ended" : "vh-badge-active";
+                <article class="vh-card">
+                    <div class="vh-card-top">
+                        <span class="vh-disc-icon" aria-hidden="true"><icon name="award" size="24" /></span>
+                        <div style="min-width:0">
+                            <h3>@c.Name</h3>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+                                @if (!string.IsNullOrWhiteSpace(c.ClassCode)) { <span class="vh-code">@c.ClassCode</span> }
+                                @if (!string.IsNullOrWhiteSpace(c.Discipline)) { <span class="vh-pill">@c.Discipline</span> }
+                            </div>
+                        </div>
+                        <span class="vh-badge @badge" style="margin-left:auto;flex-shrink:0">@c.StatusLabel</span>
+                    </div>
+
+                    <div class="vh-meta">
+                        <span><icon name="avatar" size="15" /> HLV: <strong style="color:#fff">@(string.IsNullOrWhiteSpace(c.CoachName) ? "Chưa phân công" : c.CoachName)</strong></span>
+                        <span><icon name="calendar" size="15" /> @c.ScheduleLabel</span>
+                        @if (!string.IsNullOrWhiteSpace(c.LocationName)) { <span><icon name="map-pin" size="15" /> @c.LocationName</span> }
+                        <span><icon name="list" size="15" /> Sĩ số: <strong style="color:#fff">@c.CapacityLabel</strong>
+                            @if (c.Capacity.HasValue) { <span class="text-muted">— còn @c.SeatsLeft chỗ trống</span> }
+                        </span>
+                    </div>
+
+                    <div>
+                        <div class="vh-progress" role="progressbar" aria-valuenow="@c.FillPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Tỷ lệ lấp đầy lớp @c.Name">
+                            <i class="@(c.IsFull ? "full" : "")" style="width:@(c.FillPercent)%"></i>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;margin-top:6px">
+                            <span class="text-muted small">@c.FillPercent% sĩ số</span>
+                            @if (c.IsFull) { <span class="vh-badge vh-badge-full">Đã đầy</span> }
+                            else if (c.Status == "Active") { <span class="vh-pill vh-pill-ok">Còn chỗ</span> }
+                        </div>
+                    </div>
+
+                    <div class="vh-card-actions">
+                        <a asp-action="Details" asp-route-id="@c.Id" class="vh-btn vh-btn-gold vh-btn-sm"><icon name="eye" size="16" /> Chi tiết</a>
+                        <a asp-action="Edit" asp-route-id="@c.Id" class="vh-btn vh-btn-ghost vh-btn-sm"><icon name="edit" size="16" /> Sửa</a>
+                        <a asp-action="Assign" asp-route-id="@c.Id" class="vh-btn vh-btn-ghost vh-btn-sm"><icon name="plus" size="16" /> Xếp lớp</a>
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pagination" />
+    }
+</div>

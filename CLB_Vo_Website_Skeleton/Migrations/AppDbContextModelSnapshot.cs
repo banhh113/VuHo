@@ -47,7 +47,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Achievements");
+                    b.ToTable("Achievements", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.AiChatMessage", b =>
@@ -81,7 +81,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("ConversationId", "CreatedAt");
 
-                    b.ToTable("AiChatMessages");
+                    b.ToTable("AiChatMessages", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.AiConversation", b =>
@@ -149,7 +149,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("Mode", "UpdatedAt");
 
-                    b.ToTable("AiConversations");
+                    b.ToTable("AiConversations", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.AiFaq", b =>
@@ -203,7 +203,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("IsActive", "Priority");
 
-                    b.ToTable("AiFaqs");
+                    b.ToTable("AiFaqs", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.AttendanceQrState", b =>
@@ -219,7 +219,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AttendanceQrStates");
+                    b.ToTable("AttendanceQrStates", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.AttendanceRecord", b =>
@@ -236,6 +236,9 @@ namespace CLBVo.Migrations
                     b.Property<DateTime>("CheckInTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("int");
+
                     b.Property<int>("MemberId")
                         .HasColumnType("int");
 
@@ -249,11 +252,13 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("BookingId");
 
+                    b.HasIndex("ClassId");
+
                     b.HasIndex("MemberId");
 
                     b.HasIndex("MemberSubscriptionId");
 
-                    b.ToTable("AttendanceRecords");
+                    b.ToTable("AttendanceRecords", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.AuditLog", b =>
@@ -301,7 +306,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("CreatedAt");
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("AuditLogs", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.BankAccount", b =>
@@ -348,7 +353,7 @@ namespace CLBVo.Migrations
                         .IsUnique()
                         .HasFilter("[IsActive] = 1");
 
-                    b.ToTable("BankAccounts");
+                    b.ToTable("BankAccounts", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClassBooking", b =>
@@ -380,7 +385,92 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("ScheduleId");
 
-                    b.ToTable("ClassBookings");
+                    b.ToTable("ClassBookings", (string)null);
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassEnrollment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EnrolledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EnrolledBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassId");
+
+                    b.HasIndex("MemberId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.HasIndex("ClassId", "MemberId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.ToTable("ClassEnrollments", (string)null);
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassEnrollmentHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("FromClassId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PerformedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ToClassId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("FromClassId");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("ToClassId");
+
+                    b.ToTable("ClassEnrollmentHistories", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClassSchedule", b =>
@@ -394,13 +484,28 @@ namespace CLBVo.Migrations
                     b.Property<int?>("Capacity")
                         .HasColumnType("int");
 
+                    b.Property<string>("ClassCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("ClubLocationId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CoachName")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("CoachUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<int>("DayOfWeek")
                         .HasColumnType("int");
+
+                    b.Property<string>("Discipline")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<TimeSpan>("EndTime")
                         .HasColumnType("time");
@@ -416,9 +521,20 @@ namespace CLBVo.Migrations
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("time");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.HasKey("Id");
 
-                    b.ToTable("ClassSchedules");
+                    b.HasIndex("ClassCode")
+                        .IsUnique()
+                        .HasFilter("[ClassCode] IS NOT NULL");
+
+                    b.HasIndex("ClubLocationId");
+
+                    b.ToTable("ClassSchedules", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClubEvent", b =>
@@ -449,7 +565,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Events");
+                    b.ToTable("Events", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClubInfo", b =>
@@ -489,7 +605,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ClubInfos");
+                    b.ToTable("ClubInfos", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClubLocation", b =>
@@ -519,7 +635,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ClubLocations");
+                    b.ToTable("ClubLocations", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ConsentRecord", b =>
@@ -571,7 +687,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("MemberId", "ConsentType", "PolicyVersion");
 
-                    b.ToTable("ConsentRecords");
+                    b.ToTable("ConsentRecords", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.DiscountCode", b =>
@@ -634,7 +750,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("IsActive", "StartsAt", "EndsAt");
 
-                    b.ToTable("DiscountCodes");
+                    b.ToTable("DiscountCodes", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.DiscountRedemption", b =>
@@ -688,7 +804,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("DiscountCodeId", "MemberId", "ReversedAt");
 
-                    b.ToTable("DiscountRedemptions");
+                    b.ToTable("DiscountRedemptions", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Feedback", b =>
@@ -734,7 +850,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("ScheduleId");
 
-                    b.ToTable("Feedbacks");
+                    b.ToTable("Feedbacks", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.FinancialEntry", b =>
@@ -814,7 +930,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("Status", "Type", "OccurredAt");
 
-                    b.ToTable("FinancialEntries");
+                    b.ToTable("FinancialEntries", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.GalleryImage", b =>
@@ -838,7 +954,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("GalleryImages");
+                    b.ToTable("GalleryImages", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.InventoryMovement", b =>
@@ -904,7 +1020,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("ProductId", "CreatedAt");
 
-                    b.ToTable("InventoryMovements");
+                    b.ToTable("InventoryMovements", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Member", b =>
@@ -991,7 +1107,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Members");
+                    b.ToTable("Members", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.MemberSubscription", b =>
@@ -1035,7 +1151,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("PackageId");
 
-                    b.ToTable("MemberSubscriptions");
+                    b.ToTable("MemberSubscriptions", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Notification", b =>
@@ -1071,7 +1187,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Notifications");
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Order", b =>
@@ -1129,7 +1245,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("MemberId");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.OrderItem", b =>
@@ -1163,7 +1279,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("ProductId");
 
-                    b.ToTable("OrderItems");
+                    b.ToTable("OrderItems", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.PackagePayment", b =>
@@ -1272,7 +1388,7 @@ namespace CLBVo.Migrations
                     b.HasIndex("ReferenceCode")
                         .IsUnique();
 
-                    b.ToTable("PackagePayments");
+                    b.ToTable("PackagePayments", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.PauseRequest", b =>
@@ -1326,7 +1442,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("MemberSubscriptionId");
 
-                    b.ToTable("PauseRequests");
+                    b.ToTable("PauseRequests", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Post", b =>
@@ -1353,7 +1469,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Posts");
+                    b.ToTable("Posts", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Product", b =>
@@ -1412,7 +1528,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.ToTable("Products");
+                    b.ToTable("Products", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ProductCategory", b =>
@@ -1436,7 +1552,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ProductCategories");
+                    b.ToTable("ProductCategories", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.ProgressNote", b =>
@@ -1470,7 +1586,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("MemberId");
 
-                    b.ToTable("ProgressNotes");
+                    b.ToTable("ProgressNotes", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Registration", b =>
@@ -1555,7 +1671,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Registrations");
+                    b.ToTable("Registrations", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.RolePermission", b =>
@@ -1573,7 +1689,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("RoleName", "PermissionKey");
 
-                    b.ToTable("RolePermissions");
+                    b.ToTable("RolePermissions", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.SocialLink", b =>
@@ -1606,7 +1722,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SocialLinks");
+                    b.ToTable("SocialLinks", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.SubscriptionTransferRequest", b =>
@@ -1675,7 +1791,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("SubscriptionId", "Status");
 
-                    b.ToTable("SubscriptionTransferRequests");
+                    b.ToTable("SubscriptionTransferRequests", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.TimeSlot", b =>
@@ -1698,7 +1814,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("TimeSlots");
+                    b.ToTable("TimeSlots", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.Tournament", b =>
@@ -1740,7 +1856,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Tournaments");
+                    b.ToTable("Tournaments", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.TournamentResult", b =>
@@ -1785,7 +1901,7 @@ namespace CLBVo.Migrations
 
                     b.HasIndex("TournamentId");
 
-                    b.ToTable("TournamentResults");
+                    b.ToTable("TournamentResults", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.TrainingPackage", b =>
@@ -1828,7 +1944,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("TrainingPackages");
+                    b.ToTable("TrainingPackages", (string)null);
                 });
 
             modelBuilder.Entity("CLBVo.Models.UserActivity", b =>
@@ -1845,7 +1961,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("UserActivities");
+                    b.ToTable("UserActivities", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -1864,7 +1980,7 @@ namespace CLBVo.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataProtectionKeys");
+                    b.ToTable("DataProtectionKeys", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -2082,6 +2198,11 @@ namespace CLBVo.Migrations
                         .WithMany()
                         .HasForeignKey("BookingId");
 
+                    b.HasOne("CLBVo.Models.ClassSchedule", "ClassSchedule")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("CLBVo.Models.Member", "Member")
                         .WithMany()
                         .HasForeignKey("MemberId")
@@ -2094,6 +2215,8 @@ namespace CLBVo.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Booking");
+
+                    b.Navigation("ClassSchedule");
 
                     b.Navigation("Member");
 
@@ -2117,6 +2240,60 @@ namespace CLBVo.Migrations
                     b.Navigation("Member");
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassEnrollment", b =>
+                {
+                    b.HasOne("CLBVo.Models.ClassSchedule", "ClassSchedule")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CLBVo.Models.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClassSchedule");
+
+                    b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassEnrollmentHistory", b =>
+                {
+                    b.HasOne("CLBVo.Models.ClassSchedule", "FromClass")
+                        .WithMany()
+                        .HasForeignKey("FromClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CLBVo.Models.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CLBVo.Models.ClassSchedule", "ToClass")
+                        .WithMany()
+                        .HasForeignKey("ToClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("FromClass");
+
+                    b.Navigation("Member");
+
+                    b.Navigation("ToClass");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassSchedule", b =>
+                {
+                    b.HasOne("CLBVo.Models.ClubLocation", "ClubLocation")
+                        .WithMany()
+                        .HasForeignKey("ClubLocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ClubLocation");
                 });
 
             modelBuilder.Entity("CLBVo.Models.ConsentRecord", b =>
@@ -2403,6 +2580,11 @@ namespace CLBVo.Migrations
             modelBuilder.Entity("CLBVo.Models.AiConversation", b =>
                 {
                     b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassSchedule", b =>
+                {
+                    b.Navigation("Enrollments");
                 });
 
             modelBuilder.Entity("CLBVo.Models.DiscountCode", b =>

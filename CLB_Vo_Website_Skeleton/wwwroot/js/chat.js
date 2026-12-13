@@ -102,11 +102,27 @@ document.addEventListener('DOMContentLoaded', function() {
         finally { syncBusy = false; }
     }
 
+    // Mobile: khóa cuộn nền + giữ ô nhập nổi trên bàn phím (desktop không đổi)
+    const isMobileChat = () => window.matchMedia('(max-width: 768px)').matches;
+    function applyKeyboardLift() {
+        if (!isMobileChat()) { win.style.setProperty('--ai-chat-bottom', '0px'); return; }
+        const vv = window.visualViewport;
+        const lift = vv ? Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0)) : 0;
+        win.style.setProperty('--ai-chat-bottom', lift + 'px');
+        messages.scrollTop = messages.scrollHeight;
+    }
+
     function setOpen(open) {
         win.style.display = open ? 'flex' : 'none';
-        if (open) { setUnreadDot(false); loadDbHistory().then(syncNewMessages); }
+        document.body.classList.toggle('chat-open', open && isMobileChat());
+        if (open) { setUnreadDot(false); loadDbHistory().then(syncNewMessages); requestAnimationFrame(applyKeyboardLift); }
+        else { win.style.setProperty('--ai-chat-bottom', '0px'); }
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) input.focus(); else toggle.focus();
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', applyKeyboardLift);
+        window.visualViewport.addEventListener('scroll', applyKeyboardLift);
     }
     toggle.addEventListener('click', () => setOpen(win.style.display === 'none'));
     close.addEventListener('click', () => setOpen(false));
