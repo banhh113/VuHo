@@ -1,0 +1,79 @@
+@{
+    ViewData["Title"] = "Chọn gói tập";
+    ViewData["Robots"] = "noindex, nofollow";
+    var packages = ViewBag.Packages as List<CLBVo.Models.TrainingPackage> ?? new();
+    var current = ViewBag.ActiveSubscription as CLBVo.Models.MemberSubscription;
+}
+
+<div class="portal-wrap">
+    <div class="portal-header">
+        <div>
+            <h1>Chọn gói tập</h1>
+            <p>Gia hạn hoặc mua gói tập mới — thanh toán nhanh bằng mã QR.</p>
+        </div>
+        <a href="/portal" class="btn btn-secondary portal-back"><icon name="arrow-left" size="16" /> Trang cá nhân</a>
+    </div>
+
+    @if (TempData["Error"] != null) { <div class="portal-alert portal-alert-error">@TempData["Error"]</div> }
+    @if (TempData["Success"] != null) { <div class="portal-alert">@TempData["Success"]</div> }
+
+    @if (current != null)
+    {
+        <div class="portal-alert">
+            Gói đang dùng: <strong>@current.Package?.Name</strong> — còn
+            <strong>@current.RemainingSessions/@current.TotalSessions buổi</strong>, hạn đến
+            <strong>@current.EndDate.ToString("dd/MM/yyyy")</strong>.
+            Mua thêm một gói bên dưới để gia hạn thêm buổi và thời gian tập.
+        </div>
+    }
+
+    @if (packages.Count == 0)
+    {
+        <div class="portal-section" style="text-align:center;color:var(--gray)">
+            Hiện CLB chưa mở bán gói tập nào. Vui lòng liên hệ lễ tân để được tư vấn.
+        </div>
+    }
+    else
+    {
+        <div class="portal-classes">
+            @foreach (var pkg in packages)
+            {
+                var isCurrent = current != null && pkg.Id == current.PackageId;
+                <article class="portal-class portal-package">
+                    <div class="portal-package-head">
+                        <h3>@pkg.Name</h3>
+                        @if (isCurrent)
+                        {
+                            <span class="portal-badge portal-badge-ok">Đang dùng</span>
+                        }
+                    </div>
+                    <p class="portal-package-price">@pkg.PricePerMonth.ToString("N0") đ<span>/tháng</span></p>
+                    <ul class="info-list portal-package-meta">
+                        @if (!string.IsNullOrWhiteSpace(pkg.SessionsPerWeek)) { <li>@pkg.SessionsPerWeek</li> }
+                        @if (!string.IsNullOrWhiteSpace(pkg.Benefits))
+                        {
+                            foreach (var benefit in pkg.Benefits.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            {
+                                <li>@benefit.Trim()</li>
+                            }
+                        }
+                        @if (!string.IsNullOrWhiteSpace(pkg.Bonus3Months)) { <li>@pkg.Bonus3Months</li> }
+                        @if (!string.IsNullOrWhiteSpace(pkg.Bonus6Months)) { <li>@pkg.Bonus6Months</li> }
+                        @if (!string.IsNullOrWhiteSpace(pkg.Bonus12Months)) { <li>@pkg.Bonus12Months</li> }
+                    </ul>
+                    <form asp-controller="Payment" asp-action="StartPackagePayment" asp-route-packageId="@pkg.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center">
+                            @(isCurrent ? "Gia hạn gói này" : "Thanh toán QR")
+                        </button>
+                    </form>
+                </article>
+            }
+        </div>
+    }
+
+    <p style="color:var(--gray);margin-top:16px">
+        Sau khi bấm thanh toán, hệ thống sẽ cấp mã QR chuyển khoản. Bạn chuyển khoản xong nhớ bấm
+        xác nhận trong trang thanh toán, CLB sẽ kiểm tra và kích hoạt gói cho bạn.
+    </p>
+</div>

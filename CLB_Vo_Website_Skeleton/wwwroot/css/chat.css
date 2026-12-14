@@ -17,6 +17,20 @@
     
 .ai-chat-close { background: none; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; padding: 4px; border-radius: 6px; }
 .ai-chat-close:hover { background: rgba(255,255,255,0.15); }
+/* Nút "Quay lại AI" trên header: pill mờ‑trắng trên nền đỏ, cùng hệ với nút đóng X.
+   Hàng gợi ý bị ẩn khi đang chat với nhân viên nên nút này phải nằm trên header;
+   đặt style riêng cho header để không bị lạc quẻ như nút gợi ý đưa lên. */
+.ai-chat-header-actions { display: flex; align-items: center; gap: 8px; }
+.ai-chat-back {
+    background: rgba(255,255,255,0.18); color: #fff;
+    border: 1px solid rgba(255,255,255,0.45); border-radius: 999px;
+    padding: 5px 12px; font-size: 0.78rem; font-weight: 600; line-height: 1.2;
+    cursor: pointer; white-space: nowrap;
+    transition: background var(--dur-fast, 150ms) var(--ease-out, ease);
+}
+.ai-chat-back:hover { background: rgba(255,255,255,0.32); }
+.ai-chat-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ai-chat-back[hidden] { display: none; }
 
 .ai-chat-suggest { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: #111; }
 .ai-chat-suggest button { background: #222; color: #ddd; border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; font-size: 0.78rem; cursor: pointer; }
@@ -58,6 +72,8 @@
 
   .ai-chat-header { padding: 14px 16px; font-size: 1.05rem; }
   .ai-chat-close { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* Vùng chạm ~44px như nút đóng, vẫn giữ dáng pill gọn trên header */
+  .ai-chat-back { min-height: 44px; padding: 10px 16px; font-size: 0.9rem; }
 
   .ai-chat-messages { padding: 16px 14px; gap: 12px; -webkit-overflow-scrolling: touch; }
   .ai-msg { max-width: 88%; font-size: 1rem; padding: 12px 14px; }

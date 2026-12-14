@@ -64,3 +64,20 @@
 .portal-avatar-preview{width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid var(--gold)}
 .portal-actions-full .btn{width:100%}
 @media(max-width:768px){.portal-actions-full{display:flex;flex-direction:column}.portal-actions-full .btn{width:100%}}
+/* Khối mới: nút thông báo + badge chưa đọc, CTA gia hạn gói, thành tích, trang chọn gói */
+.portal-badge-count{background:var(--red);color:#fff;border-radius:999px;min-width:22px;height:22px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;line-height:1}
+.portal-action:hover .portal-badge-count{background:var(--red)}
+.portal-sub-cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.portal-sub-cta>div{flex:1;min-width:240px}
+.portal-sub-cta-btn{white-space:nowrap}
+.portal-medals{display:flex;flex-wrap:wrap;gap:10px}
+.portal-medal{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:999px;padding:6px 14px 6px 8px;color:#ddd;font-size:.9rem}
+.portal-medal-icon{display:inline-flex}
+.portal-medal-year{color:var(--gray)}
+.portal-medal-cat{color:var(--gray)}
+.medal-other{color:#9ca3af}
+.portal-package-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.portal-package-price{color:var(--gold);font-size:1.4rem;font-weight:800;margin:4px 0}
+.portal-package-price span{font-size:.85rem;color:var(--gray);font-weight:600}
+.portal-package-meta{margin:0 0 14px}
+@media(max-width:768px){.portal-sub-cta{flex-direction:column;align-items:stretch}.portal-sub-cta-btn{justify-content:center}}

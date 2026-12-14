@@ -19,13 +19,15 @@ public class AdminMembersController : Controller
     private readonly CloudinaryService _cloudinary;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IAuditService _auditService;
+    private readonly INotificationService _notifications;
 
-    public AdminMembersController(AppDbContext db, CloudinaryService cloudinary, UserManager<IdentityUser> userManager, IAuditService auditService)
+    public AdminMembersController(AppDbContext db, CloudinaryService cloudinary, UserManager<IdentityUser> userManager, IAuditService auditService, INotificationService notifications)
     {
         _db = db;
         _cloudinary = cloudinary;
         _userManager = userManager;
         _auditService = auditService;
+        _notifications = notifications;
     }
 
     [HttpGet("")]
@@ -94,7 +96,7 @@ public class AdminMembersController : Controller
                 if (result.Succeeded)
                 {
                     userCreated = true;
-                    string roleName = (member.Category == "HLV" || member.Category == "Trợ giảng") ? "Staff" : "Member";
+                    string roleName = (member.Category == "HLV" || member.Category == "Trợ giảng") ? "Coach" : "Member";
                     await _userManager.AddToRoleAsync(newUser, roleName);
 
                     member.UserId = newUser.Id;
@@ -349,11 +351,28 @@ public class AdminMembersController : Controller
         if (member == null || package == null) return NotFound();
         if (months <= 0) months = 1;
 
-        var startDate = TimeHelper.NowVN().Date;
-        var endDate = startDate.AddMonths(months);
+        // AUD-03: số buổi thật từ gói (cột số, hoặc parse chuỗi hiển thị rõ ràng).
+        // Chưa chuẩn hoá được thì chặn — không tự đặt 12 buổi/tháng.
+        var sessionsPerWeek = SubscriptionActivationService.ResolveSessionsPerWeekCount(package);
+        if (sessionsPerWeek == null)
+        {
+            TempData["Error"] = $"Gói “{package.Name}” chưa có số buổi/tuần dạng số rõ ràng. " +
+                "Admin bổ sung ô “Số buổi/tuần (số)” ở trang quản lý gói rồi cấp lại.";
+            return RedirectToAction(nameof(AssignPackage), new { memberId });
+        }
 
-        int totalSessions = months * 12;
-
+        // AUD-07: cảnh báo/chặn chồng gói Active còn hiệu lực để Admin xác nhận gia hạn nối tiếp.
+        // Đọc gói chồng lấn TRONG transaction Serializable để hai lần cấp song song
+        // không cùng đọc trạng thái cũ rồi tạo hai gói nối tiếp chồng nhau.
+        var today = TimeHelper.NowVN().Date;
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
+        var overlapping = await _db.MemberSubscriptions.AsNoTracking()
+            .Where(s => s.MemberId == memberId && s.Status == SubscriptionStatus.Active && s.EndDate >= today)
+            .OrderByDescending(s => s.EndDate)
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+        var startDate = overlapping != null ? overlapping.EndDate.AddDays(1) : today;
+        var endDate = startDate.AddMonths(months).AddDays(-1);
+        var totalSessions = SubscriptionActivationService.ComputeTotalSessions(sessionsPerWeek.Value, months);
         var sub = new MemberSubscription
         {
             MemberId = memberId,
@@ -363,13 +382,33 @@ public class AdminMembersController : Controller
             TotalSessions = totalSessions,
             RemainingSessions = totalSessions,
             PriceAtPurchase = package.PricePerMonth * months,
+            PackageNameAtPurchase = package.Name,
+            BenefitsAtPurchase = package.Benefits,
             Status = SubscriptionStatus.Active
         };
 
         _db.MemberSubscriptions.Add(sub);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+        await _auditService.LogAsync("assign-package", "MemberSubscription", sub.Id.ToString(),
+            $"member={memberId}; package={packageId}; months={months}; sessions={totalSessions}; {(overlapping != null ? "renew-after:" + overlapping.Id : "new")}");
 
-        TempData["Success"] = $"Đã gia hạn gói '{package.Name}' ({months} tháng) cho {member.FullName}.";
+        // AUD-15: thông báo cho võ sinh (best-effort, không làm hỏng cấp gói).
+        if (!string.IsNullOrWhiteSpace(member.UserId))
+        {
+            try
+            {
+                await _notifications.NotifyUserAsync(member.UserId,
+                    "Gói tập đã được cấp/gia hạn",
+                    $"CLB {(overlapping != null ? "đã gia hạn gói" : "đã cấp gói")} “{package.Name}” cho bạn: {totalSessions} buổi, từ {startDate:dd/MM/yyyy} đến {endDate:dd/MM/yyyy}.",
+                    "/portal", HttpContext.RequestAborted);
+            }
+            catch { /* thông báo lỗi không được làm hỏng nghiệp vụ gói */ }
+        }
+
+        TempData["Success"] = overlapping != null
+            ? $"Đã gia hạn gói '{package.Name}' ({months} tháng, {totalSessions} buổi) cho {member.FullName} — nối tiếp từ {startDate:dd/MM/yyyy} (gói cũ còn đến {overlapping.EndDate:dd/MM/yyyy})."
+            : $"Đã cấp gói '{package.Name}' ({months} tháng, {totalSessions} buổi, đến {endDate:dd/MM/yyyy}) cho {member.FullName}.";
         return RedirectToAction(nameof(AssignPackage), new { memberId = memberId });
     }
 
@@ -472,7 +511,17 @@ public class AdminMembersController : Controller
             });
         }
 
-        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        try
+        {
+            await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // AUD-09: gói đã đổi bởi thao tác song song (RowVersion) — tải lại trang.
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Gói tập vừa được thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.";
+            return RedirectToAction(nameof(TransferRequests));
+        }
         await transaction.CommitAsync(HttpContext.RequestAborted);
         await _auditService.LogAsync("ApproveTransfer", "MemberSubscription", request.SubscriptionId.ToString(),
             $"Admin đã chuyển gói từ {request.FromMemberName} sang {request.ToMemberName}.");
@@ -574,6 +623,10 @@ public class AdminMembersController : Controller
         if (req.MemberSubscription != null)
         {
             req.MemberSubscription.EndDate = req.MemberSubscription.EndDate.AddDays(daysToAdd);
+            // Đợt 11/đợt 5 (Paused = đóng băng toàn bộ theo xác nhận chủ dự án):
+            // duyệt bảo lưu chuyển gói sang Paused; NotificationBackgroundService sẽ
+            // tự mở lại Active khi qua kỳ bảo lưu đã duyệt.
+            req.MemberSubscription.Status = SubscriptionStatus.Paused;
         }
 
         req.Status = PauseStatus.Approved;
@@ -582,16 +635,26 @@ public class AdminMembersController : Controller
         req.ReviewedByName = User.Identity?.Name;
         req.ReviewedAt = TimeHelper.NowVN();
 
-        await _db.SaveChangesAsync();
-        if (!string.IsNullOrWhiteSpace(req.Member?.UserId))
-            _db.Notifications.Add(new Notification
-            {
-                UserId = req.Member.UserId,
-                Title = "Yêu cầu bảo lưu đã được duyệt",
-                Body = $"Gói tập được cộng thêm {daysToAdd} ngày bảo lưu.",
-                Url = "/portal"
-            });
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+            if (!string.IsNullOrWhiteSpace(req.Member?.UserId))
+                _db.Notifications.Add(new Notification
+                {
+                    UserId = req.Member.UserId,
+                    Title = "Yêu cầu bảo lưu đã được duyệt",
+                    Body = $"Gói tập được cộng thêm {daysToAdd} ngày bảo lưu.",
+                    Url = "/portal"
+                });
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // AUD-09: gói đã đổi bởi thao tác song song (RowVersion) — tải lại trang.
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Gói tập vừa được thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.";
+            return RedirectToAction(nameof(PauseRequests));
+        }
         await transaction.CommitAsync(HttpContext.RequestAborted);
         await _auditService.LogAsync("ApprovePause", "PauseRequest", req.Id.ToString(),
             $"Admin duyệt bảo lưu gói #{req.MemberSubscriptionId}, cộng {daysToAdd} ngày.");

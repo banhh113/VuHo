@@ -25,6 +25,29 @@ public class NotificationBackgroundService : BackgroundService
                 using (var scope = _serviceProvider.CreateScope())
                 {
                     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                    // Đợt 11/đợt 5: hết kỳ bảo lưu đã duyệt thì mở lại gói Paused -> Active
+                    // (EndDate đã được cộng ngày khi duyệt nên không bị chốt hết hạn nhầm).
+                    var todayForPause = Helpers.TimeHelper.NowVN().Date;
+                    var resumed = await db.PauseRequests
+                        .Where(p => p.Status == PauseStatus.Approved && p.EndDate.Date < todayForPause
+                            && p.MemberSubscription != null
+                            && p.MemberSubscription.Status == SubscriptionStatus.Paused)
+                        .Select(p => p.MemberSubscription!)
+                        .Distinct()
+                        .ToListAsync(stoppingToken);
+                    foreach (var sub in resumed) sub.Status = SubscriptionStatus.Active;
+                    if (resumed.Count > 0)
+                    {
+                        await db.SaveChangesAsync(stoppingToken);
+                        _logger.LogInformation("Đã mở lại {Count} gói sau bảo lưu.", resumed.Count);
+                    }
+
+                    // AUD-02: chốt hết hạn gói trước khi nhắc gia hạn (gói Paused/Cancelled giữ nguyên).
+                    var expireService = scope.ServiceProvider.GetRequiredService<SubscriptionActivationService>();
+                    var expiredCount = await expireService.ExpireOverdueSubscriptionsAsync(null, stoppingToken);
+                    if (expiredCount > 0)
+                        _logger.LogInformation("Đã chốt hết hạn {Count} gói tập.", expiredCount);
+
                     var hubContext = scope.ServiceProvider.GetRequiredService<IHubContext<CLBVo.Hubs.NotificationHub>>();
 
                     var today = Helpers.TimeHelper.NowVN().Date;

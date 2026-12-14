@@ -2,6 +2,8 @@ using CLBVo.Data;
 using CLBVo.Filters;
 using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.Services;
+using CLBVo.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +11,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CLBVo.Controllers;
 
+/// <summary>
+/// Khu vực HLV (role Coach): Dashboard, lớp phụ trách, võ sinh, điểm danh,
+/// tiến độ và lịch cá nhân. Mọi dữ liệu đều lọc theo quan hệ phân công lớp
+/// thật (ClassSchedules.CoachUserId) phía server. Điểm danh đi qua
+/// AttendanceService dùng chung với QR.
+/// Admin đi qua /admin/coach-schedules như trước, không dùng trang này.
+/// </summary>
 [Authorize]
 [RequireRolePermission("coach-schedule")]
 [Route("coach")]
@@ -16,72 +25,171 @@ public class CoachController : Controller
 {
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly IAuditService _audit;
+    private readonly AttendanceService _attendance;
 
-    public CoachController(AppDbContext db, UserManager<IdentityUser> userManager)
+    public CoachController(AppDbContext db, UserManager<IdentityUser> userManager, IAuditService audit, AttendanceService? attendance = null)
     {
         _db = db;
         _userManager = userManager;
+        _audit = audit;
+        _attendance = attendance ?? new AttendanceService(db);
     }
+
+    // ---------- Helpers ----------
+
+    private async Task<IActionResult?> CoachGateAsync()
+    {
+        if (User.IsInRole("Admin"))
+            return RedirectToAction("Index", "AdminCoachSchedules");
+        if (!User.IsInRole("Coach")) return Forbid();
+        return null;
+    }
+
+    private async Task<(IdentityUser User, Member? Coach, string CoachName)> CurrentCoachAsync()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        var coach = user == null ? null : await _db.Members.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.UserId == user.Id, HttpContext.RequestAborted);
+        var name = !string.IsNullOrWhiteSpace(coach?.FullName) ? coach.FullName
+            : user?.Email ?? user?.UserName ?? user?.Id ?? "";
+        return (user!, coach, name);
+    }
+
+    // AUD-05: CoachUserId là căn cứ sở hữu lớp DUY NHẤT cho quyền truy cập.
+    // CoachName chỉ còn để hiển thị; lớp legacy chưa gán CoachUserId sẽ không
+    // hiện với HLV nào cho tới khi Admin gán lại theo tài khoản (không đoán theo tên).
+    private async Task<List<ClassSchedule>> MyClassesAsync(string userId, string coachName, CancellationToken ct)
+    {
+        var raw = await _db.ClassSchedules.AsNoTracking()
+            .Include(s => s.ClubLocation)
+            .Where(s => s.CoachUserId == userId)
+            .ToListAsync(ct);
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        return raw.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime).ToList();
+    }
+
+    private async Task<bool> OwnsClassAsync(string userId, string coachName, int classId, CancellationToken ct)
+        => await _db.ClassSchedules.AsNoTracking()
+            .AnyAsync(s => s.Id == classId && s.CoachUserId == userId, ct);
+
+    private static string DayLabel(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4",
+        DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7",
+        _ => "Chủ nhật"
+    };
+
+    // ---------- Dashboard ----------
 
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
-        if (User.IsInRole("Admin"))
-            return RedirectToAction("Index", "AdminCoachSchedules");
-
-        var user = await _userManager.GetUserAsync(User);
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, coach, coachName) = await CurrentCoachAsync();
         if (user == null) return Challenge();
 
-        var coach = await _db.Members
-            .AsNoTracking()
-            .FirstOrDefaultAsync(member => member.UserId == user.Id);
-        if (coach?.Category is not ("HLV" or "Trợ giảng"))
-            return Forbid();
-        var coachName = !string.IsNullOrWhiteSpace(coach?.FullName)
-            ? coach.FullName
-            : user.Email ?? user.UserName ?? user.Id;
+        var now = TimeHelper.NowVN();
+        var today = now.Date;
+        var monthStart = new DateTime(now.Year, now.Month, 1);
+        var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
 
-        var schedules = await _db.ClassSchedules
-            .Where(schedule => (schedule.CoachUserId == user.Id || schedule.CoachName == coachName) && schedule.IsActive)
-            .OrderBy(c => c.DayOfWeek)
-            .ThenBy(c => c.StartTime)
-            .ToListAsync();
+        var classes = await MyClassesAsync(user.Id, coachName, HttpContext.RequestAborted);
+        var ids = classes.Select(c => c.Id).ToList();
+
+        var enrollments = ids.Count == 0 ? new List<ClassEnrollment>() : await _db.ClassEnrollments.AsNoTracking()
+            .Where(e => ids.Contains(e.ClassId) && e.Status == "Active")
+            .ToListAsync(HttpContext.RequestAborted);
+        var distinctStudents = enrollments.Select(e => e.MemberId).Distinct().Count();
+
+        var attendanceMonth = ids.Count == 0 ? 0 : await _db.AttendanceRecords.AsNoTracking()
+            .CountAsync(a => a.ClassId != null && ids.Contains(a.ClassId.Value) && a.CheckInTime >= monthStart, HttpContext.RequestAborted);
+        var noShowWeek = ids.Count == 0 ? 0 : await _db.ClassBookings.AsNoTracking()
+            .CountAsync(b => ids.Contains(b.ScheduleId) && b.Status == BookingStatus.NoShow && b.BookingDate >= weekStart && b.BookingDate < weekStart.AddDays(7), HttpContext.RequestAborted);
+        var attendedWeek = ids.Count == 0 ? 0 : await _db.ClassBookings.AsNoTracking()
+            .CountAsync(b => ids.Contains(b.ScheduleId) && b.Status == BookingStatus.Attended && b.BookingDate >= weekStart && b.BookingDate < weekStart.AddDays(7), HttpContext.RequestAborted);
+
+        // Võ sinh mới vào lớp trong 30 ngày gần nhất (theo EnrolledAt).
+        var newStudents = ids.Count == 0 ? new List<ClassEnrollment>() : await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .Where(e => ids.Contains(e.ClassId) && e.Status == "Active" && e.EnrolledAt >= today.AddDays(-30))
+            .OrderByDescending(e => e.EnrolledAt).Take(10)
+            .ToListAsync(HttpContext.RequestAborted);
+
+        var unread = await _db.Notifications.AsNoTracking()
+            .CountAsync(n => n.UserId == user.Id && !n.IsRead, HttpContext.RequestAborted);
+        var recentNotifs = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == user.Id || n.UserId == null)
+            .OrderByDescending(n => n.CreatedAt).Take(5)
+            .ToListAsync(HttpContext.RequestAborted);
 
         ViewBag.Coach = coach;
         ViewBag.CoachDisplayName = coachName;
+        ViewBag.ClassCount = classes.Count(c => c.IsActive);
+        ViewBag.StudentCount = distinctStudents;
+        ViewBag.AttendanceMonth = attendanceMonth;
+        ViewBag.NoShowWeek = noShowWeek;
+        ViewBag.AttendedWeek = attendedWeek;
+        var denom = attendedWeek + noShowWeek;
+        ViewBag.AttendanceRate = denom == 0 ? (int?)null : (int)Math.Round(attendedWeek * 100m / denom);
+        ViewBag.TodayClasses = classes.Where(c => c.IsActive && c.DayOfWeek == today.DayOfWeek).ToList();
+        ViewBag.UpcomingClasses = classes.Where(c => c.IsActive && c.DayOfWeek != today.DayOfWeek).Take(5).ToList();
+        ViewBag.NewStudents = newStudents;
+        ViewBag.UnreadCount = unread;
+        ViewBag.RecentNotifications = recentNotifs;
+        ViewBag.DayLabel = DayLabel(today.DayOfWeek);
+        ViewBag.EnrolledCounts = enrollments.GroupBy(e => e.ClassId).ToDictionary(g => g.Key, g => g.Count());
 
-        // Sĩ số xếp lớp thật của từng lớp HLV phụ trách (khớp với CoachUserId mới hoặc CoachName cũ).
-        var scheduleIds = schedules.Select(s => s.Id).ToList();
-        ViewBag.EnrolledCounts = scheduleIds.Any()
-            ? await _db.ClassEnrollments.AsNoTracking()
-                .Where(e => scheduleIds.Contains(e.ClassId) && e.Status == "Active")
-                .GroupBy(e => e.ClassId)
-                .ToDictionaryAsync(g => g.Key, g => g.Count())
-            : new Dictionary<int, int>();
-        ViewBag.MyScheduleIds = scheduleIds;
+        // Biểu đồ chuyên cần 7 ngày gần nhất (điểm danh QR của các lớp).
+        ViewBag.Attendance7Days = ids.Count == 0 ? new List<(string Label, int Count)>() : await BuildDailyCountsAsync(ids, today.AddDays(-6), today, HttpContext.RequestAborted);
 
-        ViewBag.TotalStudents = await _db.Members.CountAsync(m => m.Category == "Boxing" || m.Category == "Kickboxing");
+        return View(classes);
+    }
 
-        return View(schedules);
+    private async Task<List<(string Label, int Count)>> BuildDailyCountsAsync(List<int> ids, DateTime from, DateTime to, CancellationToken ct)
+    {
+        var rows = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.ClassId != null && ids.Contains(a.ClassId.Value) && a.CheckInTime >= from && a.CheckInTime < to.AddDays(1))
+            .Select(a => a.CheckInTime)
+            .ToListAsync(ct);
+        var result = new List<(string, int)>();
+        for (var d = from; d <= to; d = d.AddDays(1))
+            result.Add((d.ToString("dd/MM"), rows.Count(r => r.Date == d)));
+        return result;
+    }
+
+    // ---------- Lớp của tôi / chi tiết lớp ----------
+
+    [HttpGet("classes")]
+    public async Task<IActionResult> MyClasses()
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, coach, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var classes = (await MyClassesAsync(user.Id, coachName, HttpContext.RequestAborted))
+            .Where(c => c.IsActive).ToList();
+        var ids = classes.Select(c => c.Id).ToList();
+        ViewBag.EnrolledCounts = ids.Count == 0 ? new Dictionary<int, int>() : await _db.ClassEnrollments.AsNoTracking()
+            .Where(e => ids.Contains(e.ClassId) && e.Status == "Active")
+            .GroupBy(e => e.ClassId).ToDictionaryAsync(g => g.Key, g => g.Count(), HttpContext.RequestAborted);
+        ViewBag.CoachDisplayName = coachName;
+        return View(classes);
     }
 
     [HttpGet("class-detail/{id}")]
     public async Task<IActionResult> ClassDetail(int id, DateTime? date)
     {
-        var schedule = await _db.ClassSchedules.FindAsync(id);
-        if (schedule == null) return NotFound();
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+        if (!await OwnsClassAsync(user.Id, coachName, id, HttpContext.RequestAborted)) return Forbid();
 
-        if (!User.IsInRole("Admin"))
-        {
-            var userId = _userManager.GetUserId(User);
-            var coach = await _db.Members.AsNoTracking()
-                .FirstOrDefaultAsync(member => member.UserId == userId);
-            var isAssigned = schedule.CoachUserId == userId
-                || (coach?.Category is ("HLV" or "Trợ giảng")
-                    && string.Equals(schedule.CoachName, coach.FullName, StringComparison.OrdinalIgnoreCase));
-            if (!isAssigned)
-                return Forbid();
-        }
+        var schedule = await _db.ClassSchedules.FindAsync(id, HttpContext.RequestAborted);
+        if (schedule == null) return NotFound();
 
         IQueryable<ClassBooking> bookingQuery = _db.ClassBookings
             .IgnoreQueryFilters()
@@ -90,8 +198,7 @@ public class CoachController : Controller
         if (date.HasValue)
         {
             var selectedDate = date.Value.Date;
-            bookingQuery = bookingQuery.Where(b =>
-                b.BookingDate >= selectedDate && b.BookingDate < selectedDate.AddDays(1));
+            bookingQuery = bookingQuery.Where(b => b.BookingDate >= selectedDate && b.BookingDate < selectedDate.AddDays(1));
             ViewBag.SelectedDate = selectedDate.ToString("yyyy-MM-dd");
             ViewBag.BookingPeriod = $"ngày {selectedDate:dd/MM/yyyy}";
         }
@@ -99,31 +206,319 @@ public class CoachController : Controller
         {
             var today = TimeHelper.NowVN().Date;
             var startOfWeek = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
-            bookingQuery = bookingQuery.Where(b =>
-                b.BookingDate >= startOfWeek && b.BookingDate < startOfWeek.AddDays(7));
+            bookingQuery = bookingQuery.Where(b => b.BookingDate >= startOfWeek && b.BookingDate < startOfWeek.AddDays(7));
             ViewBag.SelectedDate = "";
             ViewBag.BookingPeriod = "tuần này";
         }
 
-        var bookings = await bookingQuery
-            .OrderBy(b => b.BookingDate)
-            .ToListAsync();
+        var bookings = await bookingQuery.OrderBy(b => b.BookingDate).ToListAsync(HttpContext.RequestAborted);
         ViewBag.Schedule = schedule;
 
-        // Võ sinh xếp lớp cố định của lớp HLV phụ trách (kèm số buổi QR đã điểm danh trong lớp).
         var thisMonth = TimeHelper.NowVN();
         ViewBag.Enrollments = await _db.ClassEnrollments.AsNoTracking()
             .Include(e => e.Member)
             .Where(e => e.ClassId == id && e.Status == "Active")
             .OrderBy(e => e.Member!.FullName)
-            .ToListAsync();
+            .ToListAsync(HttpContext.RequestAborted);
         ViewBag.AttendanceByMember = await _db.AttendanceRecords.AsNoTracking()
             .Where(a => a.ClassId == id)
             .GroupBy(a => a.MemberId)
-            .ToDictionaryAsync(g => g.Key, g => g.Count());
+            .ToDictionaryAsync(g => g.Key, g => g.Count(), HttpContext.RequestAborted);
         ViewBag.AttendanceThisMonth = await _db.AttendanceRecords.AsNoTracking()
-            .CountAsync(a => a.ClassId == id && a.CheckInTime.Year == thisMonth.Year && a.CheckInTime.Month == thisMonth.Month);
+            .CountAsync(a => a.ClassId == id && a.CheckInTime.Year == thisMonth.Year && a.CheckInTime.Month == thisMonth.Month, HttpContext.RequestAborted);
 
         return View(bookings);
+    }
+
+    // ---------- Võ sinh của lớp ----------
+
+    [HttpGet("students")]
+    public async Task<IActionResult> Students(int? classId, string? search)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var classes = await MyClassesAsync(user.Id, coachName, HttpContext.RequestAborted);
+        var ids = classes.Where(c => c.IsActive).Select(c => c.Id).ToList();
+        if (classId.HasValue && !ids.Contains(classId.Value)) return Forbid();
+
+        var query = _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member).Include(e => e.ClassSchedule)
+            .Where(e => ids.Contains(e.ClassId) && e.Status == "Active");
+        if (classId.HasValue) query = query.Where(e => e.ClassId == classId.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            query = query.Where(e => e.Member!.FullName.Contains(s));
+        }
+        var rows = await query.OrderBy(e => e.ClassSchedule!.Name).ThenBy(e => e.Member!.FullName).ToListAsync(HttpContext.RequestAborted);
+
+        ViewBag.Classes = classes.Where(c => c.IsActive).ToList();
+        ViewBag.SelectedClassId = classId;
+        ViewBag.Search = search;
+        ViewBag.CoachDisplayName = coachName;
+        return View(rows);
+    }
+
+    [HttpGet("student/{id}")]
+    public async Task<IActionResult> StudentDetail(int id)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var enrollment = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member).Include(e => e.ClassSchedule)
+            .FirstOrDefaultAsync(e => e.MemberId == id && e.Status == "Active", HttpContext.RequestAborted);
+        if (enrollment == null || !await OwnsClassAsync(user.Id, coachName, enrollment.ClassId, HttpContext.RequestAborted))
+            return Forbid();
+
+        var memberId = enrollment.MemberId;
+        ViewBag.Enrollment = enrollment;
+        ViewBag.Member = enrollment.Member;
+        ViewBag.Subscription = await _db.MemberSubscriptions.AsNoTracking()
+            .Where(s => s.MemberId == memberId && s.Status == SubscriptionStatus.Active)
+            .OrderByDescending(s => s.EndDate).FirstOrDefaultAsync(HttpContext.RequestAborted);
+        ViewBag.AttendanceHistory = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.MemberId == memberId).OrderByDescending(a => a.CheckInTime).Take(30)
+            .ToListAsync(HttpContext.RequestAborted);
+        ViewBag.ProgressNotes = await _db.ProgressNotes.AsNoTracking()
+            .Where(p => p.MemberId == memberId).OrderByDescending(p => p.Date).Take(20)
+            .ToListAsync(HttpContext.RequestAborted);
+        return View();
+    }
+
+    // ---------- Điểm danh theo lớp (bổ sung cho QR, chống trùng theo buổi) ----------
+
+    [HttpGet("attendance/{classId}")]
+    public async Task<IActionResult> Attendance(int classId, DateTime? date)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+        if (!await OwnsClassAsync(user.Id, coachName, classId, HttpContext.RequestAborted)) return Forbid();
+
+        var day = (date ?? TimeHelper.NowVN()).Date;
+        var roster = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .Where(e => e.ClassId == classId && e.Status == "Active")
+            .OrderBy(e => e.Member!.FullName)
+            .ToListAsync(HttpContext.RequestAborted);
+        // Trạng thái trong ngày: đã có AttendanceRecord (QR hoặc tay) trong ngày này.
+        var presentIds = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.ClassId == classId && a.CheckInTime >= day && a.CheckInTime < day.AddDays(1))
+            .Select(a => a.MemberId).Distinct().ToListAsync(HttpContext.RequestAborted);
+        var schedule = await _db.ClassSchedules.AsNoTracking().FirstOrDefaultAsync(s => s.Id == classId, HttpContext.RequestAborted);
+
+        ViewBag.ClassSchedule = schedule;
+        ViewBag.Date = day;
+        ViewBag.PresentIds = presentIds.ToHashSet();
+        return View(roster);
+    }
+
+    [HttpPost("attendance/{classId}/mark")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkAttendance(int classId, int memberId, DateTime date, string? note)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+        if (!await OwnsClassAsync(user.Id, coachName, classId, HttpContext.RequestAborted)) return Forbid();
+
+        var enrolled = await _db.ClassEnrollments.AnyAsync(
+            e => e.ClassId == classId && e.MemberId == memberId && e.Status == "Active", HttpContext.RequestAborted);
+        if (!enrolled) return Forbid();
+
+        var day = date.Date;
+        // Đợt 11/đợt 4: qua AttendanceService — gắn đúng subscription, kiểm tra gói
+        // còn hiệu lực/còn buổi, KHÔNG trừ buổi (quyết định đã chốt).
+        var fullNote = string.IsNullOrWhiteSpace(note) ? $"HLV điểm danh tay ({user.Email})" : $"HLV điểm danh tay ({user.Email}): {note.Trim()}";
+        var (record, error) = await _attendance.RecordCoachAttendanceAsync(classId, memberId, day, fullNote, HttpContext.RequestAborted);
+        if (error != null || record == null)
+        {
+            TempData["Error"] = error ?? "Không thể điểm danh.";
+            return RedirectToAction(nameof(Attendance), new { classId, date = day.ToString("yyyy-MM-dd") });
+        }
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        _audit.AddLog("coach-attendance-mark", "AttendanceRecord", memberId.ToString(),
+            $"ClassId={classId}; Date={day:yyyy-MM-dd}; CheckInTime={record.CheckInTime:yyyy-MM-dd HH:mm:ss}; SubscriptionId={record.MemberSubscriptionId}");
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        TempData["Success"] = "Đã ghi nhận có mặt.";
+        return RedirectToAction(nameof(Attendance), new { classId, date = day.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost("attendance/{classId}/unmark")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnmarkAttendance(int classId, int memberId, DateTime date)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+        if (!await OwnsClassAsync(user.Id, coachName, classId, HttpContext.RequestAborted)) return Forbid();
+
+        var day = date.Date;
+        // Chỉ hủy bản ghi điểm danh tay (chưa từng trừ buổi). Bản ghi QR đã trừ buổi
+        // bị AttendanceService từ chối để tránh mất buổi không hoàn.
+        var (removed, error) = await _attendance.RemoveCoachAttendanceAsync(classId, memberId, day, HttpContext.RequestAborted);
+        if (!removed)
+        {
+            TempData["Error"] = error ?? "Không tìm thấy bản ghi điểm danh để hủy.";
+            return RedirectToAction(nameof(Attendance), new { classId, date = day.ToString("yyyy-MM-dd") });
+        }
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        _audit.AddLog("coach-attendance-unmark", "AttendanceRecord", memberId.ToString(),
+            $"ClassId={classId}; Date={day:yyyy-MM-dd} (manual, no session deducted)");
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        TempData["Success"] = "Đã hủy ghi nhận có mặt (đã lưu dấu vết thao tác trong nhật ký hệ thống).";
+        return RedirectToAction(nameof(Attendance), new { classId, date = day.ToString("yyyy-MM-dd") });
+    }
+
+    // ---------- Tiến độ võ sinh ----------
+
+    [HttpGet("progress/{memberId}")]
+    public async Task<IActionResult> Progress(int memberId)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var enrollment = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .FirstOrDefaultAsync(e => e.MemberId == memberId && e.Status == "Active", HttpContext.RequestAborted);
+        if (enrollment == null || !await OwnsClassAsync(user.Id, coachName, enrollment.ClassId, HttpContext.RequestAborted))
+            return Forbid();
+
+        ViewBag.Member = enrollment.Member;
+        ViewBag.Notes = await _db.ProgressNotes.AsNoTracking()
+            .Where(p => p.MemberId == memberId).OrderByDescending(p => p.Date).ToListAsync(HttpContext.RequestAborted);
+        return View(new ProgressNoteInputModel { MemberId = memberId });
+    }
+
+    [HttpPost("progress/{memberId}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddProgress(int memberId, [Bind(Prefix = "")] ProgressNoteInputModel model)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var enrollment = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .FirstOrDefaultAsync(e => e.MemberId == memberId && e.Status == "Active", HttpContext.RequestAborted);
+        if (enrollment == null || !await OwnsClassAsync(user.Id, coachName, enrollment.ClassId, HttpContext.RequestAborted))
+            return Forbid();
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Member = enrollment.Member;
+            ViewBag.Notes = await _db.ProgressNotes.AsNoTracking()
+                .Where(p => p.MemberId == memberId).OrderByDescending(p => p.Date).ToListAsync(HttpContext.RequestAborted);
+            return View("Progress", model);
+        }
+
+        var member = await _db.Members.FindAsync([memberId], HttpContext.RequestAborted);
+        _db.ProgressNotes.Add(new ProgressNote
+        {
+            MemberId = memberId,
+            CoachId = user.Id,
+            CoachName = coachName,
+            ClassId = enrollment.ClassId,
+            Note = model.Note.Trim(),
+            Date = TimeHelper.NowVN()
+        });
+        if (member != null && !string.IsNullOrEmpty(model.NewLevel) && model.NewLevel != member.Level)
+            member.Level = model.NewLevel.Trim();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        TempData["Success"] = "Đã ghi nhận tiến độ.";
+        return RedirectToAction(nameof(StudentDetail), new { id = memberId });
+    }
+
+    // ---------- Lịch cá nhân ----------
+
+    [HttpGet("schedule")]
+    public async Task<IActionResult> Schedule()
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var classes = (await MyClassesAsync(user.Id, coachName, HttpContext.RequestAborted)).Where(c => c.IsActive).ToList();
+        ViewBag.CoachDisplayName = coachName;
+        ViewBag.Today = TimeHelper.NowVN().Date;
+        return View(classes);
+    }
+
+    // ---------- Thông báo ----------
+
+    [HttpGet("notifications")]
+    public async Task<IActionResult> Notifications()
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, _) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var items = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == user.Id || n.UserId == null)
+            .OrderByDescending(n => n.CreatedAt).Take(50)
+            .ToListAsync(HttpContext.RequestAborted);
+        ViewBag.UnreadCount = items.Count(n => n.UserId == user.Id && !n.IsRead);
+        return View(items);
+    }
+
+    [HttpPost("notifications/mark-read/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkNotificationRead(int id)
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, _) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var item = await _db.Notifications.FirstOrDefaultAsync(n => n.Id == id && n.UserId == user.Id, HttpContext.RequestAborted);
+        if (item != null && !item.IsRead)
+        {
+            item.IsRead = true;
+            await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        }
+        return RedirectToAction(nameof(Notifications));
+    }
+
+    [HttpPost("notifications/mark-all-read")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkAllNotificationsRead()
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, _, _) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+
+        var items = await _db.Notifications.Where(n => n.UserId == user.Id && !n.IsRead).ToListAsync(HttpContext.RequestAborted);
+        foreach (var i in items) i.IsRead = true;
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        return RedirectToAction(nameof(Notifications));
+    }
+
+    // ---------- Hồ sơ cá nhân ----------
+
+    [HttpGet("profile")]
+    public async Task<IActionResult> Profile()
+    {
+        var gate = await CoachGateAsync();
+        if (gate != null) return gate;
+        var (user, coach, coachName) = await CurrentCoachAsync();
+        if (user == null) return Challenge();
+        ViewBag.Coach = coach;
+        ViewBag.CoachDisplayName = coachName;
+        ViewBag.User = user;
+        return View();
     }
 }

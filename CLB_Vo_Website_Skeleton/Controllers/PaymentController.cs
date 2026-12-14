@@ -51,19 +51,28 @@ public class PaymentController : Controller
             .FirstOrDefaultAsync(item => item.Id == packageId && item.IsActive);
         if (package == null) return NotFound();
 
-        var existingPayment = await _db.PackagePayments.FirstOrDefaultAsync(payment =>
-            payment.MemberId == member.Id
-            && payment.PackageId == package.Id
-            && (payment.Status == PackagePaymentStatus.AwaitingTransfer
-                || payment.Status == PackagePaymentStatus.AwaitingReview));
-        if (existingPayment != null)
-            return RedirectToAction(nameof(Details), new { id = existingPayment.Id });
-
         var bankAccount = await _db.BankAccounts.FirstOrDefaultAsync(account => account.IsActive);
         if (bankAccount == null)
         {
             TempData["Error"] = "CLB chưa thiết lập tài khoản nhận thanh toán. Vui lòng liên hệ CLB.";
             return RedirectToAction("Index", "Packages");
+        }
+
+        // Đợt 11/đợt 3: kiểm tra trùng + tạo phải nằm trong CÙNG transaction Serializable
+        // để double-click/gửi đồng thời không sinh 2 yêu cầu thanh toán cho cùng
+        // Member+Package. Giá/tên gói chốt tại thời điểm tạo (PackageName/Amount).
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, HttpContext.RequestAborted);
+        var existingPayment = await _db.PackagePayments.FirstOrDefaultAsync(payment =>
+            payment.MemberId == member.Id
+            && payment.PackageId == package.Id
+            && (payment.Status == PackagePaymentStatus.AwaitingTransfer
+                || payment.Status == PackagePaymentStatus.AwaitingReview),
+            HttpContext.RequestAborted);
+        if (existingPayment != null)
+        {
+            await transaction.CommitAsync(HttpContext.RequestAborted);
+            return RedirectToAction(nameof(Details), new { id = existingPayment.Id });
         }
 
         var payment = new PackagePayment
@@ -82,7 +91,8 @@ public class PaymentController : Controller
         };
 
         _db.PackagePayments.Add(payment);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
         return RedirectToAction(nameof(Details), new { id = payment.Id });
     }
 

@@ -1,17 +1,19 @@
-﻿<div id="ai-chat-widget">
+﻿@Html.AntiForgeryToken()
+<div id="ai-chat-widget">
     <button id="ai-chat-toggle" class="ai-chat-toggle" aria-label="Mở trợ lý ảo" aria-expanded="false" aria-controls="ai-chat-window">
         <span id="ai-chat-unread-dot" class="ai-chat-unread-dot" hidden aria-label="Tin nhắn mới từ nhân viên"></span>
         <icon name="bot" size="28" />
     </button>
     
-    @{ var vhAiScope = User.Identity?.IsAuthenticated == true ? (User.IsInRole("Admin") ? "admin" : User.IsInRole("Staff") ? "staff" : "member") : "public"; var vhAiTitle = vhAiScope == "admin" ? "Trợ lý AI quản trị" : vhAiScope == "staff" ? "Trợ lý AI Staff" : vhAiScope == "member" ? "Trợ lý AI hội viên" : "Trợ lý AI Vũ Hổ"; }
+    @{ var vhAiScope = User.Identity?.IsAuthenticated == true ? (User.IsInRole("Admin") ? "admin" : User.IsInRole("Staff") ? "staff" : User.IsInRole("Coach") ? "coach" : "member") : "public"; var vhAiTitle = vhAiScope == "admin" ? "Trợ lý AI quản trị" : vhAiScope == "staff" ? "Trợ lý AI Staff" : vhAiScope == "coach" ? "Trợ lý AI HLV" : vhAiScope == "member" ? "Trợ lý AI hội viên" : "Trợ lý AI Vũ Hổ"; }
 <div id="ai-chat-window" class="ai-chat-window" style="display:none;" data-ai-scope="@vhAiScope" role="dialog" aria-label="Trợ lý Vũ Hổ">
         <div class="ai-chat-header">
             <span id="ai-chat-title"><icon name="bot" size="16" /> @vhAiTitle</span>
-            <div style="display:flex;align-items:center;gap:8px">
+            <div class="ai-chat-header-actions">
+                <button type="button" id="ai-chat-new" class="ai-chat-back" aria-label="Tạo hội thoại mới">Hội thoại mới</button>
                 @if (vhAiScope == "public" || vhAiScope == "member")
                 {
-                    <button type="button" id="ai-chat-back-ai-header" class="ai-chat-human" hidden><icon name="bot" size="14" /> Quay lại AI</button>
+                    <button type="button" id="ai-chat-back-ai-header" class="ai-chat-back" hidden>Quay lại AI</button>
                 }
                 <button id="ai-chat-close" class="ai-chat-close" aria-label="Đóng trợ lý"><icon name="x" size="16" /></button>
             </div>
@@ -20,7 +22,13 @@
             <div class="ai-msg ai-msg-bot">Xin chào! Tôi có thể giúp gì cho bạn về CLB Vũ Hổ?</div>
         </div>
         <div class="ai-chat-suggest" id="ai-chat-suggest" role="group" aria-label="Câu hỏi gợi ý">
-            @if (vhAiScope == "member")
+            @if (vhAiScope == "coach")
+            {
+                <button type="button" data-ai-q="Hôm nay tôi dạy những lớp nào?">Lớp hôm nay</button>
+                <button type="button" data-ai-q="Thống kê lớp tôi phụ trách">Thống kê lớp tôi</button>
+                <button type="button" data-ai-q="Lịch dạy của tôi tuần này">Lịch dạy tuần này</button>
+            }
+            else if (vhAiScope == "member")
             {
                 <button type="button" data-ai-q="Gói tập của tôi còn bao nhiêu buổi và khi nào hết hạn?">Gói tập của tôi</button>
                 <button type="button" data-ai-q="Tôi đã điểm danh bao nhiêu buổi tháng này?">Điểm danh của tôi</button>

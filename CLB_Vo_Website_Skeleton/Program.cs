@@ -67,6 +67,9 @@ builder.Services.AddScoped<IAiUserContextService, AiUserContextService>();
 builder.Services.AddScoped<IAiToolService, AiToolService>();
 builder.Services.AddScoped<AiConversationStore>();
 builder.Services.AddScoped<AiFaqService>();
+builder.Services.AddScoped<AiAuditLogService>();
+builder.Services.AddScoped<SubscriptionActivationService>();
+builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<AiAssistantService>();
 builder.Services.AddScoped<InventoryLedgerService>();
 builder.Services.AddScoped<DiscountService>();
@@ -117,6 +120,9 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
     options.Cookie.Name = ".CLBVo.Session";
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    if (!builder.Environment.IsDevelopment())
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
 
 // RATE LIMITING (Phân vùng theo IP)
@@ -157,7 +163,7 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
 {
     options.User.RequireUniqueEmail = true; // Cần cho SignalR định danh User
     options.Password.RequireDigit = true;
-    options.Password.RequiredLength = 6;
+    options.Password.RequiredLength = 10;
     options.Password.RequireNonAlphanumeric = true;
     options.Password.RequireUppercase = true;
     options.Password.RequireLowercase = true;
@@ -178,6 +184,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/account/access-denied";
     options.ExpireTimeSpan = TimeSpan.FromDays(30);
     options.SlidingExpiration = true;
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    if (!builder.Environment.IsDevelopment())
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
 
 var app = builder.Build();

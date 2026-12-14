@@ -116,12 +116,12 @@
                             </span>
                         </a>
                     }
-                    else if (User.IsInRole("Staff") && canUseCoachSchedule)
+                    else if (User.IsInRole("Coach") && canUseCoachSchedule)
                     {
-                        <!-- Nút Lịch dạy (Cho HLV) -->
+                        <!-- Nút Dashboard HLV (role Coach độc lập) -->
                         <a href="/coach" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                            Lịch dạy
+                            Trang HLV
                             <span class="badge bg-warning text-dark" style="font-size:0.65rem; padding:3px 6px;">HLV</span>
                         </a>
                     }
@@ -180,9 +180,9 @@
                     {
                         <a class="mobile-nav-link mobile-nav-gold" href="/admin"><span class="mobile-link-title">Trang quản trị</span><span class="mobile-link-desc">Quản lý CLB, VĐV và giải đấu</span></a>
                     }
-                    else if (User.IsInRole("Staff") && canUseCoachSchedule)
+                    else if (User.IsInRole("Coach") && canUseCoachSchedule)
                     {
-                        <a class="mobile-nav-link mobile-nav-gold" href="/coach"><span class="mobile-link-title">Lịch dạy</span><span class="mobile-link-desc">Xem lịch dạy của bạn</span></a>
+                        <a class="mobile-nav-link mobile-nav-gold" href="/coach"><span class="mobile-link-title">Trang HLV</span><span class="mobile-link-desc">Lớp phụ trách, điểm danh và tiến độ võ sinh</span></a>
                     }
                     else if (canUseMemberPortal)
                     {

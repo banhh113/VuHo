@@ -65,6 +65,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     public DbSet<AiConversation> AiConversations => Set<AiConversation>();
     public DbSet<AiFaq> AiFaqs => Set<AiFaq>();
     public DbSet<AiChatMessage> AiChatMessages => Set<AiChatMessage>();
+    public DbSet<AiAuditLog> AiAuditLogs => Set<AiAuditLog>();
 
     public override int SaveChanges()
     {
@@ -145,6 +146,24 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             .WithMany()
             .HasForeignKey(ms => ms.PackageId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // AUD-01: liên kết gói được sinh từ PackagePayment + unique chống tạo trùng khi retry.
+        modelBuilder.Entity<MemberSubscription>()
+            .HasOne(ms => ms.SourcePayment)
+            .WithMany()
+            .HasForeignKey(ms => ms.SourcePaymentId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<MemberSubscription>()
+            .HasIndex(ms => ms.SourcePaymentId)
+            .IsUnique()
+            .HasFilter("[SourcePaymentId] IS NOT NULL");
+
+        // AUD-08: ProgressNote gắn đúng lớp tại thời điểm ghi nhận xét.
+        modelBuilder.Entity<ProgressNote>()
+            .HasOne(p => p.ClassSchedule)
+            .WithMany()
+            .HasForeignKey(p => p.ClassId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<PauseRequest>()
             .HasOne(request => request.Member)

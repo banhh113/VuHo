@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using CLBVo.Helpers;
 
 namespace CLBVo.Models;
@@ -26,4 +27,8 @@ public class ClassEnrollment
     public string? EnrolledBy { get; set; }
 
     public DateTime? EndedAt { get; set; }
+
+    /// <summary>Optimistic concurrency token (AUD-09).</summary>
+    [Timestamp]
+    public byte[]? RowVersion { get; set; }
 }

@@ -1,0 +1,73 @@
+@model List<CLBVo.Models.ClassEnrollment>
+@{
+    ViewData["Title"] = "Điểm danh lớp";
+    Layout = "_CoachLayout";
+    var schedule = ViewBag.ClassSchedule as CLBVo.Models.ClassSchedule;
+    var day = (DateTime)ViewBag.Date;
+    var present = ViewBag.PresentIds as HashSet<int> ?? new();
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="check" size="26" /> Điểm danh — @(schedule?.Name ?? "Lớp")</h1>
+        <p>@day.ToString("dd/MM/yyyy") · Đã có mặt: <strong style="color:#fff">@present.Count</strong> · Sĩ số lớp: @Model.Count</p>
+    </div>
+    <div class="vh-head-actions">
+        <a href="/qr/scan" class="vh-btn vh-btn-red"><icon name="camera" size="18" /> Quét QR</a>
+        <a href="/coach/class-detail/@schedule?.Id" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Chi tiết lớp</a>
+    </div>
+</div>
+
+<form method="get" class="vh-panel mb-3" style="padding:12px">
+    <input type="hidden" name="classId" value="@schedule?.Id" />
+    <label class="form-label text-muted small" for="date">Chọn ngày buổi tập</label>
+    <div class="d-flex gap-2 flex-wrap">
+        <input type="date" id="date" name="date" class="form-control" style="max-width:220px" value="@day.ToString("yyyy-MM-dd")" />
+        <button type="submit" class="btn btn-primary">Xem buổi</button>
+    </div>
+</form>
+
+<div class="admin-panel">
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted text-center py-4 mb-0">Lớp này chưa có võ sinh xếp lớp.</p>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-2">
+            @foreach (var e in Model)
+            {
+                var isPresent = present.Contains(e.MemberId);
+                <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap" style="border:1px solid var(--border);border-radius:10px;padding:12px">
+                    <div>
+                        <strong style="color:#fff">@e.Member?.FullName</strong>
+                        <span class="text-muted small">· @(string.IsNullOrWhiteSpace(e.Member?.Level) ? "chưa ghi trình độ" : e.Member!.Level)</span>
+                        @if (isPresent) { <span class="badge bg-success ms-1">Có mặt</span> } else { <span class="badge bg-secondary ms-1">Chưa điểm danh</span> }
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        @if (!isPresent)
+                        {
+                            <form asp-action="MarkAttendance" method="post" class="d-flex gap-1">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@e.MemberId" />
+                                <input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
+                                <input name="note" class="form-control form-control-sm" style="max-width:180px" placeholder="Ghi chú (tùy chọn)" maxlength="200" />
+                                <button type="submit" class="btn btn-sm btn-primary"><icon name="check" size="14" /> Có mặt</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-action="UnmarkAttendance" method="post" onsubmit="return confirm('Hủy ghi nhận có mặt của võ sinh này trong buổi này?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@e.MemberId" />
+                                <input type="hidden" name="date" value="@day.ToString("yyyy-MM-dd")" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><icon name="x" size="14" /> Hủy có mặt</button>
+                            </form>
+                            <a class="btn btn-sm btn-outline-light" href="/coach/student/@e.MemberId">Hồ sơ</a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        <p class="text-muted small mt-3 mb-0">Điểm danh ở đây không trừ buổi gói tập — việc trừ buổi vẫn do QR điểm danh tại CLB thực hiện. Mỗi võ sinh tối đa 1 bản ghi/ngày/lớp.</p>
+    }
+</div>

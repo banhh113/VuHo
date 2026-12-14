@@ -207,13 +207,18 @@ DỮ LIỆU CÔNG KHAI HIỆN TẠI TỪ WEBSITE (JSON):
             .Take(20)
             .ToListAsync(cancellationToken);
 
-        var schedules = await _db.ClassSchedules
+        var schedulesRaw = await _db.ClassSchedules
             .AsNoTracking()
             .Where(schedule => schedule.IsActive)
             .OrderBy(schedule => schedule.DayOfWeek)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        var schedules = schedulesRaw
+            .OrderBy(schedule => schedule.DayOfWeek)
             .ThenBy(schedule => schedule.StartTime)
             .Take(50)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var timeSlots = await _db.TimeSlots
             .AsNoTracking()

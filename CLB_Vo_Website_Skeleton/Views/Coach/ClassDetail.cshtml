@@ -1,87 +1,97 @@
 @model List<CLBVo.Models.ClassBooking>
 @{
-    ViewData["Title"] = "Danh sách học viên";
+    ViewData["Title"] = "Chi tiết lớp";
+    Layout = "_CoachLayout";
     var schedule = ViewBag.Schedule as CLBVo.Models.ClassSchedule;
+    var roster = ViewBag.Enrollments as List<CLBVo.Models.ClassEnrollment> ?? new();
+    var byMember = ViewBag.AttendanceByMember as Dictionary<int, int> ?? new();
 }
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="graduation-cap" size="26" /> @schedule?.Name</h1>
+        <p>
+            Mã lớp: <strong style="color:#fff">@(schedule?.ClassCode ?? "—")</strong>
+            · Bộ môn: @(string.IsNullOrWhiteSpace(schedule?.Discipline) ? "—" : schedule!.Discipline)
+            · Cơ sở: @(schedule?.ClubLocation?.Name ?? "—")
+            · Sĩ số: @(schedule?.Capacity?.ToString() ?? "Không giới hạn")
+            · HLV phụ trách: @(schedule?.CoachName ?? "—")
+            · Trạng thái: @(schedule?.Status ?? "—")
+        </p>
+    </div>
+    <div class="vh-head-actions">
+        <a href="/coach/attendance/@schedule?.Id" class="vh-btn vh-btn-red"><icon name="check" size="18" /> Điểm danh lớp</a>
+        <a href="/coach/classes" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Lớp của tôi</a>
+    </div>
+</div>
 
-<section class="section" style="padding-top:140px; background: #0d0d0d; min-height: 100vh;">
-    <div class="container">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h1 class="section-title mb-1" style="color: var(--gold);">@schedule?.Name</h1>
-                <p class="text-muted mb-0">Danh sách học viên đặt chỗ @ViewBag.BookingPeriod</p>
-            </div>
-            <a href="/coach" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
-        </div>
-
-        <div class="admin-panel mb-4" style="border-top:3px solid var(--gold)">
-            <h2 style="color:var(--gold);font-size:1.1rem;margin-bottom:12px"><icon name="graduation-cap" size="18" /> Võ sinh xếp lớp của lớp này (@(ViewBag.Enrollments?.Count ?? 0)) · Điểm danh QR tháng này: @ViewBag.AttendanceThisMonth buổi</h2>
-            @if (ViewBag.Enrollments is List<CLBVo.Models.ClassEnrollment> roster && roster.Count > 0)
-            {
-                <div class="table-responsive"><table class="table table-dark table-striped align-middle mb-0" style="min-width:560px">
-                    <thead><tr><th>Võ sinh</th><th>Ngày vào lớp</th><th>Điểm danh QR trong lớp</th></tr></thead>
-                    <tbody>
-                    @foreach (var e in roster)
-                    {
-                        var cnt = ViewBag.AttendanceByMember is Dictionary<int, int> d ? d.GetValueOrDefault(e.MemberId) : 0;
-                        <tr><td><strong style="color:#fff">@e.Member?.FullName</strong> <span class="text-muted small">@e.Member?.Phone</span></td><td>@e.EnrolledAt.ToString("dd/MM/yyyy")</td><td><span class="badge bg-warning text-dark">@cnt buổi</span></td></tr>
-                    }
-                    </tbody>
-                </table></div>
-            }
-            else { <p class="text-muted mb-0">Lớp này chưa có võ sinh xếp lớp cố định. Lễ tân sẽ xếp võ sinh cho bạn.</p> }
-        </div>
-
-        <form method="get" class="admin-panel mb-4">
-            <div class="row g-3 align-items-end">
-                <div class="col-12 col-md-6 col-lg-4">
-                    <label for="date" class="form-label text-light">Xem danh sách theo ngày</label>
-                    <input id="date" name="date" type="date" class="form-control" value="@ViewBag.SelectedDate" />
-                </div>
-                <div class="col-12 col-md-auto d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Xem ngày</button>
-                    <a href="/coach/class-detail/@schedule?.Id" class="btn btn-secondary">Tuần này</a>
-                </div>
-            </div>
-        </form>
-
-        <div class="admin-panel">
-            <div class="table-responsive">
-            <table class="table table-dark table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Học viên</th>
-                        <th>Ngày tập</th>
-                        <th>Trạng thái</th>
-                        <th>Ngày đặt</th>
-                    </tr>
-                </thead>
+<div class="admin-panel mb-4" style="border-top:3px solid var(--gold)">
+    <h2 style="color:var(--gold);font-size:1.1rem"><icon name="users" size="18" /> Võ sinh xếp lớp (@roster.Count) · Điểm danh QR tháng này: @ViewBag.AttendanceThisMonth buổi</h2>
+    @if (roster.Count == 0)
+    {
+        <p class="text-muted mb-0">Lớp này chưa có võ sinh xếp lớp cố định. Lễ tân sẽ xếp võ sinh cho bạn.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-dark table-striped align-middle mb-0" style="min-width:560px">
+                <thead><tr><th>Võ sinh</th><th>Ngày vào lớp</th><th>Điểm danh QR trong lớp</th><th></th></tr></thead>
                 <tbody>
-                    @if (!Model.Any())
-                    {
-                        <tr><td colspan="4" class="text-center py-4 text-muted">Chưa có học viên nào đặt chỗ cho lớp này trong tuần này.</td></tr>
-                    }
-                    @foreach (var b in Model)
-                    {
-                        var statusClass = b.Status == CLBVo.Models.BookingStatus.Booked ? "status-confirmed" : "status-cancelled";
-                        <tr>
-                            <td>
-                                <div class="d-flex align-items-center gap-2">
-                                    @if (!string.IsNullOrEmpty(b.Member?.AvatarUrl))
-                                    {
-                                        <img src="@b.Member.AvatarUrl" alt="@b.Member.FullName" class="img-fluid" loading="lazy" style="width:32px;height:32px;border-radius:50%;object-fit:cover" />
-                                    }
-                                    <strong style="color:#fff">@b.Member?.FullName</strong>
-                                </div>
-                            </td>
-                            <td>@b.BookingDate.ToString("dd/MM/yyyy")</td>
-                            <td><span class="badge @statusClass">Đã đặt</span></td>
-                            <td><small class="text-muted">@b.CreatedAt.ToString("HH:mm dd/MM")</small></td>
-                        </tr>
-                    }
+                @foreach (var e in roster)
+                {
+                    <tr>
+                        <td><strong style="color:#fff">@e.Member?.FullName</strong> <span class="text-muted small">@(string.IsNullOrWhiteSpace(e.Member?.Level) ? "" : e.Member!.Level)</span></td>
+                        <td>@e.EnrolledAt.ToString("dd/MM/yyyy")</td>
+                        <td><span class="badge bg-warning text-dark">@byMember.GetValueOrDefault(e.MemberId) buổi</span></td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-light" href="/coach/student/@e.MemberId">Hồ sơ</a></td>
+                    </tr>
+                }
                 </tbody>
             </table>
-            </div>
+        </div>
+    }
+</div>
+
+<form method="get" class="vh-panel mb-4" style="padding:14px">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label for="date" class="form-label text-muted small">Xem danh sách đặt chỗ theo ngày</label>
+            <input id="date" name="date" type="date" class="form-control" value="@ViewBag.SelectedDate" />
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Xem ngày</button>
+            <a href="/coach/class-detail/@schedule?.Id" class="btn btn-outline-light flex-fill">Tuần này</a>
         </div>
     </div>
-</section>
+</form>
+
+<div class="admin-panel">
+    <h2 style="color:var(--gold);font-size:1.1rem"><icon name="calendar" size="18" /> Học viên đặt chỗ @ViewBag.BookingPeriod (@Model.Count)</h2>
+    <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0" style="min-width:560px">
+            <thead><tr><th>Học viên</th><th>Ngày tập</th><th>Trạng thái</th><th>Ngày đặt</th></tr></thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="4" class="text-center py-4 text-muted">Chưa có học viên nào đặt chỗ cho lớp này trong khoảng thời gian đã chọn.</td></tr>
+                }
+                @foreach (var b in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (!string.IsNullOrEmpty(b.Member?.AvatarUrl))
+                                {
+                                    <img src="@b.Member.AvatarUrl" alt="@b.Member.FullName" class="img-fluid" loading="lazy" style="width:32px;height:32px;border-radius:50%;object-fit:cover" />
+                                }
+                                <strong style="color:#fff">@b.Member?.FullName</strong>
+                            </div>
+                        </td>
+                        <td>@b.BookingDate.ToString("dd/MM/yyyy")</td>
+                        <td><span class="badge bg-warning text-dark">Đã đặt</span></td>
+                        <td><span class="text-muted small">@b.CreatedAt.ToString("HH:mm dd/MM")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

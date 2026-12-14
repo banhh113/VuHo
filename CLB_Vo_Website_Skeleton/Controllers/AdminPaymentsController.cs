@@ -104,8 +104,50 @@ public class AdminPaymentsController : Controller
 
         payment.Status = PackagePaymentStatus.Confirmed;
         payment.ReviewedAt = TimeHelper.NowVN();
+
+        // AUD-01: kích hoạt gói tập trong CÙNG transaction (idempotent theo thanh toán).
+        // Thanh toán phụ kiện (không có Member/Package liên kết) thì bỏ qua kích hoạt.
+        MemberSubscription? activatedSub = null;
+        string? activationNote = null;
+        if (payment.MemberId != null && payment.PackageId != null)
+        {
+            var activation = new SubscriptionActivationService(_db);
+            try
+            {
+                var (sub, created) = await activation.ActivateForPaymentAsync(payment, HttpContext.RequestAborted);
+                activatedSub = sub;
+                activationNote = created
+                    ? $"Đã kích hoạt gói “{payment.PackageName}” ({sub.TotalSessions} buổi, đến {sub.EndDate:dd/MM/yyyy})."
+                    : "Gói của thanh toán này đã được kích hoạt trước đó (chống trùng).";
+            }
+            catch (InvalidOperationException ex)
+            {
+                await transaction.RollbackAsync();
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
+        if (activatedSub != null && payment.MemberId != null)
+        {
+            var memberUserId = await _db.Members.AsNoTracking()
+                .Where(m => m.Id == payment.MemberId.Value)
+                .Select(m => m.UserId)
+                .FirstOrDefaultAsync(HttpContext.RequestAborted);
+            if (!string.IsNullOrWhiteSpace(memberUserId) && !string.IsNullOrWhiteSpace(activationNote))
+            {
+                try
+                {
+                    await _notificationService.NotifyUserAsync(memberUserId,
+                        "Gói tập đã được kích hoạt",
+                        $"CLB đã xác nhận thanh toán “{payment.PackageName}”. {activationNote}",
+                        "/portal", HttpContext.RequestAborted);
+                }
+                catch { /* thông báo lỗi không được làm hỏng xác nhận thanh toán */ }
+            }
+        }
         await _auditService.LogAsync("Confirm", "PackagePayment", payment.Id.ToString(), "Xác nhận thanh toán.");
         if (payment.LinkedOrder != null)
             await _auditService.LogAsync("UpdateStatus", "Order", payment.LinkedOrder.Id.ToString(),
@@ -119,7 +161,8 @@ public class AdminPaymentsController : Controller
             + $"Số tiền: {payment.Amount:N0} đ\n\n"
             + "Cảm ơn bạn đã đăng ký tập luyện tại CLB.");
 
-        TempData["Success"] = $"Đã xác nhận thanh toán {payment.ReferenceCode}.";
+        TempData["Success"] = $"Đã xác nhận thanh toán {payment.ReferenceCode}." +
+            (string.IsNullOrWhiteSpace(activationNote) ? "" : $" {activationNote}");
         return RedirectToAction(nameof(Index));
     }
 
@@ -187,14 +230,41 @@ public class AdminPaymentsController : Controller
         payment.RefundReviewedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         payment.RefundReviewedByName = User.Identity?.Name;
         payment.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? "Đã hoàn tiền" : adminNote.Trim();
-        var subscriptions = await _db.MemberSubscriptions.Where(subscription => payment.MemberId != null
-                && subscription.MemberId == payment.MemberId && payment.PackageId != null
-                && subscription.PackageId == payment.PackageId && subscription.Status == SubscriptionStatus.Active
-                && subscription.CreatedAt >= payment.CreatedAt)
-            .OrderByDescending(subscription => subscription.CreatedAt).Take(1)
+        // AUD-01/refund: hủy đúng gói do chính thanh toán này kích hoạt (SourcePaymentId)
+        // trước; chỉ khi thanh toán CHƯA TỪNG có subscription nguồn ở BẤT KỲ trạng thái
+        // nào (dữ liệu cũ trước đợt master fix) mới dùng heuristic theo
+        // Member+Package+ngày tạo. Nếu gói nguồn đã Paused/Cancelled/Expired thì KHÔNG
+        // fallback — tránh hủy nhầm một gói Active khác cùng Member/Package.
+        var subscriptions = await _db.MemberSubscriptions
+            .Where(subscription => subscription.SourcePaymentId == payment.Id
+                && subscription.Status == SubscriptionStatus.Active)
             .ToListAsync(HttpContext.RequestAborted);
+        var hasSourceSubscription = subscriptions.Count > 0
+            || await _db.MemberSubscriptions.AnyAsync(
+                subscription => subscription.SourcePaymentId == payment.Id,
+                HttpContext.RequestAborted);
+        if (!hasSourceSubscription && payment.MemberId != null && payment.PackageId != null)
+        {
+            subscriptions = await _db.MemberSubscriptions.Where(subscription =>
+                    subscription.MemberId == payment.MemberId
+                    && subscription.PackageId == payment.PackageId && subscription.Status == SubscriptionStatus.Active
+                    && subscription.CreatedAt >= payment.CreatedAt)
+                .OrderByDescending(subscription => subscription.CreatedAt).Take(1)
+                .ToListAsync(HttpContext.RequestAborted);
+        }
         foreach (var subscription in subscriptions) subscription.Status = SubscriptionStatus.Cancelled;
-        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        try
+        {
+            await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // AUD-09: gói vừa bị sửa bởi thao tác song song (RowVersion) — báo rõ
+            // để Admin tải lại trang thay vì lỗi hệ thống 500.
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            TempData["Error"] = "Dữ liệu gói tập vừa được thay đổi bởi thao tác khác. Vui lòng tải lại trang và thử lại.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
         await transaction.CommitAsync(HttpContext.RequestAborted);
 
         await _auditService.LogAsync("ApproveRefund", "PackagePayment", id.ToString(),

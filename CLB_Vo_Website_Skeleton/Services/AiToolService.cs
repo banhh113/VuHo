@@ -441,4 +441,450 @@ public sealed class AiToolService : IAiToolService
     /// <summary>Kiểm quyền Staff xem tồn kho (theo catalog).</summary>
     public async Task<bool> StaffCanSeeInventoryAsync(System.Security.Claims.ClaimsPrincipal user, CancellationToken cancellationToken = default) =>
         await _rolePermissions.HasPermissionAsync(user, "inventory-management", cancellationToken);
+
+    // =====================================================
+    // HLV (Coach) TOOL — chỉ dữ liệu thuộc lớp được phân công cho chính HLV.
+    // UserId luôn từ server context; mọi truy vấn đều lọc theo CoachUserId
+    // (kèm CoachName legacy qua danh sách tên đã giải quyết ở tầng gọi).
+    // =====================================================
+
+    private async Task<(List<int> ClassIds, string CoachName)> ResolveCoachClassesAsync(string coachUserId, CancellationToken cancellationToken)
+    {
+        // AUD-05: sở hữu lớp chỉ theo CoachUserId (server). CoachName chỉ để hiển thị.
+        var coachName = await _db.Members.AsNoTracking()
+            .Where(m => m.UserId == coachUserId)
+            .Select(m => m.FullName)
+            .FirstOrDefaultAsync(cancellationToken) ?? "";
+        var ids = await _db.ClassSchedules.AsNoTracking()
+            .Where(s => s.CoachUserId == coachUserId)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+        return (ids, coachName);
+    }
+
+    private static string DayLabelVung(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4",
+        DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7",
+        _ => "Chủ nhật"
+    };
+
+    /// <summary>Danh sách lớp HLV phụ trách (mã lớp, bộ môn, lịch, sĩ số hiện tại/tối đa).</summary>
+    public async Task<string> GetMyClassesAsync(string coachUserId, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return "Bạn hiện chưa được phân công phụ trách lớp nào.";
+        var rawClasses = await _db.ClassSchedules.AsNoTracking()
+            .Include(s => s.ClubLocation)
+            .Where(s => ids.Contains(s.Id))
+            .ToListAsync(cancellationToken);
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        var classes = rawClasses.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime).ToList();
+        var sb = new StringBuilder();
+        sb.AppendLine($"Bạn đang phụ trách {classes.Count} lớp:");
+        foreach (var c in classes)
+        {
+            var enrolled = await _db.ClassEnrollments.CountAsync(e => e.ClassId == c.Id && e.Status == "Active", cancellationToken);
+            sb.AppendLine($"- [{c.ClassCode ?? ("Lớp #" + c.Id)}] {c.Name} ({c.Discipline ?? "chưa ghi bộ môn"}) — {DayLabelVung(c.DayOfWeek)} {c.StartTime:hh\\:mm}–{c.EndTime:hh\\:mm}" +
+                (c.ClubLocation != null ? $" tại {c.ClubLocation.Name}" : "") +
+                $"; sĩ số {enrolled}" + (c.Capacity.HasValue ? $"/{c.Capacity.Value}" : "") +
+                $"; trạng thái {(c.IsActive ? "đang hoạt động" : "đã dừng")} ({c.Status}).");
+        }
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>Thống kê lớp của HLV: số lớp, tổng võ sinh (không trùng), sĩ số từng lớp.</summary>
+    public async Task<string> GetMyClassStatisticsAsync(string coachUserId, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return "Bạn hiện chưa được phân công phụ trách lớp nào.";
+        var enrollments = await _db.ClassEnrollments.AsNoTracking()
+            .Where(e => ids.Contains(e.ClassId) && e.Status == "Active")
+            .ToListAsync(cancellationToken);
+        var sb = new StringBuilder();
+        sb.AppendLine($"Số lớp phụ trách: {ids.Count}.");
+        sb.AppendLine($"Tổng lượt xếp lớp: {enrollments.Count}; võ sinh khác nhau: {enrollments.Select(e => e.MemberId).Distinct().Count()}.");
+        foreach (var g in enrollments.GroupBy(e => e.ClassId).OrderBy(g => g.Key))
+        {
+            var cls = await _db.ClassSchedules.AsNoTracking().Where(s => s.Id == g.Key).Select(s => new { s.ClassCode, s.Name }).FirstOrDefaultAsync(cancellationToken);
+            sb.AppendLine($"- Lớp [{cls?.ClassCode ?? ("#" + g.Key)}] {cls?.Name}: {g.Count()} võ sinh.");
+        }
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>Lịch dạy của HLV: hôm nay + cả tuần (theo DayOfWeek của lịch lớp).</summary>
+    public async Task<string> GetMyScheduleAsync(string coachUserId, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return "Bạn hiện chưa có lịch dạy nào vì chưa được phân công lớp.";
+        var now = TimeHelper.NowVN();
+        var rawClasses = await _db.ClassSchedules.AsNoTracking()
+            .Include(s => s.ClubLocation)
+            .Where(s => ids.Contains(s.Id) && s.IsActive)
+            .ToListAsync(cancellationToken);
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        var classes = rawClasses.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime).ToList();
+        var sb = new StringBuilder();
+        sb.AppendLine($"Hôm nay ({now:dd/MM/yyyy}, {DayLabelVung(now.DayOfWeek)}):");
+        var todayClasses = classes.Where(c => c.DayOfWeek == now.DayOfWeek).ToList();
+        if (todayClasses.Count == 0) sb.AppendLine("Hôm nay bạn không có buổi dạy nào trong lịch lớp.");
+        foreach (var c in todayClasses)
+            sb.AppendLine($"- {c.StartTime:hh\\:mm}–{c.EndTime:hh\\:mm}: [{c.ClassCode ?? ("#" + c.Id)}] {c.Name}" + (c.ClubLocation != null ? $" tại {c.ClubLocation.Name}" : "") + ".");
+        sb.AppendLine("Lịch dạy cả tuần:");
+        foreach (var c in classes)
+            sb.AppendLine($"- {DayLabelVung(c.DayOfWeek)} {c.StartTime:hh\\:mm}–{c.EndTime:hh\\:mm}: [{c.ClassCode ?? ("#" + c.Id)}] {c.Name}.");
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>Thống kê điểm danh QR của các lớp HLV phụ trách (tháng này + tổng).</summary>
+    public async Task<string> GetMyAttendanceStatisticsAsync(string coachUserId, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return "Bạn hiện chưa được phân công phụ trách lớp nào.";
+        var now = TimeHelper.NowVN();
+        var monthStart = new DateTime(now.Year, now.Month, 1);
+        var monthCount = await _db.AttendanceRecords.AsNoTracking()
+            .CountAsync(a => a.ClassId != null && ids.Contains(a.ClassId.Value) && a.CheckInTime >= monthStart, cancellationToken);
+        var totalCount = await _db.AttendanceRecords.AsNoTracking()
+            .CountAsync(a => a.ClassId != null && ids.Contains(a.ClassId.Value), cancellationToken);
+        // Vắng theo đặt chỗ hôm nay/tuần: NoShow của lớp thuộc phân công.
+        var today = now.Date;
+        var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var noShowWeek = await _db.ClassBookings.AsNoTracking()
+            .Where(b => ids.Contains(b.ScheduleId) && b.Status == BookingStatus.NoShow && b.BookingDate >= weekStart && b.BookingDate < weekStart.AddDays(7))
+            .CountAsync(cancellationToken);
+        var attendedWeek = await _db.ClassBookings.AsNoTracking()
+            .Where(b => ids.Contains(b.ScheduleId) && b.Status == BookingStatus.Attended && b.BookingDate >= weekStart && b.BookingDate < weekStart.AddDays(7))
+            .CountAsync(cancellationToken);
+        var sb = new StringBuilder();
+        sb.AppendLine("THỐNG KÊ ĐIỂM DANH CÁC LỚP CỦA BẠN (QR + đặt chỗ):");
+        sb.AppendLine($"- Lượt điểm danh QR tháng này: {monthCount}; tổng từ trước: {totalCount}.");
+        sb.AppendLine($"- Tuần này (đặt chỗ): đi tập {attendedWeek}, vắng mặt (NoShow) {noShowWeek}.");
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>Danh sách võ sinh của lớp HLV phân công (chỉ tên + trình độ; không thông tin nhạy cảm).</summary>
+    public async Task<string> GetClassMembersAsync(string coachUserId, int? classId, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return "Bạn hiện chưa được phân công phụ trách lớp nào.";
+        var targetIds = classId.HasValue ? ids.Where(id => id == classId.Value).ToList() : ids;
+        if (classId.HasValue && targetIds.Count == 0)
+            return "Bạn không được phân công phụ trách lớp được hỏi nên trợ lý không tra cứu danh sách võ sinh của lớp đó.";
+        var enrollments = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .Where(e => targetIds.Contains(e.ClassId) && e.Status == "Active")
+            .OrderBy(e => e.ClassId).ThenBy(e => e.Member!.FullName)
+            .ToListAsync(cancellationToken);
+        if (enrollments.Count == 0) return "Các lớp của bạn hiện chưa có võ sinh xếp lớp cố định.";
+        var sb = new StringBuilder();
+        var currentClass = 0;
+        foreach (var e in enrollments)
+        {
+            if (e.ClassId != currentClass)
+            {
+                currentClass = e.ClassId;
+                var cls = await _db.ClassSchedules.AsNoTracking().Where(s => s.Id == e.ClassId).Select(s => new { s.ClassCode, s.Name }).FirstOrDefaultAsync(cancellationToken);
+                sb.AppendLine($"Lớp [{cls?.ClassCode ?? ("#" + e.ClassId)}] {cls?.Name}:");
+            }
+            sb.AppendLine($"- #{e.MemberId} {e.Member?.FullName}" + (string.IsNullOrWhiteSpace(e.Member?.Level) ? "" : $" (trình độ {e.Member!.Level})") + ".");
+        }
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>
+    /// Resolve võ sinh theo tên trong phạm vi lớp của HLV: chỉ chấp nhận khi
+    /// có đúng 1 võ sinh Active khớp tên (không dấu). Nhiều/không khớp thì
+    /// trả về ghi chú liệt kê tối đa 5 ứng viên trong phạm vi để HLV chọn lại.
+    /// Không bao giờ tra theo tên ngoài phạm vi lớp của HLV.
+    /// </summary>
+    public async Task<(int? MemberId, string? AmbiguityNote)> ResolveCoachMemberByNameAsync(string coachUserId, string question, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return (null, "Bạn hiện chưa được phân công phụ trách lớp nào.");
+
+        var explicitId = AiIntentService.ExtractMentionedMemberId(question);
+        if (explicitId != null) return (explicitId, null);
+
+        var normalizedQuestion = AiFaqService.Normalize(question);
+        if (string.IsNullOrWhiteSpace(normalizedQuestion)) return (null, null);
+
+        var candidates = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .Where(e => ids.Contains(e.ClassId) && e.Status == "Active" && e.Member != null && !e.Member.IsDeleted)
+            .Select(e => new { e.MemberId, Name = e.Member!.FullName })
+            .ToListAsync(cancellationToken);
+
+        var matches = candidates
+            .Where(c => !string.IsNullOrWhiteSpace(c.Name)
+                && normalizedQuestion.Contains(AiFaqService.Normalize(c.Name), StringComparison.Ordinal))
+            .GroupBy(c => c.MemberId)
+            .Select(g => g.First())
+            .ToList();
+
+        if (matches.Count == 1) return (matches[0].MemberId, null);
+        if (matches.Count > 1)
+        {
+            var names = string.Join(", ", matches.Take(5).Select(m => $"{m.Name} (#{m.MemberId})"));
+            return (null, $"Có {matches.Count} võ sinh cùng khớp tên trong lớp của bạn: {names}. Bạn nêu rõ mã #... của võ sinh cần xem.");
+        }
+        return (null, "Không tìm thấy võ sinh nào khớp tên trong các lớp bạn phụ trách.");
+    }
+
+    private async Task<bool> CoachOwnsMemberAsync(string coachUserId, int memberId, CancellationToken cancellationToken)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        return ids.Count > 0 && await _db.ClassEnrollments.AsNoTracking()
+            .AnyAsync(e => ids.Contains(e.ClassId) && e.MemberId == memberId && e.Status == "Active", cancellationToken);
+    }
+
+    /// <summary>Lịch sử điểm danh của MỘT võ sinh thuộc lớp HLV phụ trách.</summary>
+    public async Task<string> GetMemberAttendanceAsync(string coachUserId, int memberId, CancellationToken cancellationToken = default)
+    {
+        if (!await CoachOwnsMemberAsync(coachUserId, memberId, cancellationToken))
+            return "Võ sinh được hỏi không thuộc lớp nào bạn phụ trách nên trợ lý không tra cứu được.";
+        var member = await _db.Members.AsNoTracking().Where(m => m.Id == memberId).Select(m => m.FullName).FirstOrDefaultAsync(cancellationToken);
+        var now = TimeHelper.NowVN();
+        var monthStart = new DateTime(now.Year, now.Month, 1);
+        var monthCount = await _db.AttendanceRecords.AsNoTracking().CountAsync(a => a.MemberId == memberId && a.CheckInTime >= monthStart, cancellationToken);
+        var recent = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.MemberId == memberId).OrderByDescending(a => a.CheckInTime).Take(10)
+            .Select(a => a.CheckInTime).ToListAsync(cancellationToken);
+        var sb = new StringBuilder();
+        sb.AppendLine($"ĐIỂM DANH CỦA {member ?? "võ sinh"}:");
+        sb.AppendLine($"- Tháng này: {monthCount} buổi điểm danh QR.");
+        sb.AppendLine(recent.Count == 0 ? "- Chưa có lịch sử điểm danh." : "- Gần nhất: " + string.Join(", ", recent.Select(t => t.ToString("dd/MM/yyyy HH:mm"))));
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>Tiến độ/nhận xét của MỘT võ sinh thuộc lớp HLV phụ trách.</summary>
+    public async Task<string> GetMemberProgressAsync(string coachUserId, int memberId, CancellationToken cancellationToken = default)
+    {
+        if (!await CoachOwnsMemberAsync(coachUserId, memberId, cancellationToken))
+            return "Võ sinh được hỏi không thuộc lớp nào bạn phụ trách nên trợ lý không tra cứu được.";
+        var rows = await _db.ProgressNotes.AsNoTracking()
+            .Where(p => p.MemberId == memberId).OrderByDescending(p => p.Date).Take(10)
+            .Select(p => new { p.Date, p.CoachName, p.Note }).ToListAsync(cancellationToken);
+        var level = await _db.Members.AsNoTracking().Where(m => m.Id == memberId).Select(m => m.Level).FirstOrDefaultAsync(cancellationToken);
+        var sb = new StringBuilder();
+        sb.AppendLine($"TIẾN ĐỘ (trình độ hiện tại: {(string.IsNullOrWhiteSpace(level) ? "chưa ghi" : level)}):");
+        if (rows.Count == 0) sb.AppendLine("- Chưa có nhận xét tiến độ nào.");
+        foreach (var r in rows) sb.AppendLine($"- {r.Date:dd/MM/yyyy} bởi {r.CoachName}: {r.Note}");
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>Thống kê hoạt động dạy của HLV: số buổi lớp đã diễn ra theo lịch + điểm danh lớp tháng này.</summary>
+    public async Task<string> GetMyTeachingStatisticsAsync(string coachUserId, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        if (ids.Count == 0) return "Bạn hiện chưa được phân công phụ trách lớp nào.";
+        var now = TimeHelper.NowVN();
+        var monthStart = new DateTime(now.Year, now.Month, 1);
+        var sessionsThisMonth = await _db.AttendanceRecords.AsNoTracking()
+            .CountAsync(a => a.ClassId != null && ids.Contains(a.ClassId.Value) && a.CheckInTime >= monthStart, cancellationToken);
+        var lastCheckIn = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.ClassId != null && ids.Contains(a.ClassId.Value))
+            .OrderByDescending(a => a.CheckInTime).Select(a => (DateTime?)a.CheckInTime).FirstOrDefaultAsync(cancellationToken);
+        var sb = new StringBuilder();
+        sb.AppendLine($"HOẠT ĐỘNG DẠY CỦA BẠN:");
+        sb.AppendLine($"- Số lớp phụ trách: {ids.Count}.");
+        sb.AppendLine($"- Lượt điểm danh QR trong các lớp của bạn tháng này: {sessionsThisMonth}.");
+        sb.AppendLine(lastCheckIn.HasValue ? $"- Buổi gần nhất có ghi nhận điểm danh: {lastCheckIn.Value:dd/MM/yyyy HH:mm}." : "- Chưa có buổi nào có ghi nhận điểm danh.");
+        return sb.ToString().Trim();
+    }
+
+    // =====================================================
+    // Tool bổ sung theo intent: số liệu tính trực tiếp từ DB, không đếm bằng chuỗi CoachName.
+    // =====================================================
+
+    /// <summary>Tổng võ sinh hợp lệ = Member chưa xóa mềm và không phải HLV/Trợ giảng.</summary>
+    public async Task<string> GetClubMemberCountAsync(CancellationToken cancellationToken = default)
+    {
+        var (now, monthStart, nextMonthStart, _) = Periods();
+        _ = now;
+        var total = await _db.Members.AsNoTracking()
+            .CountAsync(m => m.Category != "HLV" && m.Category != "Trợ giảng" && !m.IsDeleted, cancellationToken);
+        var active = await _db.Members.AsNoTracking()
+            .Where(m => m.Category != "HLV" && m.Category != "Trợ giảng" && !m.IsDeleted &&
+                _db.MemberSubscriptions.Any(s => s.MemberId == m.Id && s.Status == SubscriptionStatus.Active && s.EndDate >= DateTime.Today))
+            .CountAsync(cancellationToken);
+        var newThisMonth = await _db.Members.AsNoTracking()
+            .CountAsync(m => m.Category != "HLV" && m.Category != "Trợ giảng" && !m.IsDeleted &&
+                m.JoinDate >= monthStart && m.JoinDate < nextMonthStart, cancellationToken);
+        return $"Tổng số võ sinh toàn CLB: {total} (đang còn gói hợp lệ: {active}; gia nhập mới tháng này theo ngày gia nhập: {newThisMonth}). " +
+               "Số này loại trừ hồ sơ HLV/Trợ giảng và hồ sơ đã xóa mềm.";
+    }
+
+    /// <summary>
+    /// Tổng HLV toàn CLB: hợp nhất (distinct) CoachUserId đang được phân công vào lớp Active
+    /// và hồ sơ Member HLV/Trợ giảng còn hoạt động có liên kết UserId. Một HLV dạy nhiều lớp
+    /// chỉ đếm một lần. Không dùng chuỗi CoachName làm nguồn đếm.
+    /// </summary>
+    public async Task<string> GetClubCoachCountAsync(CancellationToken cancellationToken = default)
+    {
+        var assignedIds = await _db.ClassSchedules.AsNoTracking()
+            .Where(s => s.IsActive && s.CoachUserId != null && s.CoachUserId != "")
+            .Select(s => s.CoachUserId!)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var profileIds = await _db.Members.AsNoTracking()
+            .Where(m => (m.Category == "HLV" || m.Category == "Trợ giảng") && !m.IsDeleted && m.UserId != null && m.UserId != "")
+            .Select(m => m.UserId!)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var all = assignedIds.Union(profileIds, StringComparer.OrdinalIgnoreCase).ToList();
+        var legacyOnly = await _db.ClassSchedules.AsNoTracking()
+            .CountAsync(s => s.IsActive && (s.CoachUserId == null || s.CoachUserId == "") && s.CoachName != "", cancellationToken);
+        var sb = new StringBuilder();
+        sb.AppendLine($"Tổng số HLV toàn CLB: {all.Count} tài khoản khác nhau (đang được phân công vào lớp: {assignedIds.Count}; có hồ sơ HLV còn hoạt động: {profileIds.Count}).");
+        if (legacyOnly > 0)
+            sb.AppendLine($"Lưu ý dữ liệu: còn {legacyOnly} lớp đang hoạt động chưa liên kết CoachUserId (chỉ có tên HLV dạng chuỗi) nên chưa tính vào tổng theo ID; cần Admin gán lại HLV theo tài khoản để số liệu chính xác tuyệt đối.");
+        return sb.ToString().Trim();
+    }
+
+    public async Task<string> GetClubClassCountAsync(CancellationToken cancellationToken = default)
+    {
+        var active = await _db.ClassSchedules.AsNoTracking().CountAsync(s => s.IsActive, cancellationToken);
+        var total = await _db.ClassSchedules.AsNoTracking().CountAsync(cancellationToken);
+        return $"Tổng số lớp đang hoạt động: {active} (tổng số lớp trong hệ thống gồm cả đã ngừng/kết thúc: {total}).";
+    }
+
+    /// <summary>Số võ sinh Active theo từng lớp Active, sắp xếp giảm dần — tính trực tiếp từ ClassEnrollments.</summary>
+    public async Task<string> GetClassMemberCountsAsync(CancellationToken cancellationToken = default)
+    {
+        var raw = await _db.ClassSchedules.AsNoTracking()
+            .Where(s => s.IsActive)
+            .Select(s => new { s.Id, s.Name, s.ClassCode, EnrolledCount = s.Enrollments.Count(e => e.Status == "Active") })
+            .ToListAsync(cancellationToken);
+        if (raw.Count == 0) return "CLB hiện chưa có lớp nào đang hoạt động.";
+        var ordered = raw.OrderByDescending(x => x.EnrolledCount).ThenBy(x => x.Name).ToList();
+        var sb = new StringBuilder("Số võ sinh đang xếp lớp theo từng lớp đang hoạt động:");
+        foreach (var c in ordered)
+            sb.AppendLine($"- {c.Name}{(string.IsNullOrWhiteSpace(c.ClassCode) ? "" : $" ({c.ClassCode})")}: {c.EnrolledCount} võ sinh.");
+        return sb.ToString().Trim();
+    }
+
+    /// <summary>
+    /// Số HLV phân công vào một lớp cụ thể (theo classId tường minh từ câu hỏi/host).
+    /// Mô hình hiện tại mỗi lớp tối đa 1 CoachUserId, nên kết quả luôn 0 hoặc 1 —
+    /// trả lời đúng sự thật đó thay vì đoán nhiều HLV theo chuỗi tên.
+    /// </summary>
+    public async Task<string> GetClassCoachCountAsync(int? classId, CancellationToken cancellationToken = default)
+    {
+        if (classId == null)
+        {
+            var perClass = await _db.ClassSchedules.AsNoTracking()
+                .Where(s => s.IsActive)
+                .Select(s => new { s.Id, s.Name, s.ClassCode, s.CoachUserId, s.CoachName })
+                .ToListAsync(cancellationToken);
+            if (perClass.Count == 0) return "CLB hiện chưa có lớp nào đang hoạt động.";
+            var sb = new StringBuilder("Số HLV được phân công theo từng lớp đang hoạt động (mỗi lớp hiện tối đa 1 HLV phụ trách theo CoachUserId):");
+            foreach (var c in perClass.OrderBy(x => x.Name))
+            {
+                var code = string.IsNullOrWhiteSpace(c.ClassCode) ? "" : $" ({c.ClassCode})";
+                sb.AppendLine(string.IsNullOrWhiteSpace(c.CoachUserId)
+                    ? $"- {c.Name}{code}: chưa liên kết tài khoản HLV (CoachName chuỗi: {(string.IsNullOrWhiteSpace(c.CoachName) ? "trống" : c.CoachName)})."
+                    : $"- {c.Name}{code}: 1 HLV phụ trách.");
+            }
+            return sb.ToString().Trim();
+        }
+
+        var cls = await _db.ClassSchedules.AsNoTracking()
+            .Where(s => s.Id == classId.Value)
+            .Select(s => new { s.Id, s.Name, s.ClassCode, s.CoachUserId, s.CoachName, s.IsActive })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (cls == null) return $"Không tìm thấy lớp với mã số {classId.Value}.";
+        var codeText = string.IsNullOrWhiteSpace(cls.ClassCode) ? "" : $" ({cls.ClassCode})";
+        if (!string.IsNullOrWhiteSpace(cls.CoachUserId))
+            return $"Lớp “{cls.Name}”{codeText} hiện có 1 HLV phụ trách theo tài khoản được phân công.";
+        return $"Lớp “{cls.Name}”{codeText} chưa liên kết tài khoản HLV theo CoachUserId" +
+               (string.IsNullOrWhiteSpace(cls.CoachName) ? "." : $" (chỉ có tên chuỗi: {cls.CoachName}).") +
+               " Mô hình hiện tại mỗi lớp tối đa 1 HLV phụ trách.";
+    }
+
+    /// <summary>Hồ sơ của chính HLV: Member liên kết theo UserId phía server (không nhận từ client).</summary>
+    public async Task<string> GetCoachOwnProfileAsync(string coachUserId, CancellationToken cancellationToken = default)
+    {
+        var member = await _db.Members.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.UserId == coachUserId && !m.IsDeleted, cancellationToken);
+        if (member == null)
+            return "Tài khoản của bạn chưa liên kết hồ sơ Member/HLV trong hệ thống. Vui lòng nhờ Admin/Staff bổ sung hồ sơ để trợ lý tra cứu được.";
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        return $"Hồ sơ HLV của bạn: {member.FullName}" +
+               (string.IsNullOrWhiteSpace(member.Level) ? "" : $", trình độ/chuyên môn: {member.Level}") +
+               $". Bạn đang phụ trách {ids.Count} lớp.";
+    }
+
+    /// <summary>
+    /// Tình trạng gói mức cần thiết cho Coach: chỉ trạng thái/còn buổi/còn hạn,
+    /// KHÔNG trả giá tiền. Chỉ cho võ sinh thuộc lớp HLV phụ trách.
+    /// </summary>
+    public async Task<string> GetMemberPackageStatusForCoachAsync(string coachUserId, int memberId, CancellationToken cancellationToken = default)
+    {
+        if (!await CoachOwnsMemberAsync(coachUserId, memberId, cancellationToken))
+            return "Võ sinh được hỏi không thuộc lớp nào bạn phụ trách nên trợ lý không tra cứu được tình trạng gói tập.";
+
+        var member = await _db.Members.AsNoTracking()
+            .Where(m => m.Id == memberId)
+            .Select(m => new { m.FullName })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (member == null) return "Không tìm thấy võ sinh được hỏi.";
+
+        var sub = await _db.MemberSubscriptions.AsNoTracking()
+            .Include(s => s.Package)
+            .Where(s => s.MemberId == memberId)
+            .OrderByDescending(s => s.EndDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (sub == null)
+            return $"{member.FullName} hiện chưa có gói tập nào trong hệ thống.";
+
+        var name = string.IsNullOrWhiteSpace(sub.Package?.Name) ? "Gói tập" : sub.Package!.Name;
+        return $"{member.FullName} — Gói \"{name}\": trạng thái {StatusText(sub.Status)}; còn {sub.RemainingSessions}/{sub.TotalSessions} buổi; hạn đến {D(sub.EndDate)}.";
+    }
+
+    /// <summary>
+    /// Võ sinh vắng: thuộc lớp HLV phụ trách (Active), không có AttendanceRecord trong ngày đích,
+    /// và ngày đích là ngày đã qua hoặc hôm nay. Tương lai không kết luận vắng.
+    /// </summary>
+    public async Task<string> GetAbsentMembersAsync(string coachUserId, int? classId, DateTime? date, CancellationToken cancellationToken = default)
+    {
+        var (ids, _) = await ResolveCoachClassesAsync(coachUserId, cancellationToken);
+        var targetIds = ids.Where(id => classId == null || id == classId.Value).ToList();
+        if (targetIds.Count == 0)
+            return classId != null
+                ? "Bạn không được phân công phụ trách lớp được hỏi nên trợ lý không tra cứu được danh sách vắng mặt của lớp đó."
+                : "Bạn hiện chưa được phân công phụ trách lớp nào.";
+
+        var day = (date ?? TimeHelper.NowVN().AddDays(-1)).Date;
+        var today = TimeHelper.NowVN().Date;
+        if (day > today)
+            return $"Ngày {D(day)} là ngày trong tương lai nên chưa thể xác định võ sinh vắng mặt.";
+
+        var enrollments = await _db.ClassEnrollments.AsNoTracking()
+            .Include(e => e.Member)
+            .Where(e => targetIds.Contains(e.ClassId) && e.Status == "Active")
+            .ToListAsync(cancellationToken);
+
+        var presentMemberIds = new HashSet<int>();
+        var dayEnd = day.AddDays(1);
+        var attendanceRows = await _db.AttendanceRecords.AsNoTracking()
+            .Where(a => a.ClassId != null && targetIds.Contains(a.ClassId.Value)
+                && a.CheckInTime >= day && a.CheckInTime < dayEnd)
+            .Select(a => a.MemberId)
+            .ToListAsync(cancellationToken);
+        foreach (var id in attendanceRows) presentMemberIds.Add(id);
+
+        var absent = enrollments
+            .Where(e => e.Member != null && !presentMemberIds.Contains(e.MemberId))
+            .OrderBy(e => e.Member!.FullName)
+            .ToList();
+        if (absent.Count == 0)
+            return $"Ngày {D(day)}: tất cả võ sinh trong lớp bạn phụ trách đều đã có ghi nhận điểm danh.";
+
+        var sb = new StringBuilder($"Ngày {D(day)} — võ sinh chưa có ghi nhận điểm danh trong lớp bạn phụ trách ({absent.Count} võ sinh):");
+        foreach (var e in absent.Take(30))
+            sb.AppendLine($"- {e.Member!.FullName}");
+        if (absent.Count > 30) sb.AppendLine($"... và {absent.Count - 30} võ sinh khác.");
+        return sb.ToString().Trim();
+    }
 }

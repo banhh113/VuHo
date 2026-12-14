@@ -24,19 +24,43 @@ namespace CLBVo.Controllers;
 [Route("admin/classes")]
 public class AdminClassesController : Controller
 {
-    private const string CoachRole = "Staff";
+    private const string CoachRole = "Coach";
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
     private readonly IAuditService _audit;
+    private readonly INotificationService _notifications;
 
-    public AdminClassesController(AppDbContext db, UserManager<IdentityUser> userManager, IAuditService audit)
+    public AdminClassesController(AppDbContext db, UserManager<IdentityUser> userManager, IAuditService audit, INotificationService notifications)
     {
         _db = db;
         _userManager = userManager;
         _audit = audit;
+        _notifications = notifications;
     }
 
     private string Actor => User.Identity?.Name ?? "system";
+
+    private static string DayLabelVi(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4",
+        DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7",
+        _ => "Chủ nhật"
+    };
+
+    /// <summary>Gửi thông báo cho HLV phụ trách lớp nếu lớp đã gán CoachUserId hợp lệ.</summary>
+    private async Task NotifyCoachAsync(ClassSchedule cls, string title, string body, string url, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(cls.CoachUserId))
+            return;
+        try
+        {
+            await _notifications.NotifyUserAsync(cls.CoachUserId, title, body, url, ct);
+        }
+        catch
+        {
+            // Thông báo lỗi không được làm hỏng nghiệp vụ chính.
+        }
+    }
 
     // ---------------- Tổng quan (Dashboard) ----------------
     [HttpGet("")]
@@ -175,6 +199,9 @@ public class AdminClassesController : Controller
         _db.ClassSchedules.Add(entity);
         await _db.SaveChangesAsync(ct);
         await _audit.LogAsync("class-create", "ClassSchedule", entity.Id.ToString(), entity.Name);
+        await NotifyCoachAsync(entity, "Bạn được phân công lớp mới",
+            $"Bạn được phân công phụ trách lớp “{entity.Name}” vào {DayLabelVi(entity.DayOfWeek)} {entity.StartTime:hh\\:mm}–{entity.EndTime:hh\\:mm}.",
+            $"/coach/class-detail/{entity.Id}", ct);
         TempData["ClassSuccess"] = $"Đã tạo lớp “{entity.Name}”.";
         return RedirectToAction(nameof(Details), new { id = entity.Id });
     }
@@ -209,6 +236,10 @@ public class AdminClassesController : Controller
         }
 
         var status = NormalizeStatus(model.Status);
+        var previousCoachUserId = entity.CoachUserId;
+        var previousDay = entity.DayOfWeek;
+        var previousStart = entity.StartTime;
+        var previousEnd = entity.EndTime;
         entity.Name = model.Name.Trim();
         entity.ClassCode = string.IsNullOrWhiteSpace(model.ClassCode) ? null : model.ClassCode.Trim().ToUpperInvariant();
         entity.Discipline = string.IsNullOrWhiteSpace(model.Discipline) ? null : model.Discipline.Trim();
@@ -223,6 +254,26 @@ public class AdminClassesController : Controller
         entity.IsActive = model.IsActive && status == ClassStatus.Active;
         await _db.SaveChangesAsync(ct);
         await _audit.LogAsync("class-update", "ClassSchedule", entity.Id.ToString(), entity.Name);
+        if (!string.IsNullOrWhiteSpace(previousCoachUserId)
+            && previousCoachUserId != entity.CoachUserId)
+        {
+            var previousClass = new ClassSchedule { Id = entity.Id, Name = entity.Name, CoachUserId = previousCoachUserId };
+            await NotifyCoachAsync(previousClass, "Đã thay đổi phân công lớp",
+                $"Bạn không còn phụ trách lớp “{entity.Name}”. Liên hệ quản trị nếu cần hỗ trợ.",
+                "/coach/classes", ct);
+        }
+        if (!string.IsNullOrWhiteSpace(entity.CoachUserId)
+            && (previousCoachUserId != entity.CoachUserId
+                || previousDay != entity.DayOfWeek
+                || previousStart != entity.StartTime
+                || previousEnd != entity.EndTime))
+        {
+            await NotifyCoachAsync(entity, "Phân công/lịch lớp có thay đổi",
+                string.IsNullOrWhiteSpace(previousCoachUserId)
+                    ? $"Bạn được phân công phụ trách lớp “{entity.Name}” vào {DayLabelVi(entity.DayOfWeek)} {entity.StartTime:hh\\:mm}–{entity.EndTime:hh\\:mm}."
+                    : $"Lịch lớp “{entity.Name}” đã thay đổi thành {DayLabelVi(entity.DayOfWeek)} {entity.StartTime:hh\\:mm}–{entity.EndTime:hh\\:mm}.",
+                $"/coach/class-detail/{entity.Id}", ct);
+        }
         TempData["ClassSuccess"] = $"Đã cập nhật lớp “{entity.Name}”.";
         return RedirectToAction(nameof(Details), new { id = entity.Id });
     }
@@ -239,6 +290,12 @@ public class AdminClassesController : Controller
         c.IsActive = toActive;
         await _db.SaveChangesAsync(ct);
         await _audit.LogAsync(toActive ? "class-activate" : "class-suspend", "ClassSchedule", c.Id.ToString(), c.Name);
+        await NotifyCoachAsync(c,
+            toActive ? "Lớp đã mở lại" : "Lớp đã tạm ngưng",
+            toActive
+                ? $"Lớp “{c.Name}” đã được mở lại. Lịch: {DayLabelVi(c.DayOfWeek)} {c.StartTime:hh\\:mm}–{c.EndTime:hh\\:mm}."
+                : $"Lớp “{c.Name}” đã được tạm ngưng. Liên hệ quản trị để biết thêm chi tiết.",
+            $"/coach/class-detail/{c.Id}", ct);
         TempData["ClassSuccess"] = toActive ? $"Đã mở lại lớp “{c.Name}”." : $"Đã tạm ngưng lớp “{c.Name}”.";
         return RedirectToAction(Request.Headers["Referer"].ToString().Contains("/details") ? nameof(Details) : nameof(Index),
             Request.Headers["Referer"].ToString().Contains("/details") ? new { id } : null);
@@ -441,6 +498,12 @@ public class AdminClassesController : Controller
 
             var rejectedCount = memberIds.Count - validMemberIds.Count;
             await _audit.LogAsync("class-enroll", "ClassSchedule", id.ToString(), $"added={validMemberIds.Count}");
+            if (validMemberIds.Count > 0)
+            {
+                await NotifyCoachAsync(lockedClass, "Có võ sinh mới được xếp vào lớp",
+                    $"Lớp “{lockedClass.Name}” vừa được xếp thêm {validMemberIds.Count} võ sinh.",
+                    $"/coach/class-detail/{id}", ct);
+            }
 
             TempData["ClassSuccess"] = validMemberIds.Count > 0
                 ? $"Đã xếp {validMemberIds.Count} võ sinh vào lớp “{lockedClass.Name}”."
@@ -534,6 +597,26 @@ public class AdminClassesController : Controller
             return RedirectToAction(nameof(Details), new { id = fromId });
         }
         await _audit.LogAsync("class-transfer", "ClassEnrollment", enrollment.Id.ToString(), $"{fromId}->{targetClassId}");
+        {
+            var memberName = await _db.Members.AsNoTracking()
+                .Where(m => m.Id == enrollment.MemberId)
+                .Select(m => m.FullName)
+                .FirstOrDefaultAsync(ct);
+            var fromClass = await _db.ClassSchedules.AsNoTracking().FirstOrDefaultAsync(x => x.Id == fromId, ct);
+            if (fromClass != null)
+            {
+                await NotifyCoachAsync(fromClass, "Võ sinh đã rời lớp",
+                    $"Võ sinh {memberName} đã được chuyển khỏi lớp “{fromClass.Name}”.",
+                    $"/coach/class-detail/{fromId}", ct);
+            }
+            var targetClass = await _db.ClassSchedules.AsNoTracking().FirstOrDefaultAsync(x => x.Id == targetClassId, ct);
+            if (targetClass != null)
+            {
+                await NotifyCoachAsync(targetClass, "Có võ sinh mới được xếp vào lớp",
+                    $"Võ sinh {memberName} vừa được xếp vào lớp “{targetClass.Name}”.",
+                    $"/coach/class-detail/{targetClassId}", ct);
+            }
+        }
         TempData["ClassSuccess"] = "Đã chuyển võ sinh sang lớp mới.";
         return RedirectToAction(nameof(Details), new { id = targetClassId });
     }
@@ -675,10 +758,53 @@ public class AdminClassesController : Controller
         {
             var user = await _userManager.FindByIdAsync(model.CoachUserId);
             if (user == null || !await _userManager.IsInRoleAsync(user, CoachRole))
-                ModelState.AddModelError(nameof(model.CoachUserId), "HLV được phân công phải là tài khoản Staff/HLV.");
+                ModelState.AddModelError(nameof(model.CoachUserId), "HLV được phân công phải là tài khoản có quyền HLV.");
+            else if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+                ModelState.AddModelError(nameof(model.CoachUserId), "HLV được phân công đã bị khóa tài khoản.");
         }
         if (model.EndTime <= model.StartTime)
             ModelState.AddModelError(nameof(model.EndTime), "Giờ kết thúc phải sau giờ bắt đầu.");
+        if (model.EndTime > model.StartTime && ModelState.IsValid)
+        {
+            // So sánh TimeSpan chỉ làm trong bộ nhớ (SQLite không dịch được);
+            // chỉ tải lớp cùng HLV/cùng thứ về rồi lọc chồng giờ phía client.
+            List<string> overlaps;
+            if (!string.IsNullOrWhiteSpace(model.CoachUserId) && model.CoachUserId != "manual")
+            {
+                var candidates = await _db.ClassSchedules.AsNoTracking()
+                    .Where(s => s.CoachUserId == model.CoachUserId
+                        && s.DayOfWeek == model.DayOfWeek
+                        && (excludeId == null || s.Id != excludeId.Value))
+                    .Select(s => new { s.Name, s.StartTime, s.EndTime })
+                    .ToListAsync(ct);
+                overlaps = candidates
+                    .Where(s => s.StartTime < model.EndTime && model.StartTime < s.EndTime)
+                    .Select(s => s.Name)
+                    .Take(3)
+                    .ToList();
+                if (overlaps.Count > 0)
+                    ModelState.AddModelError(nameof(model.CoachUserId),
+                        $"HLV đang có lớp khác trùng lịch: {string.Join(", ", overlaps.Select(n => $"“{n}”"))}.");
+            }
+            else if (!string.IsNullOrWhiteSpace(model.CoachName))
+            {
+                var coachName = model.CoachName.Trim();
+                var candidates = await _db.ClassSchedules.AsNoTracking()
+                    .Where(s => s.CoachName == coachName
+                        && s.DayOfWeek == model.DayOfWeek
+                        && (excludeId == null || s.Id != excludeId.Value))
+                    .Select(s => new { s.Name, s.StartTime, s.EndTime })
+                    .ToListAsync(ct);
+                overlaps = candidates
+                    .Where(s => s.StartTime < model.EndTime && model.StartTime < s.EndTime)
+                    .Select(s => s.Name)
+                    .Take(3)
+                    .ToList();
+                if (overlaps.Count > 0)
+                    ModelState.AddModelError(nameof(model.CoachName),
+                        $"HLV đang có lớp khác trùng lịch: {string.Join(", ", overlaps.Select(n => $"“{n}”"))}.");
+            }
+        }
     }
 
     private async Task FillFormOptionsAsync(ClassInputViewModel model, CancellationToken ct)

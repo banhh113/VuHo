@@ -1,0 +1,53 @@
+@model CLBVo.ViewModels.ProgressNoteInputModel
+@{
+    ViewData["Title"] = "Nhận xét tiến độ";
+    Layout = "_CoachLayout";
+    var member = ViewBag.Member as CLBVo.Models.Member;
+    var notes = ViewBag.Notes as List<CLBVo.Models.ProgressNote> ?? new();
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="pencil" size="26" /> Tiến độ — @(member?.FullName ?? "Võ sinh")</h1>
+        <p>Trình độ hiện tại: <strong style="color:#fff">@(string.IsNullOrWhiteSpace(member?.Level) ? "chưa ghi" : member!.Level)</strong></p>
+    </div>
+    <a href="/coach/student/@member?.Id" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Hồ sơ võ sinh</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <form asp-action="AddProgress" asp-route-memberId="@member?.Id" method="post" class="admin-panel" style="border-top:3px solid var(--gold)">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <div class="mb-3">
+                <label asp-for="Note" class="form-label">Nhận xét / kỹ năng đã đạt / cần cải thiện *</label>
+                <textarea asp-for="Note" class="form-control" rows="6" maxlength="1000" placeholder="VD: Đòn đá trước tiến bộ, giữ thăng bằng tốt hơn; buổi tới tập thêm đỡ đòn..."></textarea>
+                <span asp-validation-for="Note" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="NewLevel" class="form-label">Cập nhật trình độ (nếu có)</label>
+                <input asp-for="NewLevel" class="form-control" maxlength="100" placeholder="Để trống nếu giữ nguyên trình độ hiện tại" />
+                <span asp-validation-for="NewLevel" class="text-danger small"></span>
+            </div>
+            <button type="submit" class="btn btn-primary w-100"><icon name="save" size="16" /> Lưu nhận xét</button>
+            <p class="text-muted small mt-2 mb-0">Chỉ HLV được phân công lớp của võ sinh này mới ghi nhận xét được.</p>
+        </form>
+    </div>
+    <div class="col-lg-7">
+        <div class="admin-panel">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="clock" size="18" /> Lịch sử nhận xét</h2>
+            @if (notes.Count == 0) { <p class="text-muted mb-0">Chưa có nhận xét nào.</p> }
+            else
+            {
+                <div class="vstack gap-3">
+                    @foreach (var n in notes)
+                    {
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:12px">
+                            <div class="text-muted small">@n.Date.ToString("dd/MM/yyyy HH:mm") · bởi @n.CoachName</div>
+                            <div style="color:#e8ecf1">@n.Note</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -28,10 +28,10 @@ public static class DbSeeder
         foreach (var roleName in roles.Where(roleName => roleName != "Admin"))
         {
             var defaultPermissions = RolePermissionCatalog.DefaultPermissionsFor(roleName);
-            var configuredKeys = await context.RolePermissions
+            var configured = await context.RolePermissions
                 .Where(permission => permission.RoleName == roleName)
-                .Select(permission => permission.PermissionKey)
                 .ToListAsync();
+            var configuredKeys = configured.Select(permission => permission.PermissionKey).ToList();
             var missingPermissions = RolePermissionCatalog.All
                 .GroupBy(permission => permission.Key, StringComparer.Ordinal)
                 .Select(group => group.First())
@@ -44,6 +44,20 @@ public static class DbSeeder
             })
                 .ToList();
             context.RolePermissions.AddRange(missingPermissions);
+
+            // Bảo vệ nâng cấp DB cũ: các quyền Legacy đã bỏ khỏi mặc định Coach
+            // (dashboard, class-management) được thu hồi trên mọi deploy, kể cả
+            // khi Admin từng bật lại trước đó trong AdminRolePermissions —
+            // HLV chỉ dùng /coach, không lọt vào /admin/*.
+            if (roleName == "Coach")
+            {
+                var revokedPermissionKeys = new[] { "dashboard", "class-management" };
+                foreach (var permission in configured.Where(p =>
+                    revokedPermissionKeys.Contains(p.PermissionKey, StringComparer.Ordinal) && p.IsEnabled))
+                {
+                    permission.IsEnabled = false;
+                }
+            }
         }
         await context.SaveChangesAsync();
 

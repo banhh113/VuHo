@@ -1,68 +1,122 @@
 @model List<CLBVo.Models.ClassSchedule>
 @{
-    ViewData["Title"] = "Lịch dạy của tôi";
+    ViewData["Title"] = "Dashboard HLV";
+    Layout = "_CoachLayout";
     var coach = ViewBag.Coach as CLBVo.Models.Member;
+    var todayClasses = ViewBag.TodayClasses as List<CLBVo.Models.ClassSchedule> ?? new();
+    var upcoming = ViewBag.UpcomingClasses as List<CLBVo.Models.ClassSchedule> ?? new();
+    var newStudents = ViewBag.NewStudents as List<CLBVo.Models.ClassEnrollment> ?? new();
+    var recentNotifs = ViewBag.RecentNotifications as List<CLBVo.Models.Notification> ?? new();
+    var enrolledCounts = ViewBag.EnrolledCounts as Dictionary<int, int> ?? new();
+    var chart = ViewBag.Attendance7Days as List<(string Label, int Count)> ?? new();
+    var maxChart = chart.Count > 0 ? chart.Max(c => c.Count) : 0;
+    string DayLabel(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
 }
 
-<section class="section" style="padding-top:140px; background: #0d0d0d; min-height: 100vh;">
-    <div class="container">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h1 class="section-title mb-1" style="color: var(--gold);">Lịch dạy của tôi</h1>
-                <p class="text-muted mb-0">Chào HLV: <strong style="color:#fff">@(coach?.FullName ?? ViewBag.CoachDisplayName)</strong></p>
-            </div>
-            <a href="/portal" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Về trang cá nhân</a>
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="graduation-cap" size="26" /> Xin chào, @(coach?.FullName ?? ViewBag.CoachDisplayName)</h1>
+        <p>Dashboard HLV — dữ liệu thật từ các lớp bạn phụ trách.</p>
+    </div>
+    <div class="vh-head-actions">
+        <a href="/qr/scan" class="vh-btn vh-btn-red"><icon name="camera" size="18" /> Điểm danh QR</a>
+        <a href="/coach/schedule" class="vh-btn vh-btn-ghost"><icon name="calendar" size="18" /> Lịch tập</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="admin-panel h-100" style="border-top:3px solid var(--red)"><div class="text-muted small">Lớp đang phụ trách</div><div style="font-size:2rem;font-weight:800;color:#fff">@ViewBag.ClassCount</div></div></div>
+    <div class="col-6 col-lg-3"><div class="admin-panel h-100" style="border-top:3px solid var(--gold)"><div class="text-muted small">Võ sinh (không trùng)</div><div style="font-size:2rem;font-weight:800;color:#fff">@ViewBag.StudentCount</div></div></div>
+    <div class="col-6 col-lg-3"><div class="admin-panel h-100" style="border-top:3px solid var(--red)"><div class="text-muted small">Điểm danh QR tháng này</div><div style="font-size:2rem;font-weight:800;color:#fff">@ViewBag.AttendanceMonth</div><div class="text-muted small">Tuần này: @ViewBag.AttendedWeek có mặt · @ViewBag.NoShowWeek vắng@(ViewBag.AttendanceRate != null ? $" · chuyên cần {ViewBag.AttendanceRate}%" : "")</div></div></div>
+    <div class="col-6 col-lg-3"><div class="admin-panel h-100" style="border-top:3px solid var(--gold)"><div class="text-muted small">Thông báo chưa đọc</div><div style="font-size:2rem;font-weight:800;color:#fff">@ViewBag.UnreadCount</div><a href="/coach/notifications" class="small">Xem thông báo</a></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="admin-panel mb-4" style="border-top:3px solid var(--gold)">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="calendar" size="18" /> Lịch tập hôm nay (@ViewBag.DayLabel)</h2>
+            @if (todayClasses.Count == 0) { <p class="text-muted mb-0">Hôm nay bạn không có buổi dạy nào trong lịch lớp.</p> }
+            else
+            {
+                <div class="table-responsive"><table class="table table-dark table-striped align-middle mb-0">
+                    <thead><tr><th>Lớp</th><th>Giờ</th><th>Cơ sở</th><th>Sĩ số</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var c in todayClasses)
+                    {
+                        <tr><td><strong style="color:#fff">@c.Name</strong> <span class="text-muted small">@(c.ClassCode ?? "")</span></td><td>@c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm")</td><td>@(c.ClubLocation?.Name ?? "—")</td><td>@enrolledCounts.GetValueOrDefault(c.Id)@(c.Capacity.HasValue ? "/" + c.Capacity.Value : "")</td><td class="text-end"><a class="btn btn-sm btn-primary" href="/coach/attendance/@c.Id">Điểm danh</a> <a class="btn btn-sm btn-outline-light" href="/coach/class-detail/@c.Id">Chi tiết</a></td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+            @if (upcoming.Count > 0)
+            {
+                <h3 style="color:#fff;font-size:1rem;margin-top:18px">Sắp tới</h3>
+                <ul class="info-list mb-0">
+                    @foreach (var c in upcoming) { <li>@DayLabel(c.DayOfWeek) @c.StartTime.ToString(@"hh\:mm") — <strong style="color:#fff">@c.Name</strong></li> }
+                </ul>
+            }
         </div>
 
-        @if (!Model.Any())
-        {
-            <div class="admin-panel text-center py-5">
-                <icon name="calendar" size="48" style="color:var(--gray); margin-bottom:16px" />
-                <h3 style="color:#fff">Bạn chưa có lịch dạy nào.</h3>
-                <p class="text-muted">Vui lòng liên hệ Admin để được phân công lớp học.</p>
-            </div>
-        }
-        else
-        {
-            <div class="row g-4">
-                @foreach (var schedule in Model)
-                {
-                    var dayName = schedule.DayOfWeek switch
+        <div class="admin-panel mb-4">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="chart-line" size="18" /> Chuyên cần 7 ngày qua (điểm danh QR)</h2>
+            @if (chart.Count == 0 || maxChart == 0) { <p class="text-muted mb-0">Chưa có lượt điểm danh QR nào trong 7 ngày gần nhất.</p> }
+            else
+            {
+                <div class="d-flex align-items-end gap-2" style="height:130px" role="img" aria-label="Biểu đồ điểm danh 7 ngày">
+                    @foreach (var p in chart)
                     {
-                        DayOfWeek.Monday => "Thứ 2",
-                        DayOfWeek.Tuesday => "Thứ 3",
-                        DayOfWeek.Wednesday => "Thứ 4",
-                        DayOfWeek.Thursday => "Thứ 5",
-                        DayOfWeek.Friday => "Thứ 6",
-                        DayOfWeek.Saturday => "Thứ 7",
-                        DayOfWeek.Sunday => "Chủ nhật",
-                        _ => ""
-                    };
-
-                    <div class="col-md-6">
-                        <div class="admin-panel" style="border-left:4px solid var(--red)">
-                            <div class="d-flex justify-content-between align-items-start mb-3">
-                                <div>
-                                    <span class="badge bg-danger mb-2">@dayName</span>
-                                    <h3 style="color:#fff; font-size:1.2rem; margin:0">@schedule.Name</h3>
-                                </div>
-                                <div class="text-end">
-                                    <strong style="color:var(--gold)">@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</strong>
-                                </div>
-                            </div>
-                            <p class="mb-3" style="color:#c2cbd6; font-size:0.9rem">
-                                <icon name="map-pin" size="14" /> Sĩ số tối đa: @(schedule.Capacity.HasValue ? schedule.Capacity + " học viên" : "Không giới hạn")
-                                · Đã xếp lớp: <strong style="color:#fff">@(ViewBag.EnrolledCounts is Dictionary<int, int> ec ? ec.GetValueOrDefault(schedule.Id) : 0) võ sinh</strong>
-                                @if (!string.IsNullOrWhiteSpace(schedule.Discipline)) { <span>· @schedule.Discipline</span> }
-                                @if (!string.IsNullOrWhiteSpace(schedule.ClassCode)) { <span>· @schedule.ClassCode</span> }
-                            </p>
-                            <a href="/coach/class-detail/@schedule.Id" class="btn btn-primary w-100">
-                                <icon name="users" size="16" /> Xem danh sách võ sinh của lớp
-                            </a>
+                        var h = maxChart == 0 ? 4 : Math.Max(6, (int)Math.Round(p.Count * 100.0 / maxChart));
+                        <div class="text-center flex-fill">
+                            <div style="font-size:.75rem;color:#fff;font-weight:700">@p.Count</div>
+                            <div style="height:@(h)px;min-height:6px;background:var(--red);border-radius:4px 4px 0 0" title="@p.Label: @p.Count buổi"></div>
+                            <div class="text-muted small">@p.Label</div>
                         </div>
-                    </div>
-                }
-            </div>
-        }
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="admin-panel">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="user-plus" size="18" /> Võ sinh mới vào lớp (30 ngày)</h2>
+            @if (newStudents.Count == 0) { <p class="text-muted mb-0">Chưa có võ sinh mới nào trong 30 ngày gần nhất.</p> }
+            else
+            {
+                <ul class="info-list mb-0">
+                    @foreach (var e in newStudents) { <li><strong style="color:#fff">@e.Member?.FullName</strong> — vào lớp từ @e.EnrolledAt.ToString("dd/MM/yyyy") <a href="/coach/student/@e.MemberId">Xem hồ sơ</a></li> }
+                </ul>
+            }
+        </div>
     </div>
-</section>
+
+    <div class="col-lg-5">
+        <div class="admin-panel mb-4" style="border-top:3px solid var(--red)">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="graduation-cap" size="18" /> Lớp tôi phụ trách</h2>
+            @if (!Model.Any(c => c.IsActive)) { <p class="text-muted mb-0">Bạn chưa được phân công lớp đang hoạt động nào. Liên hệ Admin/Staff để được phân công.</p> }
+            else
+            {
+                <div class="vstack gap-2">
+                    @foreach (var c in Model.Where(c => c.IsActive))
+                    {
+                        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+                            <div><strong style="color:#fff">@c.Name</strong> <span class="text-muted small">@(c.ClassCode ?? "")</span><div class="text-muted small">@DayLabel(c.DayOfWeek) @c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm") · @(c.ClubLocation?.Name ?? "—") · @enrolledCounts.GetValueOrDefault(c.Id) võ sinh</div></div>
+                            <a class="btn btn-sm btn-outline-light" href="/coach/class-detail/@c.Id">Mở lớp</a>
+                        </div>
+                    }
+                </div>
+                <a href="/coach/classes" class="small d-inline-block mt-2">Xem tất cả lớp của tôi</a>
+            }
+        </div>
+
+        <div class="admin-panel">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="bell" size="18" /> Thông báo gần đây</h2>
+            @if (recentNotifs.Count == 0) { <p class="text-muted mb-0">Chưa có thông báo nào.</p> }
+            else
+            {
+                <ul class="info-list mb-0">
+                    @foreach (var n in recentNotifs) { <li><strong style="color:#fff">@n.Title</strong> <span class="text-muted small">@n.CreatedAt.ToString("dd/MM HH:mm")</span>@if (!n.IsRead && n.UserId != null) { <span class="badge bg-danger ms-1">Mới</span> }</li> }
+                </ul>
+                <a href="/coach/notifications" class="small d-inline-block mt-2">Xem tất cả thông báo</a>
+            }
+        </div>
+    </div>
+</div>

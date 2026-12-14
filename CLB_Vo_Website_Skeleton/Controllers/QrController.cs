@@ -159,10 +159,13 @@ public class QrController : Controller
             if (existing != null)
                 return Json(new { success = false, message = $"{member.FullName} đã điểm danh hôm nay lúc {existing.CheckInTime:HH:mm}." });
 
+            // AUD-07: gói gia hạn nối tiếp có StartDate tương lai (Status vẫn Active)
+            // KHÔNG được chọn để trừ buổi — chỉ gói đã bắt đầu mới hiệu lực.
             var activeSub = await _db.MemberSubscriptions
                 .Include(subscription => subscription.Package)
                 .Where(subscription => subscription.MemberId == member.Id
-                    && subscription.Status == SubscriptionStatus.Active)
+                    && subscription.Status == SubscriptionStatus.Active
+                    && subscription.StartDate <= today)
                 .OrderByDescending(subscription => subscription.EndDate)
                 .FirstOrDefaultAsync();
 

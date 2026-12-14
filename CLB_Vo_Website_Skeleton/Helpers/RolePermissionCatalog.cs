@@ -40,8 +40,10 @@ public static class RolePermissionCatalog
         },
         "Coach" => new[]
         {
-            "dashboard", "check-in", "feedback-management",
-            "coach-schedule", "class-management", "support-inbox"
+            // HLV có trang HLV riêng (/coach), KHÔNG cấp dashboard quản trị:
+            // các trang /admin/* cần quyền tương ứng nên Coach không lọt vào.
+            "check-in", "feedback-management",
+            "coach-schedule", "support-inbox"
         },
         "Member" => new[]
         {

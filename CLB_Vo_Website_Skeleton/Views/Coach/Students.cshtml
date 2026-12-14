@@ -1,0 +1,62 @@
+@model List<CLBVo.Models.ClassEnrollment>
+@{
+    ViewData["Title"] = "Võ sinh của tôi";
+    Layout = "_CoachLayout";
+    var classes = ViewBag.Classes as List<CLBVo.Models.ClassSchedule> ?? new();
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="users" size="26" /> Võ sinh của tôi</h1>
+        <p>Chỉ hiển thị võ sinh thuộc các lớp bạn phụ trách. Không hiển thị thông tin tài chính.</p>
+    </div>
+</div>
+
+<form method="get" class="vh-panel mb-4" style="padding:14px">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label text-muted small" for="search">Tìm theo tên võ sinh</label>
+            <input id="search" name="search" class="form-control" value="@ViewBag.Search" placeholder="Nhập họ tên..." />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label text-muted small" for="classId">Lớp</label>
+            <select id="classId" name="classId" class="form-select">
+                <option value="">Tất cả lớp phụ trách</option>
+                @foreach (var c in classes)
+                {
+                    <option value="@c.Id" selected="@(ViewBag.SelectedClassId as int? == c.Id)">@c.Name @(c.ClassCode != null ? $"({c.ClassCode})" : "")</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill"><icon name="search" size="16" /> Tìm</button>
+            <a href="/coach/students" class="btn btn-outline-light flex-fill">Xóa lọc</a>
+        </div>
+    </div>
+</form>
+
+<div class="admin-panel">
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted text-center py-4 mb-0">Chưa có võ sinh nào trong các lớp bạn phụ trách (hoặc không khớp từ khóa tìm kiếm).</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-dark table-striped align-middle mb-0" style="min-width:640px">
+                <thead><tr><th>Võ sinh</th><th>Lớp</th><th>Trình độ</th><th>Ngày vào lớp</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var e in Model)
+                {
+                    <tr>
+                        <td><strong style="color:#fff">@e.Member?.FullName</strong></td>
+                        <td>@e.ClassSchedule?.Name <span class="text-muted small">@(e.ClassSchedule?.ClassCode ?? "")</span></td>
+                        <td>@(string.IsNullOrWhiteSpace(e.Member?.Level) ? "—" : e.Member!.Level)</td>
+                        <td>@e.EnrolledAt.ToString("dd/MM/yyyy")</td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-light" href="/coach/student/@e.MemberId">Hồ sơ</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

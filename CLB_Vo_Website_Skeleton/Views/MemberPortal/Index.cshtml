@@ -3,6 +3,9 @@
     ViewData["Title"] = "Trang cá nhân";
     ViewData["Robots"] = "noindex, nofollow";
     bool isHLV = ViewBag.IsHLV ?? false;
+    var unreadCount = ViewBag.UnreadNotificationCount as int? ?? 0;
+    var myAchievements = ViewBag.MyAchievements as List<CLBVo.Models.TournamentResult> ?? new();
+    var myTrials = ViewBag.MyTrials as List<CLBVo.Models.Registration> ?? new();
     var sub = ViewBag.ActiveSubscription as CLBVo.Models.MemberSubscription ?? ViewBag.LatestSubscription as CLBVo.Models.MemberSubscription;
     var usedSessions = sub != null ? Math.Max(0, sub.TotalSessions - sub.RemainingSessions) : 0;
     var pct = sub != null && sub.TotalSessions > 0 ? (int)Math.Round(100.0 * usedSessions / sub.TotalSessions) : 0;
@@ -58,6 +61,28 @@
 
         @if (!isHLV)
         {
+            <section class="portal-section portal-sub-cta" style="border-top:3px solid var(--gold)">
+                <div>
+                    <h3 style="margin:0 0 6px"><icon name="scroll-text" size="18" /> Gói tập của tôi</h3>
+                    @if (sub != null)
+                    {
+                        <p style="color:var(--gray);margin:0">
+                            <strong style="color:#fff">@sub.Package?.Name</strong>
+                            — còn @sub.RemainingSessions/@sub.TotalSessions buổi, hạn đến @sub.EndDate.ToString("dd/MM/yyyy")
+                            (còn @(ViewBag.DaysLeft ?? 0) ngày).
+                        </p>
+                    }
+                    else
+                    {
+                        <p style="color:var(--gray);margin:0">Bạn chưa có gói tập đang hoạt động. Chọn gói bên dưới để bắt đầu tập luyện.</p>
+                    }
+                </div>
+                <a href="/portal/packages" class="btn btn-primary portal-sub-cta-btn"><icon name="plus" size="16" /> @(sub != null ? "Gia hạn / Mua gói" : "Mua gói tập")</a>
+            </section>
+        }
+
+        @if (!isHLV)
+        {
             var myEnroll = ViewBag.MyEnrollment as CLBVo.Models.ClassEnrollment;
             var myCls = myEnroll?.ClassSchedule;
             <section class="portal-section" style="border-top:3px solid var(--gold)">
@@ -110,6 +135,57 @@
         }
     </div>
 
+    @if (myAchievements.Count > 0)
+    {
+        <section class="portal-section" style="margin-top:20px">
+            <h3><icon name="trophy" size="18" /> Thành tích của tôi</h3>
+            <div class="portal-medals">
+                @foreach (var r in myAchievements)
+                {
+                    var tournamentName = !string.IsNullOrWhiteSpace(r.TournamentNameText) ? r.TournamentNameText : r.Tournament?.Name;
+                    var medalIconName = CLBVo.Helpers.MedalHelper.GetMedalType(r.Medal) == "other" ? "award" : "medal";
+                    var medalCss = CLBVo.Helpers.MedalHelper.CssClass(r.Medal);
+                    <span class="portal-medal">
+                        <span class="@medalCss portal-medal-icon"><icon name="@medalIconName" size="18" /></span>
+                        <span>
+                            <strong>@CLBVo.Helpers.MedalHelper.DisplayText(r.Medal)</strong>
+                            @if (!string.IsNullOrWhiteSpace(tournamentName)) { <span>— @tournamentName</span> }
+                            @if (r.Tournament != null) { <span class="portal-medal-year">(@r.Tournament.Year)</span> }
+                            @if (!string.IsNullOrWhiteSpace(r.Category)) { <span class="portal-medal-cat">· @r.Category</span> }
+                        </span>
+                    </span>
+                }
+            </div>
+        </section>
+    }
+
+    @if (!isHLV && myTrials.Count > 0)
+    {
+        <section class="portal-section" style="margin-top:20px">
+            <h3><icon name="clipboard-list" size="18" /> Đăng ký tập thử của tôi</h3>
+            <div class="portal-table-wrap">
+                <table class="table table-dark table-striped align-middle">
+                    <thead><tr><th>Mã đăng ký</th><th>Ngày gửi</th><th>Bộ môn / Cơ sở</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                    @foreach (var t in myTrials)
+                    {
+                        <tr>
+                            <td><strong>@t.RegistrationCode</strong></td>
+                            <td>@t.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(t.PreferredMartialArt)) { <span>@t.PreferredMartialArt</span> }
+                                @if (!string.IsNullOrWhiteSpace(t.PreferredLocation)) { <span> · @t.PreferredLocation</span> }
+                                @if (string.IsNullOrWhiteSpace(t.PreferredMartialArt) && string.IsNullOrWhiteSpace(t.PreferredLocation)) { <span>—</span> }
+                            </td>
+                            <td>@(t.Status switch { CLBVo.Models.RegistrationStatus.New => "Mới đăng ký (Đang chờ liên hệ)", CLBVo.Models.RegistrationStatus.Contacting => "Đang liên hệ", CLBVo.Models.RegistrationStatus.Confirmed => "Đã xác nhận tham gia", CLBVo.Models.RegistrationStatus.Joined => "Đã vào tập", CLBVo.Models.RegistrationStatus.Archived => "Đã lưu trữ (Không có nhu cầu)", _ => "Đã hủy" })</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
     @if (!isHLV && ViewBag.TransferHistory is List<CLBVo.Models.SubscriptionTransferRequest> transferHistory && transferHistory.Count > 0)
     {
         <section class="portal-section" style="margin-top:20px">
@@ -155,6 +231,11 @@
     <section class="portal-section" style="margin-top:20px">
         <h3>Tiện ích của Võ sinh</h3>
         <div class="portal-actions">
+            <a href="/notifications" class="portal-action">
+                <icon name="bell" size="20" /> Thông báo
+                @if (unreadCount > 0) { <span class="portal-badge-count">@(unreadCount > 99 ? "99+" : unreadCount.ToString())</span> }
+            </a>
+            <a href="/portal/packages" class="portal-action"><icon name="scroll-text" size="20" /> Gia hạn / Mua gói tập</a>
             <a href="/portal/my-qr" class="portal-action"><icon name="camera" size="20" /> Quét QR điểm danh</a>
             <a href="/portal/booking" class="portal-action"><icon name="calendar" size="20" /> Đặt chỗ lớp học</a>
             <a href="/portal/feedback" class="portal-action"><icon name="star" size="20" /> Tiến bộ &amp; Đánh giá</a>

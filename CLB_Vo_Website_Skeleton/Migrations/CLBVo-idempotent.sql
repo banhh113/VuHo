@@ -106,7 +106,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261002202626_InitialCreate', N'10.0.12');
+    VALUES (N'20261002202626_InitialCreate', N'10.0.16');
 END;
 
 COMMIT;
@@ -288,7 +288,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261002212429_AddIdentity', N'10.0.12');
+    VALUES (N'20261002212429_AddIdentity', N'10.0.16');
 END;
 
 COMMIT;
@@ -379,7 +379,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261004211923_AddClubInfoImageUrl', N'10.0.12');
+    VALUES (N'20261004211923_AddClubInfoImageUrl', N'10.0.16');
 END;
 
 COMMIT;
@@ -392,7 +392,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261004221108_AddOpeningHours', N'10.0.12');
+    VALUES (N'20261004221108_AddOpeningHours', N'10.0.16');
 END;
 
 COMMIT;
@@ -413,7 +413,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261004225612_AddOpeningHoursV2', N'10.0.12');
+    VALUES (N'20261004225612_AddOpeningHoursV2', N'10.0.16');
 END;
 
 COMMIT;
@@ -426,7 +426,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261005112741_ExpandClubInfoFields', N'10.0.12');
+    VALUES (N'20261005112741_ExpandClubInfoFields', N'10.0.16');
 END;
 
 COMMIT;
@@ -473,7 +473,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261006033936_AddRegistration', N'10.0.12');
+    VALUES (N'20261006033936_AddRegistration', N'10.0.16');
 END;
 
 COMMIT;
@@ -502,7 +502,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261006123648_AddMapUrls', N'10.0.12');
+    VALUES (N'20261006123648_AddMapUrls', N'10.0.16');
 END;
 
 COMMIT;
@@ -531,7 +531,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261006124428_AddClubLocation', N'10.0.12');
+    VALUES (N'20261006124428_AddClubLocation', N'10.0.16');
 END;
 
 COMMIT;
@@ -544,7 +544,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261006125715_RemoveMapUrls', N'10.0.12');
+    VALUES (N'20261006125715_RemoveMapUrls', N'10.0.16');
 END;
 
 COMMIT;
@@ -571,7 +571,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261006140840_AddTimeSlotsV2', N'10.0.12');
+    VALUES (N'20261006140840_AddTimeSlotsV2', N'10.0.16');
 END;
 
 COMMIT;
@@ -632,7 +632,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261006184535_UpgradeRegistrationStatus', N'10.0.12');
+    VALUES (N'20261006184535_UpgradeRegistrationStatus', N'10.0.16');
 END;
 
 COMMIT;
@@ -699,7 +699,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261007013151_AddTournamentTables', N'10.0.12');
+    VALUES (N'20261007013151_AddTournamentTables', N'10.0.16');
 END;
 
 COMMIT;
@@ -734,7 +734,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261007020050_TournamentNameNullable', N'10.0.12');
+    VALUES (N'20261007020050_TournamentNameNullable', N'10.0.16');
 END;
 
 COMMIT;
@@ -809,7 +809,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261007023617_AddMemberCategory', N'10.0.12');
+    VALUES (N'20261007023617_AddMemberCategory', N'10.0.16');
 END;
 
 COMMIT;
@@ -838,7 +838,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261008191058_AddSocialLinks', N'10.0.12');
+    VALUES (N'20261008191058_AddSocialLinks', N'10.0.16');
 END;
 
 COMMIT;
@@ -859,7 +859,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261113030851_AddRegistrationCode', N'10.0.12');
+    VALUES (N'20261113030851_AddRegistrationCode', N'10.0.16');
 END;
 
 COMMIT;
@@ -872,7 +872,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261115201236_AddUserIdToMember', N'10.0.12');
+    VALUES (N'20261115201236_AddUserIdToMember', N'10.0.16');
 END;
 
 COMMIT;
@@ -893,7 +893,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261115202636_SyncDatabaseSchema', N'10.0.12');
+    VALUES (N'20261115202636_SyncDatabaseSchema', N'10.0.16');
 END;
 
 COMMIT;
@@ -1009,7 +1009,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261128165833_AddShopTables', N'10.0.12');
+    VALUES (N'20261128165833_AddShopTables', N'10.0.16');
 END;
 
 COMMIT;
@@ -1042,7 +1042,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261128173443_AddTrainingPackages', N'10.0.12');
+    VALUES (N'20261128173443_AddTrainingPackages', N'10.0.16');
 END;
 
 COMMIT;
@@ -1072,7 +1072,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261128174607_AddNotificationTable', N'10.0.12');
+    VALUES (N'20261128174607_AddNotificationTable', N'10.0.16');
 END;
 
 COMMIT;
@@ -1170,7 +1170,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261128180422_AddBookingAndAttendance', N'10.0.12');
+    VALUES (N'20261128180422_AddBookingAndAttendance', N'10.0.16');
 END;
 
 COMMIT;
@@ -1246,7 +1246,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261128181701_AddFeedbackAndProgress', N'10.0.12');
+    VALUES (N'20261128181701_AddFeedbackAndProgress', N'10.0.16');
 END;
 
 COMMIT;
@@ -1297,7 +1297,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261202031509_AddMemberSubscriptionTable', N'10.0.12');
+    VALUES (N'20261202031509_AddMemberSubscriptionTable', N'10.0.16');
 END;
 
 COMMIT;
@@ -1334,7 +1334,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261202032303_UpdateAttendanceRecordWithSubscription', N'10.0.12');
+    VALUES (N'20261202032303_UpdateAttendanceRecordWithSubscription', N'10.0.16');
 END;
 
 COMMIT;
@@ -1379,7 +1379,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261202181926_UpgradeRegistrationWorkflow', N'10.0.12');
+    VALUES (N'20261202181926_UpgradeRegistrationWorkflow', N'10.0.16');
 END;
 
 COMMIT;
@@ -1392,7 +1392,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261204023902_AddPauseRequestTable', N'10.0.12');
+    VALUES (N'20261204023902_AddPauseRequestTable', N'10.0.16');
 END;
 
 COMMIT;
@@ -1519,7 +1519,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261204034840_AddBankAccountsAndPackagePayments', N'10.0.12');
+    VALUES (N'20261204034840_AddBankAccountsAndPackagePayments', N'10.0.16');
 END;
 
 COMMIT;
@@ -1545,7 +1545,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261204201111_AddRolePermissions', N'10.0.12');
+    VALUES (N'20261204201111_AddRolePermissions', N'10.0.16');
 END;
 
 COMMIT;
@@ -1574,7 +1574,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261204202642_AddBankAccountQrImages', N'10.0.12');
+    VALUES (N'20261204202642_AddBankAccountQrImages', N'10.0.16');
 END;
 
 COMMIT;
@@ -1646,7 +1646,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261204212701_AddAuditLogAndSoftDelete', N'10.0.12');
+    VALUES (N'20261204212701_AddAuditLogAndSoftDelete', N'10.0.16');
 END;
 
 COMMIT;
@@ -1676,7 +1676,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261204220000_GrantStaffPaymentManagement', N'10.0.12');
+    VALUES (N'20261204220000_GrantStaffPaymentManagement', N'10.0.16');
 END;
 
 COMMIT;
@@ -1710,7 +1710,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261205105219_AddAttendanceQrState', N'10.0.12');
+    VALUES (N'20261205105219_AddAttendanceQrState', N'10.0.16');
 END;
 
 COMMIT;
@@ -1736,7 +1736,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261206210037_AddDataProtectionKeys', N'10.0.12');
+    VALUES (N'20261206210037_AddDataProtectionKeys', N'10.0.16');
 END;
 
 COMMIT;
@@ -1944,7 +1944,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261207031612_AddMemberProfileAndConsents', N'10.0.12');
+    VALUES (N'20261207031612_AddMemberProfileAndConsents', N'10.0.16');
 END;
 
 COMMIT;
@@ -1989,7 +1989,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261207100000_AlignMemberConsentSchema', N'10.0.12');
+    VALUES (N'20261207100000_AlignMemberConsentSchema', N'10.0.16');
 END;
 
 COMMIT;
@@ -2026,7 +2026,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261207110000_LinkPackagePaymentToOrder', N'10.0.12');
+    VALUES (N'20261207110000_LinkPackagePaymentToOrder', N'10.0.16');
 END;
 
 COMMIT;
@@ -2047,7 +2047,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261207120000_AddMemberPublicVisibility', N'10.0.12');
+    VALUES (N'20261207120000_AddMemberPublicVisibility', N'10.0.16');
 END;
 
 COMMIT;
@@ -2185,7 +2185,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261207130000_AddRetentionCleanupRelations', N'10.0.12');
+    VALUES (N'20261207130000_AddRetentionCleanupRelations', N'10.0.16');
 END;
 
 COMMIT;
@@ -2221,7 +2221,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261207140000_AddUserActivityTracking', N'10.0.12');
+    VALUES (N'20261207140000_AddUserActivityTracking', N'10.0.16');
 END;
 
 COMMIT;
@@ -2580,7 +2580,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261208224226_AddClubOperationsFeatures', N'10.0.12');
+    VALUES (N'20261208224226_AddClubOperationsFeatures', N'10.0.16');
 END;
 
 COMMIT;
@@ -2671,7 +2671,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261208230307_AddOperationalReportingFields', N'10.0.12');
+    VALUES (N'20261208230307_AddOperationalReportingFields', N'10.0.16');
 END;
 
 COMMIT;
@@ -2700,7 +2700,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261208231500_AddOrderPaidTimestamp', N'10.0.12');
+    VALUES (N'20261208231500_AddOrderPaidTimestamp', N'10.0.16');
 END;
 
 COMMIT;
@@ -2753,7 +2753,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261209094300_AddPackagePaymentRefundWorkflow', N'10.0.12');
+    VALUES (N'20261209094300_AddPackagePaymentRefundWorkflow', N'10.0.16');
 END;
 
 COMMIT;
@@ -2831,7 +2831,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261210165744_AddAiConversations', N'10.0.12');
+    VALUES (N'20261210165744_AddAiConversations', N'10.0.16');
 END;
 
 COMMIT;
@@ -2946,7 +2946,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261210195920_AiHumanHandoffAndFaq', N'10.0.12');
+    VALUES (N'20261210195920_AiHumanHandoffAndFaq', N'10.0.16');
 END;
 
 COMMIT;
@@ -3143,7 +3143,7 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261212230837_AddClassEnrollmentManagement', N'10.0.12');
+    VALUES (N'20261212230837_AddClassEnrollmentManagement', N'10.0.16');
 END;
 
 COMMIT;
@@ -3188,7 +3188,154 @@ IF NOT EXISTS (
 )
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-    VALUES (N'20261214061458_AddMartialArtsAndRegistrationTrialPreferences', N'10.0.12');
+    VALUES (N'20261214061458_AddMartialArtsAndRegistrationTrialPreferences', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175336_AddAiAuditLogs'
+)
+BEGIN
+    CREATE TABLE [AiAuditLogs] (
+        [Id] bigint NOT NULL IDENTITY,
+        [Scope] nvarchar(20) NOT NULL,
+        [Intent] nvarchar(80) NOT NULL,
+        [ToolName] nvarchar(120) NOT NULL,
+        [RecordCount] int NOT NULL,
+        [GeminiCalled] bit NOT NULL,
+        [Success] bit NOT NULL,
+        [ErrorType] nvarchar(120) NULL,
+        [LatencyMs] int NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_AiAuditLogs] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214175336_AddAiAuditLogs'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261214175336_AddAiAuditLogs', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [TrainingPackages] ADD [SessionsPerWeekCount] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [ProgressNotes] ADD [ClassId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] ADD [RowVersion] rowversion NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] ADD [SourcePaymentId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [ClassEnrollments] ADD [RowVersion] rowversion NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    CREATE INDEX [IX_ProgressNotes_ClassId] ON [ProgressNotes] ([ClassId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_MemberSubscriptions_SourcePaymentId] ON [MemberSubscriptions] ([SourcePaymentId]) WHERE [SourcePaymentId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] ADD CONSTRAINT [FK_MemberSubscriptions_PackagePayments_SourcePaymentId] FOREIGN KEY ([SourcePaymentId]) REFERENCES [PackagePayments] ([Id]) ON DELETE SET NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    ALTER TABLE [ProgressNotes] ADD CONSTRAINT [FK_ProgressNotes_ClassSchedules_ClassId] FOREIGN KEY ([ClassId]) REFERENCES [ClassSchedules] ([Id]) ON DELETE SET NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214184524_SubscriptionLifecycleFixes'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261214184524_SubscriptionLifecycleFixes', N'10.0.16');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214210524_AddSubscriptionPackageSnapshot'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] ADD [BenefitsAtPurchase] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214210524_AddSubscriptionPackageSnapshot'
+)
+BEGIN
+    ALTER TABLE [MemberSubscriptions] ADD [PackageNameAtPurchase] nvarchar(200) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214210524_AddSubscriptionPackageSnapshot'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261214210524_AddSubscriptionPackageSnapshot', N'10.0.16');
 END;
 
 COMMIT;

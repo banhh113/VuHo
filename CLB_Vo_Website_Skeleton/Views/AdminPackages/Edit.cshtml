@@ -22,9 +22,16 @@
         </div>
 
         <div class="form-group mb-3">
-            <label asp-for="SessionsPerWeek" class="form-label text-warning">Số buổi / tuần</label>
+            <label asp-for="SessionsPerWeek" class="form-label text-warning">Số buổi / tuần (hiển thị)</label>
             <input asp-for="SessionsPerWeek" class="form-control" maxlength="100" placeholder="VD: 3 buổi/tuần" />
             <span asp-validation-for="SessionsPerWeek" class="text-danger"></span>
+        </div>
+
+        <div class="form-group mb-3">
+            <label asp-for="SessionsPerWeekCount" class="form-label text-warning">Số buổi/tuần (số, để cấp gói) *</label>
+            <input asp-for="SessionsPerWeekCount" type="number" min="1" max="7" step="1" class="form-control" placeholder="VD: 3" />
+            <span asp-validation-for="SessionsPerWeekCount" class="text-danger"></span>
+            <small class="text-muted d-block">Tổng số buổi cấp = số buổi/tuần × 4 × số tháng. Để trống khi gói chưa chuẩn hoá sẽ bị chặn ở bước kích hoạt/cấp gói.</small>
         </div>
 
         <div class="form-group mb-3">

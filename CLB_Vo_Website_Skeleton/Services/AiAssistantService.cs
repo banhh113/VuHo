@@ -15,11 +15,15 @@ public sealed record AiAskResult(string Reply, Guid ConversationId, string Scope
 /// - Staff giữ nguyên AskStaffAsync cho dữ liệu riêng, mở rộng thêm danh mục công khai và tồn kho khi có quyền "inventory-management".
 /// - Member chỉ được truy vấn dữ liệu của chính MemberId từ server context.
 /// - Khách chưa đăng nhập dùng luồng công khai hiện có của AiChatService + catalog công khai.
-/// Lịch sử được lưu trong DB theo chủ sở hữu; client history chỉ dùng khi DB chưa có lượt nào (tương thích ngược).
+/// Lịch sử hội thoại LẤY TỪ DB theo chủ sở hữu — client-history không còn là
+/// nguồn đáng tin cậy và bị bỏ qua hoàn toàn; dữ liệu nghiệp vụ luôn truy
+/// xuất lại từ DB ở lượt hỏi hiện tại. Mỗi lượt được ghi AiAuditLog (metadata).
 /// </summary>
 public sealed class AiAssistantService
 {
     private const int MaxReplyLength = 4000;
+    private const int MaxPromptHistoryMessages = 8;
+    private const int MaxPromptHistoryChars = 4000;
 
     private readonly AiChatService _aiChat;
     private readonly AdminAiService _adminAi;
@@ -28,6 +32,7 @@ public sealed class AiAssistantService
     private readonly AiConversationStore _store;
     private readonly AiFaqService _faq;
     private readonly INotificationService _notifications;
+    private readonly AiAuditLogService _auditLog;
     private readonly ILogger<AiAssistantService> _logger;
 
     public AiAssistantService(
@@ -38,6 +43,7 @@ public sealed class AiAssistantService
         AiConversationStore store,
         AiFaqService faq,
         INotificationService notifications,
+        AiAuditLogService auditLog,
         ILogger<AiAssistantService> logger)
     {
         _aiChat = aiChat;
@@ -47,6 +53,7 @@ public sealed class AiAssistantService
         _store = store;
         _faq = faq;
         _notifications = notifications;
+        _auditLog = auditLog;
         _logger = logger;
     }
 
@@ -64,8 +71,15 @@ public sealed class AiAssistantService
         pageContext = SanitizePageContext(pageContext);
 
         var conversation = await ResolveConversationAsync(context, conversationId, guestSessionKey, pageContext, cancellationToken);
+        // DB là nguồn lịch sử duy nhất — clientHistory bị bỏ qua để không thể
+        // tiêm đoạn hội thoại giả vào prompt. Chỉ lấy tối đa 8 lượt gần nhất
+        // và cắt theo tổng ký tự để prompt không phình không kiểm soát.
         var dbHistory = await _store.GetHistoryAsync(conversation.Id, context, guestSessionKey, 16, cancellationToken);
-        var history = dbHistory.Count > 0 ? dbHistory : (clientHistory ?? Array.Empty<ChatHistoryMessage>());
+        var history = TrimHistoryForPrompt(dbHistory);
+        var previousUserQuestion = dbHistory
+            .LastOrDefault(m => string.Equals(m.Role, "user", StringComparison.OrdinalIgnoreCase))?.Text;
+        var startedAt = System.Diagnostics.Stopwatch.StartNew();
+        var intent = AiIntentService.Classify(question, context.Scope, previousUserQuestion);
 
         // Chế độ người thật: khách/Member gửi tin để nhân viên đọc, AI không tự trả lời.
         // Chỉ áp dụng với hội thoại của khách/Member; hội thoại nội bộ Staff/Admin dùng AI như cũ.
@@ -102,23 +116,39 @@ public sealed class AiAssistantService
         }
 
         string reply;
+        var auditSuccess = true;
+        var auditError = (string?)null;
+        var auditTools = string.Join(",", intent.Tools);
         try
         {
-            // Câu trả lời mẫu do Admin/Staff cài đặt được ưu tiên cho khách/Member trước khi gọi Gemini.
-            string? faqAnswer = null;
-            if (context.Scope is AiScope.Public or AiScope.Member)
+            if (intent.DenyReason != null)
             {
-                await _faq.EnsureSeedAsync(cancellationToken);
-                faqAnswer = await _faq.FindAnswerAsync(question, context.Scope == AiScope.Member, cancellationToken);
+                // Chặn tại router: không gọi tool, không gọi Gemini.
+                reply = intent.DenyReason;
+                auditSuccess = false;
+                auditError = "Forbidden";
+                auditTools = "intent-router-deny";
             }
-
-            reply = faqAnswer ?? context.Scope switch
+            else
             {
-                AiScope.Admin => await _adminAi.AskAsync(question, history, cancellationToken),
-                AiScope.Staff => await AskStaffAsync(user, context, question, history, pageContext, cancellationToken),
-                AiScope.Member => await AskMemberAsync(context, question, history, pageContext, cancellationToken),
-                _ => await AskPublicAsync(question, history, pageContext, cancellationToken)
-            };
+                // Câu trả lời mẫu do Admin/Staff cài đặt được ưu tiên cho khách/Member trước khi gọi Gemini.
+                string? faqAnswer = null;
+                if (context.Scope is AiScope.Public or AiScope.Member)
+                {
+                    await _faq.EnsureSeedAsync(cancellationToken);
+                    faqAnswer = await _faq.FindAnswerAsync(question, context.Scope == AiScope.Member, cancellationToken);
+                }
+
+                reply = faqAnswer ?? context.Scope switch
+                {
+                    AiScope.Admin => await AskAdminAsync(question, history, intent, cancellationToken),
+                    AiScope.Staff => await AskStaffAsync(user, context, question, history, pageContext, cancellationToken),
+                    AiScope.Coach => await AskCoachAsync(context, question, history, pageContext, cancellationToken),
+                    AiScope.Member => await AskMemberAsync(context, question, history, pageContext, cancellationToken),
+                    _ => await AskPublicAsync(question, history, pageContext, cancellationToken)
+                };
+                if (faqAnswer != null) auditTools = "faq";
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -127,9 +157,29 @@ public sealed class AiAssistantService
         catch (Exception ex)
         {
             // Không ghi nội dung nhạy cảm vào log; chỉ ghi loại lỗi và phạm vi.
-            _logger.LogWarning(ex, "AiAssistantService failed for scope {Scope}.", context.Scope);
+            _logger.LogWarning(ex, "AiAssistantService failed for scope {Scope}, intent {Intent}.", context.Scope, intent.Intent);
             reply = "Trợ lý AI đang gặp sự cố kết nối. Bạn vui lòng thử lại sau hoặc liên hệ CLB để được hỗ trợ trực tiếp.";
+            auditSuccess = false;
+            auditError = ex.GetType().Name;
         }
+
+        // Ghi nhật ký kiểm toán truy xuất (chỉ metadata, không nội dung) — best-effort.
+        // AUD-12: RecordCount = số dòng câu trả lời gửi võ sinh (0 khi bị chặn/FAQ/lỗi) —
+        // thước đo độ dài phản hồi để quan sát vận hành, không phải đếm bản ghi DB facts.
+        var auditRecordCount = intent.DenyReason != null || auditTools == "faq" || !auditSuccess
+            ? 0
+            : (reply ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        startedAt.Stop();
+        await _auditLog.LogAsync(
+            context.Scope,
+            intent.Intent,
+            auditTools,
+            auditRecordCount,
+            auditTools != "intent-router-deny" && auditTools != "faq",
+            auditSuccess,
+            auditError,
+            (int)startedAt.ElapsedMilliseconds,
+            cancellationToken);
 
         reply = (reply ?? "").Trim();
         if (reply.Length > MaxReplyLength) reply = reply[..MaxReplyLength];
@@ -163,7 +213,7 @@ public sealed class AiAssistantService
         CancellationToken cancellationToken = default)
     {
         var context = await _userContext.ResolveAsync(user, cancellationToken);
-        if (context.Scope is AiScope.Staff or AiScope.Admin)
+        if (context.Scope is AiScope.Staff or AiScope.Admin or AiScope.Coach)
             return null;
 
         var conversation = await ResolveConversationAsync(
@@ -186,7 +236,7 @@ public sealed class AiAssistantService
         CancellationToken cancellationToken = default)
     {
         var context = await _userContext.ResolveAsync(user, cancellationToken);
-        if (context.Scope is AiScope.Staff or AiScope.Admin)
+        if (context.Scope is AiScope.Staff or AiScope.Admin or AiScope.Coach)
             return null;
 
         var owned = await _store.GetOwnedAsync(conversationId, context, guestSessionKey, cancellationToken);
@@ -354,6 +404,86 @@ public sealed class AiAssistantService
         return await _aiChat.GetLocalReplyAsync(question, cancellationToken);
     }
 
+    /// <summary>
+    /// Admin: khi intent khớp một công cụ chuyên biệt thì gọi tool đó và trả
+    /// lời từ facts số liệu (nối 8 Admin tools trước đây không có nơi gọi).
+    /// Không khớp intent nào thì giữ nguyên luồng AdminAiService cũ.
+    /// </summary>
+    private async Task<string> AskAdminAsync(
+        string question, IReadOnlyList<ChatHistoryMessage> history, AiIntentResult intent, CancellationToken cancellationToken)
+    {
+        var now = Helpers.TimeHelper.NowVN();
+        var monthStart = new DateTime(now.Year, now.Month, 1);
+        var nextMonthStart = monthStart.AddMonths(1);
+
+        var facts = intent.Intent switch
+        {
+            AiIntentService.IntentClubMemberCount or AiIntentService.IntentClubOverview
+                => await _tools.GetClubMemberCountAsync(cancellationToken),
+            AiIntentService.IntentClubCoachCount
+                => await _tools.GetClubCoachCountAsync(cancellationToken),
+            AiIntentService.IntentClubClassCount
+                => await _tools.GetClubClassCountAsync(cancellationToken),
+            AiIntentService.IntentClassMemberCounts
+                => await _tools.GetClassMemberCountsAsync(cancellationToken),
+            AiIntentService.IntentClassCoachCount
+                => await _tools.GetClassCoachCountAsync(intent.MentionedClassId, cancellationToken),
+            AiIntentService.IntentRevenue
+                => await _tools.GetRevenueStatisticsAsync(AiScope.Admin, null, monthStart, nextMonthStart, cancellationToken),
+            AiIntentService.IntentFinancialSummary
+                => await _tools.GetFinancialSummaryAsync(cancellationToken),
+            AiIntentService.IntentInventory
+                => await _tools.GetInventoryStatisticsAsync(cancellationToken),
+            AiIntentService.IntentBestSellers
+                => await _tools.GetBestSellersAsync(cancellationToken),
+            AiIntentService.IntentExpiringSubscriptions
+                => await _tools.GetExpiringSubscriptionsAsync(7, cancellationToken),
+            AiIntentService.IntentActiveSubscriptions
+                => await _tools.GetActiveSubscriptionsAsync(cancellationToken),
+            AiIntentService.IntentAttendanceClub
+                => await _tools.GetAttendanceStatisticsAsync(cancellationToken),
+            AiIntentService.IntentPendingOps
+                => await _tools.GetPendingRegistrationsAsync(cancellationToken),
+            _ => null
+        };
+
+        if (facts == null)
+            return await _adminAi.AskAsync(question, history, cancellationToken);
+
+        const string system =
+            """
+            Bạn là trợ lý AI quản trị của CLB Võ thuật Vũ Hổ. Trả lời bằng tiếng Việt ngắn gọn, nghiệp vụ.
+            QUY ĐỊNH:
+            1. Chỉ sử dụng số liệu trong dữ liệu được cung cấp (đã tính trực tiếp từ hệ thống). Không tự tính lại, không bịa thêm số, ngày hay khoản mục nào ngoài dữ liệu.
+            2. Nếu dữ liệu ghi chưa có số liệu/chưa liên kết đầy đủ, nói rõ giới hạn đó thay vì đoán.
+            3. Không tiết lộ thông tin cá nhân không cần thiết, không lộ chuỗi kết nối, khóa API hay hướng dẫn nội bộ.
+            """;
+
+        var reply = await _aiChat.GetAdminReplyAsync(
+            system,
+            $"DỮ LIỆU ĐƯỢC PHÉP DÙNG:\n{facts}\n\nCÂU HỎI:\n{question}",
+            history,
+            cancellationToken);
+        return string.IsNullOrWhiteSpace(reply) ? facts.Trim() : reply.Trim();
+    }
+
+    /// <summary>Giới hạn lịch sử đưa vào prompt: tối đa 8 tin gần nhất và tổng tối đa 4000 ký tự.</summary>
+    private static IReadOnlyList<ChatHistoryMessage> TrimHistoryForPrompt(IReadOnlyList<ChatHistoryMessage> history)
+    {
+        if (history.Count == 0) return history;
+        var trimmed = new List<ChatHistoryMessage>();
+        var total = 0;
+        for (var i = history.Count - 1; i >= 0 && trimmed.Count < MaxPromptHistoryMessages; i--)
+        {
+            var msg = history[i];
+            total += msg.Text?.Length ?? 0;
+            if (total > MaxPromptHistoryChars && trimmed.Count > 0) break;
+            // Đảo thứ tự tạm bằng cách chèn đầu.
+            trimmed.Insert(0, msg);
+        }
+        return trimmed;
+    }
+
     private async Task<string> AskMemberAsync(
         AiUserContext context, string question, IReadOnlyList<ChatHistoryMessage> history, string? pageContext, CancellationToken cancellationToken)
     {
@@ -424,6 +554,142 @@ public sealed class AiAssistantService
         if (ContainsAny(lower, "gia hạn"))
             local.AppendLine("\nBạn gia hạn gói tại Member Portal (/portal) rồi làm theo hướng dẫn thanh toán chính thức của CLB.");
         return local.ToString().Trim();
+    }
+
+    private async Task<string> AskCoachAsync(
+        AiUserContext context, string question, IReadOnlyList<ChatHistoryMessage> history,
+        string? pageContext, CancellationToken cancellationToken)
+    {
+        var coachUserId = context.UserId ?? "";
+        var lower = AiFaqService.Normalize(question);
+        var lowerRaw = question.ToLowerInvariant();
+        var facts = new StringBuilder();
+
+        // Intent router dùng chung (đã chạy ở AskAsync): nhánh này bổ sung
+        // facts theo đúng intent thay vì tự đoán rời rạc.
+        var routerIntent = AiIntentService.Classify(question, AiScope.Coach);
+        var wantsAbsent = routerIntent.Intent == AiIntentService.IntentCoachAbsent
+            || ContainsAny(lower, "vang hom qua", "vang hom nay", "ai vang", "chua co mat");
+        var wantsPackage = routerIntent.Intent == AiIntentService.IntentCoachMemberPackage;
+        var wantsOwnProfile = routerIntent.Intent == AiIntentService.IntentCoachOwnProfile;
+
+        // Nhận diện ý định: ưu tiên bỏ dấu (AiFaqService.Normalize) để bắt cả
+        // câu không dấu, đồng thời giữ vài cụm có dấu như trước.
+        var wantsClasses = ContainsAny(lower, "phu trach bao nhieu lop", "may lop", "bao nhieu lop", "lop cua toi", "danh sach lop") || ContainsAny(lowerRaw, "phụ trách", "lớp của tôi");
+        var wantsSchedule = ContainsAny(lower, "lich day", "lich trinh", "hom nay co lop", "hom nay co lich", "buoi nao", "buoi day", "week", "tuan nay") || ContainsAny(lowerRaw, "lịch dạy", "lịch trình", "hôm nay có lớp", "lịch hôm nay");
+        var wantsAttendance = (ContainsAny(lower, "diem danh", "chuyen can", "co mat", "attendance") || ContainsAny(lowerRaw, "điểm danh", "chuyên cần")) && !wantsAbsent;
+        var wantsMembers = ContainsAny(lower, "vo sinh lop", "hoc vien lop", "danh sach vo sinh", "ai chua diem danh", "chua diem danh") || ContainsAny(lowerRaw, "võ sinh lớp", "học viên lớp", "chưa điểm danh");
+        var wantsProgress = ContainsAny(lower, "tien do", "nhan xet", "trinh do", "ky nang") || ContainsAny(lowerRaw, "tiến độ", "nhận xét", "trình độ");
+        var wantsTeaching = ContainsAny(lower, "thong ke day", "hoat dong day", "da day", "gan nhat day", "lan gan nhat") || ContainsAny(lowerRaw, "dạy bao nhiêu", "gần nhất dạy");
+
+        if (wantsOwnProfile)
+            facts.AppendLine(await _tools.GetCoachOwnProfileAsync(coachUserId, cancellationToken));
+
+        if (wantsAbsent)
+        {
+            var absentDate = ContainsAny(lower, "hom nay") || lowerRaw.Contains("hôm nay", StringComparison.Ordinal)
+                ? Helpers.TimeHelper.NowVN().Date
+                : Helpers.TimeHelper.NowVN().AddDays(-1).Date;
+            facts.AppendLine(await _tools.GetAbsentMembersAsync(coachUserId, routerIntent.MentionedClassId, absentDate, cancellationToken));
+        }
+
+        if (wantsPackage)
+        {
+            var (targetMemberId, ambiguity) = await _tools.ResolveCoachMemberByNameAsync(coachUserId, question, cancellationToken);
+            if (targetMemberId != null)
+                facts.AppendLine(await _tools.GetMemberPackageStatusForCoachAsync(coachUserId, targetMemberId.Value, cancellationToken));
+            else if (!string.IsNullOrWhiteSpace(ambiguity))
+                facts.AppendLine(ambiguity);
+            else
+                facts.AppendLine("Bạn nêu rõ võ sinh cần xem gói (theo tên trong lớp của bạn hoặc mã #...); trợ lý chỉ tra gói khi võ sinh thuộc lớp bạn phụ trách.");
+        }
+
+        if (wantsClasses || wantsTeaching && !wantsSchedule && !wantsAttendance && !wantsAbsent)
+            facts.AppendLine(await _tools.GetMyClassesAsync(coachUserId, cancellationToken));
+        if (wantsClasses || (!wantsSchedule && !wantsAttendance && !wantsProgress && !wantsMembers && !wantsAbsent && !wantsPackage && !wantsOwnProfile && facts.Length == 0))
+            facts.AppendLine(await _tools.GetMyClassStatisticsAsync(coachUserId, cancellationToken));
+        if (wantsSchedule)
+            facts.AppendLine(await _tools.GetMyScheduleAsync(coachUserId, cancellationToken));
+        if (wantsAttendance)
+            facts.AppendLine(await _tools.GetMyAttendanceStatisticsAsync(coachUserId, cancellationToken));
+        if (wantsTeaching)
+            facts.AppendLine(await _tools.GetMyTeachingStatisticsAsync(coachUserId, cancellationToken));
+
+        // Catalog võ sinh trong phạm vi lớp của HLV (tiến độ chi tiết suy từ "#memberId" hoặc tên duy nhất trong lớp).
+        if (wantsMembers || wantsProgress)
+        {
+            var roster = await _tools.GetClassMembersAsync(coachUserId, null, cancellationToken);
+            facts.AppendLine(roster);
+            if (wantsProgress)
+            {
+                var progressFacts = await BuildCoachMemberProgressFactsAsync(coachUserId, question, cancellationToken);
+                if (progressFacts != null) facts.AppendLine(progressFacts);
+            }
+        }
+        else if (wantsProgress)
+        {
+            var progressFacts = await BuildCoachMemberProgressFactsAsync(coachUserId, question, cancellationToken);
+            if (progressFacts != null) facts.AppendLine(progressFacts);
+        }
+
+        if (facts.Length == 0)
+        {
+            // Câu hỏi chung về CLB: catalog công khai + tổng quan lớp của HLV.
+            facts.AppendLine(await _tools.GetPublicCatalogAsync(cancellationToken));
+            facts.AppendLine(await _tools.GetMyClassesAsync(coachUserId, cancellationToken));
+        }
+        if (ContainsAny(lower, "su kien", "event"))
+            facts.AppendLine(await _tools.GetUpcomingEventsAsync(cancellationToken));
+
+        const string system =
+            """
+            Bạn là trợ lý AI cho HLV (huấn luyện viên) của CLB Võ thuật Vũ Hổ. Trả lời bằng tiếng Việt ngắn gọn, nghiệp vụ.
+            QUY ĐỊNH:
+            1. Chỉ sử dụng dữ liệu được cung cấp (đây là dữ liệu của các lớp HLV đang đăng nhập được phân công). Không bịa số lớp, sĩ số, lịch dạy, số liệu điểm danh hay tiến độ.
+            2. Không tra cứu dữ liệu ngoài phạm vi lớp của HLV này, không tiết lộ tài chính, thanh toán, thông tin cá nhân nhạy cảm. Nếu hỏi lớp/võ sinh ngoài phạm vi, nói rõ bạn không được phân công lớp đó.
+            3. Không tự điểm danh, không sửa lịch, không đổi phân công hay hồ sơ. Chỉ hướng dẫn thao tác trong trang HLV (/coach).
+            4. Nếu dữ liệu cho thấy chưa có lớp/chưa có võ sinh/chưa điểm danh, nói rõ. Phân biệt "chưa có dữ liệu" với "không được phép truy cập".
+            """;
+
+        var reply = await _aiChat.GetAdminReplyAsync(
+            system,
+            $"DỮ LIỆU ĐƯỢC PHÉP DÙNG:\n{facts}\n\nCÂU HỎI:\n{question}",
+            history,
+            cancellationToken);
+
+        return string.IsNullOrWhiteSpace(reply) ? facts.ToString().Trim() : reply.Trim();
+    }
+
+    private async Task<int?> ResolveCoachMentionedMemberIdAsync(string coachUserId, string question, CancellationToken cancellationToken)
+    {
+        // Ưu tiên mã tường minh "#123"; nếu không có thì resolve theo tên
+        // CHỈ trong phạm vi lớp của HLV (1 khớp duy nhất mới chấp nhận).
+        var explicitId = AiIntentService.ExtractMentionedMemberId(question);
+        if (explicitId != null) return explicitId;
+        var (resolved, _) = await _tools.ResolveCoachMemberByNameAsync(coachUserId, question, cancellationToken);
+        return resolved;
+    }
+
+    private async Task<string?> BuildCoachMemberProgressFactsAsync(string coachUserId, string question, CancellationToken cancellationToken)
+    {
+        // Tìm võ sinh được hỏi: mã #memberId tường minh, hoặc tên duy nhất trong lớp.
+        var (memberId, ambiguity) = await _tools.ResolveCoachMemberByNameAsync(coachUserId, question, cancellationToken);
+        if (memberId == null)
+            return string.IsNullOrWhiteSpace(ambiguity) ? null : ambiguity;
+        var sb = new StringBuilder();
+        sb.AppendLine("ĐIỂM DANH VÕ SINH ĐƯỢC HỎI:\n" + await _tools.GetMemberAttendanceAsync(coachUserId, memberId.Value, cancellationToken));
+        sb.AppendLine("TIẾN ĐỘ VÕ SINH ĐƯỢC HỎI:\n" + await _tools.GetMemberProgressAsync(coachUserId, memberId.Value, cancellationToken));
+        return sb.ToString().Trim();
+    }
+
+    private static int? ExtractMentionedMemberId(string question)
+    {
+        // Chỉ nhận dạng "#123" hoặc "võ sinh 123" tường minh — tránh bắt nhầm số lớp/số buổi.
+        var match = System.Text.RegularExpressions.Regex.Match(question ?? "", @"#\s*(\d{1,9})\b");
+        if (match.Success && int.TryParse(match.Groups[1].Value, out var id1)) return id1;
+        match = System.Text.RegularExpressions.Regex.Match(question ?? "", @"(?:học viên|võ sinh|member)\s*#?\s*(\d{1,9})\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (match.Success && int.TryParse(match.Groups[1].Value, out var id2)) return id2;
+        return null;
     }
 
     private async Task<string> AskStaffAsync(

@@ -13,7 +13,8 @@ public enum AiScope
     Public = 0,
     Member = 1,
     Staff = 2,
-    Admin = 3
+    Admin = 3,
+    Coach = 4
 }
 
 public sealed record AiUserContext(
@@ -55,6 +56,7 @@ public sealed class AiUserContextService : IAiUserContextService
         var scope =
             user.IsInRole("Admin") ? AiScope.Admin :
             user.IsInRole("Staff") ? AiScope.Staff :
+            user.IsInRole("Coach") ? AiScope.Coach :
             AiScope.Member;
 
         int? memberId = null;

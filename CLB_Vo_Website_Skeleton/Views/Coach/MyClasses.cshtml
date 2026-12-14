@@ -1,0 +1,54 @@
+@model List<CLBVo.Models.ClassSchedule>
+@{
+    ViewData["Title"] = "Lớp của tôi";
+    Layout = "_CoachLayout";
+    var counts = ViewBag.EnrolledCounts as Dictionary<int, int> ?? new();
+    string DayLabel(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="graduation-cap" size="26" /> Lớp của tôi</h1>
+        <p>Các lớp bạn đang phụ trách (chỉ xem — thay đổi phân công do Admin/Staff thực hiện).</p>
+    </div>
+    <a href="/coach/students" class="vh-btn vh-btn-ghost"><icon name="users" size="18" /> Xem võ sinh</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="admin-panel text-center py-5">
+        <icon name="calendar" size="48" style="color:var(--gray)" />
+        <h3 style="color:#fff;margin-top:12px">Bạn chưa được phân công lớp nào.</h3>
+        <p class="text-muted mb-0">Liên hệ Admin/Staff để được phân công lớp học.</p>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var c in Model)
+        {
+            <div class="col-md-6 col-xl-4">
+                <div class="admin-panel h-100" style="border-left:4px solid var(--red)">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <span class="badge bg-danger mb-2">@DayLabel(c.DayOfWeek)</span>
+                            <h3 style="color:#fff;font-size:1.15rem;margin:0">@c.Name</h3>
+                        </div>
+                        <strong style="color:var(--gold)">@c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm")</strong>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Mã lớp: <strong style="color:#fff">@(c.ClassCode ?? "—")</strong>
+                        · Bộ môn: @(string.IsNullOrWhiteSpace(c.Discipline) ? "—" : c.Discipline)
+                        · Cơ sở: @(c.ClubLocation?.Name ?? "—")
+                        · Sĩ số: <strong style="color:#fff">@counts.GetValueOrDefault(c.Id)</strong>@(c.Capacity.HasValue ? $"/{c.Capacity.Value}" : "")
+                        · HLV phụ trách: @(c.CoachName ?? ViewBag.CoachDisplayName)
+                        · Trạng thái: @(c.Status == "Active" ? "Đang hoạt động" : c.Status)
+                    </p>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a href="/coach/class-detail/@c.Id" class="btn btn-sm btn-primary"><icon name="users" size="14" /> Chi tiết lớp</a>
+                        <a href="/coach/attendance/@c.Id" class="btn btn-sm btn-outline-light"><icon name="check" size="14" /> Điểm danh</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

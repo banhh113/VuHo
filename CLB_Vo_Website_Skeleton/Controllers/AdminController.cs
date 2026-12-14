@@ -25,42 +25,42 @@ public class AdminController : Controller
         var startOfMonth = new DateTime(now.Year, now.Month, 1);
         var next7Days = now.Date.AddDays(7);
 
-        // 1. Thống kê số lượng
-        var totalMembers = await _db.Members.CountAsync(m => m.Category != "HLV" && m.Category != "Trợ giảng");
-        var activeMembers = await _db.MemberSubscriptions
+        // 1. Thống kê số lượng (chỉ đọc → AsNoTracking, đợt FINAL/giai đoạn 7)
+        var totalMembers = await _db.Members.AsNoTracking().CountAsync(m => m.Category != "HLV" && m.Category != "Trợ giảng");
+        var activeMembers = await _db.MemberSubscriptions.AsNoTracking()
             .Where(s => s.Status == SubscriptionStatus.Active && s.EndDate >= now.Date)
             .Select(s => s.MemberId)
             .Distinct()
             .CountAsync();
 
-        var expiringSubs = await _db.MemberSubscriptions
+        var expiringSubs = await _db.MemberSubscriptions.AsNoTracking()
             .Include(s => s.Member)
             .Include(s => s.Package)
             .Where(s => s.Status == SubscriptionStatus.Active && s.EndDate >= now.Date && s.EndDate <= next7Days)
             .OrderBy(s => s.EndDate)
             .ToListAsync();
 
-        var pendingRegs = await _db.Registrations.CountAsync(r => r.Status == RegistrationStatus.New);
-        var pendingOrders = await _db.Orders.CountAsync(o => o.Status == OrderStatus.Pending);
-        var sessionsThisMonth = await _db.AttendanceRecords.CountAsync(a => a.CheckInTime.Month == now.Month && a.CheckInTime.Year == now.Year);
+        var pendingRegs = await _db.Registrations.AsNoTracking().CountAsync(r => r.Status == RegistrationStatus.New);
+        var pendingOrders = await _db.Orders.AsNoTracking().CountAsync(o => o.Status == OrderStatus.Pending);
+        var sessionsThisMonth = await _db.AttendanceRecords.AsNoTracking().CountAsync(a => a.CheckInTime.Month == now.Month && a.CheckInTime.Year == now.Year);
 
         // 2. Tính doanh thu (Từ Đơn hàng đã thanh toán/hoàn thành + Gói tập đã bán)
         // Doanh thu Đơn hàng
-        var orderRevenue = await _db.Orders
+        var orderRevenue = await _db.Orders.AsNoTracking()
             .Where(o => o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed)
             .SumAsync(o => o.TotalAmount);
 
         // Package receipts linked to a store order are represented by that order to avoid counting them twice.
-        var subRevenue = await _db.PackagePayments
+        var subRevenue = await _db.PackagePayments.AsNoTracking()
             .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null)
             .SumAsync(payment => payment.Amount);
-        
+
         var totalRevenue = orderRevenue + subRevenue;
 
-        var revenueThisMonth = await _db.Orders
+        var revenueThisMonth = await _db.Orders.AsNoTracking()
             .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) && o.PaidAt >= startOfMonth)
             .SumAsync(o => o.TotalAmount)
-            + await _db.PackagePayments
+            + await _db.PackagePayments.AsNoTracking()
                 .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null
                     && (payment.ReviewedAt ?? payment.CreatedAt) >= startOfMonth)
                 .SumAsync(payment => payment.Amount);
@@ -75,12 +75,12 @@ public class AdminController : Controller
             var monthStart = sixMonthsAgo.AddMonths(i);
             months.Add($"T{monthStart.Month}");
 
-            var mOrderRev = await _db.Orders
-                .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed) 
+            var mOrderRev = await _db.Orders.AsNoTracking()
+                .Where(o => (o.Status == OrderStatus.Paid || o.Status == OrderStatus.Completed)
                          && o.PaidAt >= monthStart && o.PaidAt < monthStart.AddMonths(1))
                 .SumAsync(o => o.TotalAmount);
 
-            var mSubRev = await _db.PackagePayments
+            var mSubRev = await _db.PackagePayments.AsNoTracking()
                 .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null
                     && (payment.ReviewedAt ?? payment.CreatedAt) >= monthStart
                     && (payment.ReviewedAt ?? payment.CreatedAt) < monthStart.AddMonths(1))
@@ -104,8 +104,8 @@ public class AdminController : Controller
 
             ExpiringSubscriptions = expiringSubs.Take(5).ToList(),
             
-            RecentRegistrations = await _db.Registrations.OrderByDescending(r => r.CreatedAt).Take(5).ToListAsync(),
-            RecentOrders = await _db.Orders.IgnoreQueryFilters().Include(o => o.Member)
+            RecentRegistrations = await _db.Registrations.AsNoTracking().OrderByDescending(r => r.CreatedAt).Take(5).ToListAsync(),
+            RecentOrders = await _db.Orders.AsNoTracking().IgnoreQueryFilters().Include(o => o.Member)
                 .OrderByDescending(o => o.CreatedAt).Take(5).ToListAsync(),
 
             ChartMonths = months,

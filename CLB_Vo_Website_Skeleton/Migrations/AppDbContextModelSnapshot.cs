@@ -17,7 +17,7 @@ namespace CLBVo.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -48,6 +48,53 @@ namespace CLBVo.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Achievements");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.AiAuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ErrorType")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("GeminiCalled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Intent")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("LatencyMs")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RecordCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AiAuditLogs");
                 });
 
             modelBuilder.Entity("CLBVo.Models.AiChatMessage", b =>
@@ -410,6 +457,11 @@ namespace CLBVo.Migrations
 
                     b.Property<int>("MemberId")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1147,6 +1199,9 @@ namespace CLBVo.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BenefitsAtPurchase")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1159,10 +1214,22 @@ namespace CLBVo.Migrations
                     b.Property<int>("PackageId")
                         .HasColumnType("int");
 
+                    b.Property<string>("PackageNameAtPurchase")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<decimal>("PriceAtPurchase")
                         .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("RemainingSessions")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("SourcePaymentId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("StartDate")
@@ -1179,6 +1246,10 @@ namespace CLBVo.Migrations
                     b.HasIndex("MemberId");
 
                     b.HasIndex("PackageId");
+
+                    b.HasIndex("SourcePaymentId")
+                        .IsUnique()
+                        .HasFilter("[SourcePaymentId] IS NOT NULL");
 
                     b.ToTable("MemberSubscriptions");
                 });
@@ -1592,6 +1663,9 @@ namespace CLBVo.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CoachId")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -1612,6 +1686,8 @@ namespace CLBVo.Migrations
                         .HasColumnType("nvarchar(1000)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassId");
 
                     b.HasIndex("MemberId");
 
@@ -1975,6 +2051,9 @@ namespace CLBVo.Migrations
                     b.Property<string>("SessionsPerWeek")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("SessionsPerWeekCount")
+                        .HasColumnType("int");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -2417,9 +2496,16 @@ namespace CLBVo.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("CLBVo.Models.PackagePayment", "SourcePayment")
+                        .WithMany()
+                        .HasForeignKey("SourcePaymentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Member");
 
                     b.Navigation("Package");
+
+                    b.Navigation("SourcePayment");
                 });
 
             modelBuilder.Entity("CLBVo.Models.Order", b =>
@@ -2512,11 +2598,18 @@ namespace CLBVo.Migrations
 
             modelBuilder.Entity("CLBVo.Models.ProgressNote", b =>
                 {
+                    b.HasOne("CLBVo.Models.ClassSchedule", "ClassSchedule")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("CLBVo.Models.Member", "Member")
                         .WithMany()
                         .HasForeignKey("MemberId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ClassSchedule");
 
                     b.Navigation("Member");
                 });

@@ -11,7 +11,8 @@ public enum OrderStatusUpdateResult
     NotFound,
     AlreadyCancelled,
     InvalidTransition,
-    StockConflict
+    StockConflict,
+    PackageNotStandardized
 }
 
 public static class OrderStatusService
@@ -35,7 +36,11 @@ public static class OrderStatusService
         {
             linkedPayment = await db.PackagePayments
                 .FirstOrDefaultAsync(payment => payment.LinkedOrderId == orderId);
-            if (linkedPayment?.Status == PackagePaymentStatus.Rejected)
+            // Payment đã bị từ chối/hoàn tiền/khiếu nại hoàn thì đơn KHÔNG được sang
+            // Paid/Completed (tránh hồi sinh thành Confirmed + cấp gói mới ngoài ý muốn).
+            if (linkedPayment?.Status is PackagePaymentStatus.Rejected
+                    or PackagePaymentStatus.RefundRequested
+                    or PackagePaymentStatus.Refunded)
                 return OrderStatusUpdateResult.InvalidTransition;
         }
 
@@ -140,10 +145,36 @@ public static class OrderStatusService
             }
         }
 
-        if (linkedPayment != null && linkedPayment.Status != PackagePaymentStatus.Confirmed)
+        if (linkedPayment != null)
         {
-            linkedPayment.Status = PackagePaymentStatus.Confirmed;
-            linkedPayment.ReviewedAt = TimeHelper.NowVN();
+            if (linkedPayment.Status != PackagePaymentStatus.Confirmed)
+            {
+                linkedPayment.Status = PackagePaymentStatus.Confirmed;
+                linkedPayment.ReviewedAt = TimeHelper.NowVN();
+            }
+            // AUD-01 (đường thứ hai): đơn -> Paid/Completed đồng bộ thanh toán liên kết
+            // thì phải kích hoạt luôn gói tập trong CÙNG transaction, không chỉ đổi
+            // trạng thái payment. ActivateForPaymentAsync yêu cầu payment đã Confirmed
+            // nên phải đặt Confirmed trước khi gọi — kể cả khi payment đã Confirmed sẵn
+            // từ trước (dữ liệu legacy thiếu gói trước đợt master fix): lệnh gọi lặp vẫn
+            // an toàn nhờ idempotent theo SourcePaymentId, không tạo gói thứ hai.
+            // Payment phụ kiện (thiếu Member/Package) thì bỏ qua như hàng thường.
+            if (linkedPayment.MemberId != null && linkedPayment.PackageId != null)
+            {
+                try
+                {
+                    await new SubscriptionActivationService(db)
+                        .ActivateForPaymentAsync(linkedPayment);
+                }
+                catch (InvalidOperationException)
+                {
+                    // Gói chưa chuẩn hoá số buổi: hoàn toàn bộ thao tác (đơn không
+                    // sang Paid, payment không Confirmed) để Admin bổ sung số buổi
+                    // ở trang quản lý gói rồi thử lại — không tạo quyền lợi đoán.
+                    await transaction.RollbackAsync();
+                    return OrderStatusUpdateResult.PackageNotStandardized;
+                }
+            }
             await db.SaveChangesAsync();
         }
 

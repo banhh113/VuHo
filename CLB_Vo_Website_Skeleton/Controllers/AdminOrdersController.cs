@@ -352,6 +352,9 @@ public class AdminOrdersController : Controller
             case OrderStatusUpdateResult.InvalidTransition:
                 TempData["Error"] = "Không thể cập nhật trạng thái đơn hàng hoặc thanh toán liên kết.";
                 break;
+            case OrderStatusUpdateResult.PackageNotStandardized:
+                TempData["Error"] = "Gói tập liên kết với đơn này chưa có số buổi/tuần dạng số rõ ràng nên chưa thể kích hoạt. Admin bổ sung ô “Số buổi/tuần (số)” ở trang quản lý gói rồi thử lại — trạng thái đơn chưa đổi.";
+                break;
             default:
                 await _auditService.LogAsync("UpdateStatus", "Order", id.ToString(),
                     status == OrderStatus.Cancelled ? "Hủy đơn và hoàn kho." : $"Đổi trạng thái đơn thành {status}.");

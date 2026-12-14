@@ -50,7 +50,7 @@ public class MemberPortalController : Controller
         if (member == null)
             return NotFound("Không tìm thấy hồ sơ thành viên liên kết với tài khoản này.");
 
-        ViewBag.IsHLV = User.IsInRole("Staff")
+        ViewBag.IsHLV = (User.IsInRole("Coach") || User.IsInRole("Staff"))
             && (member.Category == "HLV" || member.Category == "Trợ giảng");
         ViewBag.AccountEmail = user.Email;
         ViewBag.AccountId = user.Id;
@@ -77,12 +77,17 @@ public class MemberPortalController : Controller
         ViewBag.ActiveSubscription = sub != null && sub.Status == SubscriptionStatus.Active ? sub : null;
         ViewBag.LatestSubscription = sub;
         var now = TimeHelper.NowVN();
-        ViewBag.UpcomingBookings = await _db.ClassBookings.AsNoTracking()
+        var upcomingBookingsRaw = await _db.ClassBookings.AsNoTracking()
             .Include(b => b.Schedule)
             .Where(b => b.MemberId == member.Id && b.Status == BookingStatus.Booked && b.BookingDate >= now.Date)
+            .OrderBy(b => b.BookingDate)
+            .Take(50)
+            .ToListAsync(HttpContext.RequestAborted);
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        ViewBag.UpcomingBookings = upcomingBookingsRaw
             .OrderBy(b => b.BookingDate).ThenBy(b => b.Schedule!.StartTime)
             .Take(5)
-            .ToListAsync(HttpContext.RequestAborted);
+            .ToList();
         ViewBag.RecentAttendance = await _db.AttendanceRecords.AsNoTracking()
             .OrderByDescending(a => a.CheckInTime)
             .Where(a => a.MemberId == member.Id)
@@ -100,6 +105,38 @@ public class MemberPortalController : Controller
             ? await _db.AttendanceRecords.AsNoTracking()
                 .CountAsync(a => a.MemberId == member.Id && a.ClassId == myEnrollment.ClassId, HttpContext.RequestAborted)
             : 0;
+
+        // Thông báo chưa đọc của tôi (chỉ đếm — không đánh dấu đã đọc như trang /notifications).
+        ViewBag.UnreadNotificationCount = await _db.Notifications.AsNoTracking()
+            .CountAsync(n => n.UserId == user.Id && !n.IsRead, HttpContext.RequestAborted);
+
+        // Thành tích thi đấu do Admin ghi cho tôi (TournamentResult gắn MemberId).
+        ViewBag.MyAchievements = await _db.TournamentResults.AsNoTracking()
+            .Include(r => r.Tournament)
+            .Where(r => r.MemberId == member.Id)
+            .OrderByDescending(r => r.Tournament!.Year)
+            .ThenByDescending(r => r.Id)
+            .ToListAsync(HttpContext.RequestAborted);
+
+        // Đăng ký tập thử cũ của tôi (tra theo SĐT/email của hồ sơ/tài khoản đang đăng nhập).
+        // Chuẩn hoá SĐT trước (NormalizePhone) rồi giãn biến thể 0/+84/84 — giống luồng
+        // chuyển nhượng — để cả hồ sơ dạng +84… lẫn 0… đều tra được đăng ký đã lưu mọi dạng.
+        var myPhoneVariants = string.IsNullOrWhiteSpace(member.Phone)
+            ? Array.Empty<string>()
+            : PhoneVariants(NormalizePhone(member.Phone));
+        ViewBag.MyTrials = await _db.Registrations.AsNoTracking()
+            .Where(r => (myPhoneVariants.Length > 0 && myPhoneVariants.Contains(r.Phone.Replace(" ", "")))
+                || (user.Email != null && r.Email == user.Email))
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(5)
+            .ToListAsync(HttpContext.RequestAborted);
+
+        // Các gói tập đang mở bán để hội viên gia hạn/mua ngay trong Portal.
+        ViewBag.Packages = await _db.TrainingPackages.AsNoTracking()
+            .Where(p => p.IsActive)
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.Id)
+            .ToListAsync(HttpContext.RequestAborted);
 
         return View(member);
     }
@@ -218,10 +255,11 @@ public class MemberPortalController : Controller
             selectedDate = today;
         }
 
-        var schedules = await _db.ClassSchedules
+        var schedulesRaw = await _db.ClassSchedules
             .Where(schedule => schedule.IsActive && schedule.DayOfWeek == selectedDate.DayOfWeek)
-            .OrderBy(schedule => schedule.StartTime)
             .ToListAsync();
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        var schedules = schedulesRaw.OrderBy(schedule => schedule.StartTime).ToList();
 
         var scheduleIds = schedules.Select(schedule => schedule.Id).ToList();
         var bookings = scheduleIds.Count == 0
@@ -241,14 +279,15 @@ public class MemberPortalController : Controller
             .Where(booking => booking.MemberId == member.Id)
             .Select(booking => booking.ScheduleId)
             .ToHashSet();
-        var memberBookings = await _db.ClassBookings
+        var memberBookingsRaw = await _db.ClassBookings
             .Include(booking => booking.Schedule)
             .Where(booking => booking.MemberId == member.Id
                 && booking.BookingDate >= selectedDate
                 && booking.BookingDate < selectedDate.AddDays(1)
                 && booking.Status == BookingStatus.Booked)
-            .OrderBy(booking => booking.Schedule!.StartTime)
             .ToListAsync();
+        // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
+        var memberBookings = memberBookingsRaw.OrderBy(booking => booking.Schedule!.StartTime).ToList();
         var hasActiveSubscription = await _db.MemberSubscriptions.AnyAsync(subscription =>
             subscription.MemberId == member.Id
             && subscription.Status == SubscriptionStatus.Active
@@ -649,6 +688,27 @@ public class MemberPortalController : Controller
         if (normalizedPhone.Length == 10 && normalizedPhone.StartsWith('0'))
             return new[] { normalizedPhone, "+84" + normalizedPhone[1..], "84" + normalizedPhone[1..] };
         return new[] { normalizedPhone };
+    }
+
+    [HttpGet("packages")]
+    public async Task<IActionResult> Packages()
+    {
+        var member = await GetCurrentMemberAsync();
+        if (member == null) return NotFound();
+
+        ViewBag.Packages = await _db.TrainingPackages.AsNoTracking()
+            .Where(p => p.IsActive)
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.Id)
+            .ToListAsync(HttpContext.RequestAborted);
+
+        ViewBag.ActiveSubscription = await _db.MemberSubscriptions.AsNoTracking()
+            .Include(s => s.Package)
+            .Where(s => s.MemberId == member.Id && s.Status == SubscriptionStatus.Active)
+            .OrderByDescending(s => s.EndDate)
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+
+        return View();
     }
 
     private async Task<Member?> GetCurrentMemberAsync()

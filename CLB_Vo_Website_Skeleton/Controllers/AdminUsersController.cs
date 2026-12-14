@@ -34,7 +34,7 @@ public class AdminUsersController : Controller
     {
         var users = await _userManager.Users.ToListAsync();
         ViewBag.Roles = await _roleManager.Roles
-            .Where(role => role.Name == "Admin" || role.Name == "Staff" || role.Name == "Member")
+            .Where(role => role.Name == "Admin" || role.Name == "Staff" || role.Name == "Coach" || role.Name == "Member")
             .Select(role => role.Name!)
             .ToListAsync();
 
@@ -63,8 +63,8 @@ public class AdminUsersController : Controller
         {
             var roles = userRoles[user.Id];
             return activeGroup == "members"
-                ? roles.Contains("Member") && !roles.Contains("Admin") && !roles.Contains("Staff")
-                : roles.Contains("Admin") || roles.Contains("Staff");
+                ? roles.Contains("Member") && !roles.Contains("Admin") && !roles.Contains("Staff") && !roles.Contains("Coach")
+                : roles.Contains("Admin") || roles.Contains("Staff") || roles.Contains("Coach");
         }).ToList();
 
         ViewBag.UserRoles = userRoles;
@@ -141,7 +141,7 @@ public class AdminUsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        if (newRole is not ("Admin" or "Staff" or "Member") || !await _roleManager.RoleExistsAsync(newRole))
+        if (newRole is not ("Admin" or "Staff" or "Coach" or "Member") || !await _roleManager.RoleExistsAsync(newRole))
         {
             TempData["Error"] = "Quyền không hợp lệ.";
             return RedirectToAction(nameof(Index));

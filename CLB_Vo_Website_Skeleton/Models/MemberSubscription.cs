@@ -31,7 +31,22 @@ public class MemberSubscription
     [Column(TypeName = "decimal(18,0)")]
     public decimal PriceAtPurchase { get; set; } // Lưu giá tại thời điểm mua
 
+    // Snapshot tại thời điểm kích hoạt/cấp (đợt 11/đợt 6): đổi TrainingPackage sau này
+    // không làm sai lệch lịch sử quyền lợi đã cấp. Dữ liệu cũ trước đợt này giữ NULL.
+    [MaxLength(200)]
+    public string? PackageNameAtPurchase { get; set; }
+
+    public string? BenefitsAtPurchase { get; set; }
+
     public SubscriptionStatus Status { get; set; } = SubscriptionStatus.Active;
 
     public DateTime CreatedAt { get; set; } = TimeHelper.NowVN();
+
+    /// <summary>Id PackagePayment đã sinh ra gói này (AUD-01 idempotent). Null với gói cấp thủ công cũ.</summary>
+    public int? SourcePaymentId { get; set; }
+    public PackagePayment? SourcePayment { get; set; }
+
+    /// <summary>Optimistic concurrency token — chống sửa đè khi hai nhân viên cùng thao tác (AUD-09).</summary>
+    [Timestamp]
+    public byte[]? RowVersion { get; set; }
 }

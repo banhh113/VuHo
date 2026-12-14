@@ -1,0 +1,48 @@
+@model List<CLBVo.Models.ClassSchedule>
+@{
+    ViewData["Title"] = "Lịch tập của tôi";
+    Layout = "_CoachLayout";
+    var today = (DateTime)ViewBag.Today;
+    string DayLabel(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
+    var orderedDays = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="calendar" size="26" /> Lịch tập của tôi</h1>
+        <p>Lịch theo tuần của các lớp bạn phụ trách — lịch chung do Admin/Staff quản lý, HLV không sửa trực tiếp tại đây.</p>
+    </div>
+    <a href="/coach" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Dashboard</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="admin-panel text-center py-5">
+        <icon name="calendar" size="48" style="color:var(--gray)" />
+        <h3 style="color:#fff;margin-top:12px">Bạn chưa có lịch dạy nào.</h3>
+        <p class="text-muted mb-0">Liên hệ Admin/Staff để được phân công lớp.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var day in orderedDays)
+        {
+            var dayClasses = Model.Where(c => c.DayOfWeek == day).OrderBy(c => c.StartTime).ToList();
+            <div class="col-md-6 col-xl-4">
+                <div class="admin-panel h-100" style="@(day == today.DayOfWeek ? "border-top:3px solid var(--gold)" : "")">
+                    <h3 style="color:#fff;font-size:1.05rem">@DayLabel(day) @(day == today.DayOfWeek ? "<span class=\"badge bg-warning text-dark ms-1\">Hôm nay</span>" : "")</h3>
+                    @if (dayClasses.Count == 0) { <p class="text-muted mb-0 small">Không có buổi dạy.</p> }
+                    else
+                    {
+                        <ul class="info-list mb-0">
+                            @foreach (var c in dayClasses)
+                            {
+                                <li>@c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm") — <strong style="color:#fff">@c.Name</strong> <span class="text-muted small">@(c.ClubLocation?.Name ?? "")</span> <a href="/coach/class-detail/@c.Id">chi tiết</a></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

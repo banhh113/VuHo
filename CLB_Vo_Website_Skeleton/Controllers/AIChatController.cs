@@ -9,6 +9,7 @@ namespace CLBVo.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [EnableRateLimiting("RegistrationPolicy")]
+[ValidateAntiForgeryToken]
 public class AIChatController : ControllerBase
 {
     private const int MaxMessageLength = 500;

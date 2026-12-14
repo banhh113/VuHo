@@ -1,0 +1,81 @@
+@{
+    var coachPath = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
+    var unread = ViewBag.UnreadCount as int? ?? 0;
+    bool IsActive(string seg) => coachPath.Contains(seg);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@(ViewData["Title"]?.ToString() ?? "Trang HLV") - CLB Vũ Hổ</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+    <link rel="icon" type="image/png" href="~/images/logo.png" />
+</head>
+<body>
+    @await Html.PartialAsync("_EnvironmentBanner")
+    <header class="site-header">
+        <div class="container nav-wrapper">
+            <a class="brand" href="/coach">
+                <img src="~/images/logo.png" alt="CLB Vũ Hổ" class="brand-logo img-fluid" />
+                <div class="brand-text">
+                    <strong>CLB VŨ HỔ</strong>
+                    <small>Trang HLV — xin chào @(ViewBag.CoachDisplayName ?? User.Identity?.Name)</small>
+                </div>
+            </a>
+            <nav class="main-nav">
+                <a href="/coach" class="nav-link @(coachPath == "/coach" ? "active" : "")">Tổng quan</a>
+                <a href="/coach/classes" class="nav-link @(IsActive("/coach/classes") ? "active" : "")">Lớp của tôi</a>
+                <a href="/coach/students" class="nav-link @(IsActive("/coach/students") || IsActive("/coach/student") || IsActive("/coach/progress") ? "active" : "")">Võ sinh</a>
+                <a href="/coach/schedule" class="nav-link @(IsActive("/coach/schedule") ? "active" : "")">Lịch tập</a>
+                <a href="/coach/notifications" class="nav-link @(IsActive("/coach/notifications") ? "active" : "")">
+                    Thông báo
+                    @if (unread > 0) { <span class="badge bg-danger" style="font-size:.65rem">@(unread > 99 ? "99+" : unread.ToString())</span> }
+                </a>
+                <a href="/coach/profile" class="nav-link @(IsActive("/coach/profile") ? "active" : "")">Hồ sơ</a>
+            </nav>
+            <div class="header-actions">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a href="/coach/notifications" class="position-relative me-3" style="color:#fff;text-decoration:none;display:flex;align-items:center" title="Thông báo">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        @if (unread > 0) { <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:.6rem;padding:4px 6px">@(unread > 99 ? "99+" : unread.ToString())</span> }
+                    </a>
+                    <form asp-controller="Account" asp-action="Logout" method="post" style="margin:0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn-login-header" style="border:0;background:none">Đăng xuất</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </header>
+
+    <section class="section" style="padding-top:120px;background:#0d0d0d;min-height:100vh">
+        <div class="container">
+            @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+            @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+            @RenderBody()
+        </div>
+    </section>
+
+    <footer style="background:#111;border-top:1px solid var(--border);padding:24px 0;color:var(--gray);font-size:.9rem">
+        <div class="container d-flex flex-wrap justify-content-between gap-2">
+            <span>CLB Võ thuật Vũ Hổ</span>
+            <span>Rèn thân - Luyện chí - Cùng nhau tiến bước</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    @await Html.PartialAsync("_ChatWidget")
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

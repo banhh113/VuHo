@@ -1,0 +1,48 @@
+@{
+    ViewData["Title"] = "Hồ sơ HLV";
+    Layout = "_CoachLayout";
+    var coach = ViewBag.Coach as CLBVo.Models.Member;
+    var user = ViewBag.User as Microsoft.AspNetCore.Identity.IdentityUser;
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="user" size="26" /> Hồ sơ HLV</h1>
+        <p>Thông tin tài khoản và hồ sơ đang dùng trong hệ thống. Thay đổi hồ sơ võ sinh/HLV do Admin/Staff quản lý.</p>
+    </div>
+    <a href="/coach" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Dashboard</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="admin-panel h-100" style="border-top:3px solid var(--gold)">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="user" size="18" /> Thông tin cá nhân</h2>
+            @if (coach == null)
+            {
+                <p class="text-muted mb-0">Tài khoản của bạn chưa liên kết hồ sơ Member. Liên hệ Staff/Admin để được bổ sung hồ sơ HLV.</p>
+            }
+            else
+            {
+                <ul class="info-list mb-0">
+                    <li>Họ tên: <strong style="color:#fff">@coach.FullName</strong></li>
+                    @if (!string.IsNullOrWhiteSpace(coach.Level)) { <li>Trình độ/chuyên môn: @coach.Level</li> }
+                    @if (!string.IsNullOrWhiteSpace(coach.Phone)) { <li>Điện thoại: @coach.Phone</li> }
+                    <li>Trạng thái hồ sơ: @(coach.IsDeleted ? "Đã xóa mềm" : "Đang hoạt động")</li>
+                </ul>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="admin-panel h-100" style="border-top:3px solid var(--red)">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="mail" size="18" /> Tài khoản đăng nhập</h2>
+            <ul class="info-list mb-0">
+                <li>Email: <strong style="color:#fff">@(user?.Email ?? User.Identity?.Name)</strong></li>
+                <li>Quyền: Huấn luyện viên (Coach)</li>
+                <li>Khóa tài khoản: @(user?.LockoutEnd != null && user.LockoutEnd > DateTimeOffset.UtcNow ? "Đang bị khóa" : "Đang mở")</li>
+            </ul>
+            <div class="mt-3 d-flex gap-2 flex-wrap">
+                <a href="/account/change-password" class="btn btn-outline-light btn-sm"><icon name="lock" size="14" /> Đổi mật khẩu</a>
+                <a href="/coach/classes" class="btn btn-outline-light btn-sm"><icon name="graduation-cap" size="14" /> Lớp phụ trách</a>
+            </div>
+        </div>
+    </div>
+</div>

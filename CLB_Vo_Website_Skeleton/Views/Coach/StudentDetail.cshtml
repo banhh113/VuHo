@@ -1,0 +1,66 @@
+@{
+    ViewData["Title"] = "Hồ sơ võ sinh";
+    Layout = "_CoachLayout";
+    var member = ViewBag.Member as CLBVo.Models.Member;
+    var enrollment = ViewBag.Enrollment as CLBVo.Models.ClassEnrollment;
+    var sub = ViewBag.Subscription as CLBVo.Models.MemberSubscription;
+    var attendance = ViewBag.AttendanceHistory as List<CLBVo.Models.AttendanceRecord> ?? new();
+    var notes = ViewBag.ProgressNotes as List<CLBVo.Models.ProgressNote> ?? new();
+}
+<div class="vh-page-head">
+    <div>
+        <h1><icon name="user" size="26" /> @(member?.FullName ?? "Võ sinh")</h1>
+        <p>Lớp @(enrollment?.ClassSchedule?.Name ?? "—") · Trình độ: @(string.IsNullOrWhiteSpace(member?.Level) ? "chưa ghi" : member!.Level)</p>
+    </div>
+    <div class="vh-head-actions">
+        <a href="/coach/progress/@member?.Id" class="vh-btn vh-btn-gold"><icon name="pencil" size="18" /> Ghi nhận xét</a>
+        <a href="/coach/students" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Danh sách võ sinh</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="admin-panel h-100" style="border-top:3px solid var(--gold)">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="wallet" size="18" /> Gói tập hiện tại</h2>
+            @if (sub == null) { <p class="text-muted mb-0">Võ sinh chưa có gói tập đang hoạt động.</p> }
+            else
+            {
+                <ul class="info-list mb-0">
+                    <li>Gói: <strong style="color:#fff">@(sub.Package?.Name ?? "—")</strong></li>
+                    <li>Còn lại: <strong style="color:#fff">@sub.RemainingSessions/@sub.TotalSessions buổi</strong> — hạn đến @sub.EndDate.ToString("dd/MM/yyyy")</li>
+                </ul>
+            }
+            <p class="text-muted small mt-3 mb-0">Trang này chỉ hiển thị trạng thái gói cần cho việc tập luyện; không hiển thị thanh toán hay thông tin quản trị.</p>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="admin-panel h-100" style="border-top:3px solid var(--red)">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="calendar" size="18" /> Lịch sử điểm danh gần nhất (@attendance.Count)</h2>
+            @if (attendance.Count == 0) { <p class="text-muted mb-0">Chưa có lượt điểm danh QR nào.</p> }
+            else
+            {
+                <ul class="info-list mb-0">
+                    @foreach (var a in attendance.Take(15)) { <li>@a.CheckInTime.ToString("dd/MM/yyyy HH:mm") @(a.ClassSchedule != null ? $"— {a.ClassSchedule.Name}" : "")</li> }
+                </ul>
+            }
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="admin-panel">
+            <h2 style="color:var(--gold);font-size:1.1rem"><icon name="star" size="18" /> Tiến độ / nhận xét gần đây</h2>
+            @if (notes.Count == 0) { <p class="text-muted mb-0">Chưa có nhận xét tiến độ nào.</p> }
+            else
+            {
+                <div class="vstack gap-3">
+                    @foreach (var n in notes)
+                    {
+                        <div style="border:1px solid var(--border);border-radius:10px;padding:12px">
+                            <div class="text-muted small">@n.Date.ToString("dd/MM/yyyy HH:mm") · bởi @n.CoachName</div>
+                            <div style="color:#e8ecf1">@n.Note</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

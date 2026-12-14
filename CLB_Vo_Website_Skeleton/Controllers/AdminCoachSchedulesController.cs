@@ -15,7 +15,7 @@ namespace CLBVo.Controllers;
 [Route("admin/coach-schedules")]
 public class AdminCoachSchedulesController : Controller
 {
-    private const string CoachRole = "Staff";
+    private const string CoachRole = "Coach";
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
 
@@ -172,6 +172,8 @@ public class AdminCoachSchedulesController : Controller
     {
         var user = await _userManager.FindByIdAsync(userId);
         if (user == null || !await _userManager.IsInRoleAsync(user, CoachRole))
+            return null;
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
             return null;
 
         var member = await _db.Members

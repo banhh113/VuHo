@@ -37,6 +37,13 @@ public sealed class AdminClassesConcurrencyTests
         }
     }
 
+    private sealed class FakeNotifications : INotificationService
+    {
+        public Task NotifyPermissionHoldersAsync(string permissionKey, string title, string body, string url, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task NotifyUserAsync(string userId, string title, string body, string url, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task MarkUrlAsReadAsync(string userId, string url, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
     private sealed class NullTempDataProvider : ITempDataProvider
     {
         public IDictionary<string, object?> LoadTempData(HttpContext context) => new Dictionary<string, object?>();
@@ -69,7 +76,7 @@ public sealed class AdminClassesConcurrencyTests
     private AdminClassesController MakeController()
     {
         var db = new AppDbContext(_options);
-        var controller = new AdminClassesController(db, null!, new FakeAudit());
+        var controller = new AdminClassesController(db, null!, new FakeAudit(), new FakeNotifications());
         var user = new ClaimsPrincipal(new ClaimsIdentity(
             new[] { new Claim(ClaimTypes.Name, "admin@test") }, "Test"));
         controller.ControllerContext = new ControllerContext

@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const messages = document.getElementById('ai-chat-messages');
     const suggestBox = document.getElementById('ai-chat-suggest');
     const clearBtn = document.getElementById('ai-chat-clear');
+    const newChatBtn = document.getElementById('ai-chat-new');
     const humanBtn = document.getElementById('ai-chat-human');
     const backAiBtn = document.getElementById('ai-chat-back-ai');
     const backAiHeaderBtn = document.getElementById('ai-chat-back-ai-header');
@@ -25,6 +26,13 @@ document.addEventListener('DOMContentLoaded', function() {
     let conversationId = null;
     try { conversationId = sessionStorage.getItem(convKey) || null; } catch (e) {}
     const pageContext = window.location.pathname || '/';
+    // AUD-04: token antiforgery cho các POST JSON (đọc từ input ẩn do _ChatWidget render).
+    const csrfToken = (document.querySelector('input[name="__RequestVerificationToken"]') || {}).value || '';
+    function csrfHeaders(extra) {
+        const h = Object.assign({}, extra || {});
+        if (csrfToken) h['RequestVerificationToken'] = csrfToken;
+        return h;
+    }
 
     function escPush(role, text) { history.push({ role: role, text: text }); }
     function renderTurn(role, text, senderName) {
@@ -150,14 +158,14 @@ document.addEventListener('DOMContentLoaded', function() {
         const typingDiv = document.createElement('div');
         typingDiv.className = 'ai-msg ai-msg-bot';
         typingDiv.id = typingId;
-        typingDiv.textContent = '...';
+        typingDiv.textContent = 'Đang suy nghĩ...';
         messages.appendChild(typingDiv);
         messages.scrollTop = messages.scrollHeight;
 
         try {
             const res = await fetch('/api/AIChat/ask', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: csrfHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ message: text, history: history.slice(-8), pageContext: pageContext, conversationId: conversationId })
             });
             const data = await res.json();
@@ -214,7 +222,7 @@ document.addEventListener('DOMContentLoaded', function() {
     async function postHumanAction(url) {
         const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: csrfHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ conversationId: conversationId, pageContext: pageContext })
         });
         const data = await res.json().catch(() => ({}));
@@ -260,12 +268,11 @@ document.addEventListener('DOMContentLoaded', function() {
             await backToAi();
         });
     }
-    if (clearBtn) {
-        clearBtn.addEventListener('click', async () => {
+    async function startNewConversation() {
             try {
                 await fetch('/api/AIChat/clear', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: csrfHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ conversationId: conversationId, pageContext: pageContext })
                 }).then(r => r.ok ? r.json() : null).then(data => {
                     if (data && data.conversationId) {
@@ -280,7 +287,12 @@ document.addEventListener('DOMContentLoaded', function() {
             setHumanMode(false);
             messages.appendChild((() => { const d = document.createElement('div'); d.className = 'ai-msg ai-msg-bot'; d.textContent = 'Xin chào! Tôi có thể giúp gì cho bạn về CLB Vũ Hổ?'; return d; })());
             if (suggestBox) suggestBox.style.display = '';
-        });
+    }
+    if (clearBtn) {
+        clearBtn.addEventListener('click', startNewConversation);
+    }
+    if (newChatBtn) {
+        newChatBtn.addEventListener('click', startNewConversation);
     }
     input.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
     setInterval(syncNewMessages, 15000);
