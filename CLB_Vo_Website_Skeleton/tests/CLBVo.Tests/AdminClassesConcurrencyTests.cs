@@ -28,8 +28,13 @@ public sealed class AdminClassesConcurrencyTests
 {
     private sealed class FakeAudit : IAuditService
     {
-        public Task LogAsync(string action, string entityType, string? entityId = null, string? details = null)
+        public Task LogAsync(string action, string entityType, string? entityId = null, string? details = null, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+
+        public void AddLog(string action, string entityType, string? entityId = null, string? details = null)
+        {
+            // Fake cho test: bỏ qua, không ghi DB.
+        }
     }
 
     private sealed class NullTempDataProvider : ITempDataProvider

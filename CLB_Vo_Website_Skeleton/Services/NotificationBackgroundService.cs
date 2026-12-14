@@ -28,17 +28,23 @@ public class NotificationBackgroundService : BackgroundService
                     var hubContext = scope.ServiceProvider.GetRequiredService<IHubContext<CLBVo.Hubs.NotificationHub>>();
 
                     var today = Helpers.TimeHelper.NowVN().Date;
-                    var targetDate = today.AddDays(3); // Nhắc trước 3 ngày
+                    var reminderWindowEnd = today.AddDays(3); // Nhắc trước tối đa 3 ngày
 
-                    // Tìm các gói tập sắp hết hạn trong 3 ngày tới và vẫn đang Active
+                    // Tìm gói Active hết hạn trong cửa sổ [hôm nay, hôm nay+3].
+                    // Điều kiện khoảng thay vì đúng 1 ngày (EndDate.Date == today+3):
+                    // service tắt đúng ngày đích sẽ không bỏ lỡ nhắc cho các gói còn lại trong cửa sổ.
+                    // Chống gửi trùng nằm ở kiểm tra "đã gửi hôm nay" bên dưới.
                     var expiringSubs = await db.MemberSubscriptions
                         .Include(s => s.Member)
                         .Include(s => s.Package)
                         .Where(s => s.Status == SubscriptionStatus.Active
-                                 && s.EndDate.Date == targetDate
+                                 && s.EndDate.Date >= today
+                                 && s.EndDate.Date <= reminderWindowEnd
                                  && s.Member != null
                                  && s.Member.UserId != null)
                         .ToListAsync(stoppingToken);
+
+                    var pendingRealtime = new List<(string UserId, Notification Notif)>();
 
                     foreach (var sub in expiringSubs)
                     {
@@ -72,13 +78,29 @@ public class NotificationBackgroundService : BackgroundService
                             Url = "/portal"
                         };
                         db.Notifications.Add(notif);
-
-                        // Bắn SignalR thông báo real-time
-                        await hubContext.Clients.User(member.UserId)
-                            .SendAsync("ReceiveNotification", notif.Title, notif.Body, notif.Url, stoppingToken);
+                        pendingRealtime.Add((member.UserId, notif));
                     }
 
+                    // Lưu DB trước, bắn realtime sau: nếu SaveChanges lỗi thì không gửi
+                    // thông báo "ma" chưa có bản ghi nào; lần chạy sau sẽ thử lại.
                     await db.SaveChangesAsync(stoppingToken);
+
+                    foreach (var (userId, notif) in pendingRealtime)
+                    {
+                        try
+                        {
+                            await hubContext.Clients.User(userId)
+                                .SendAsync("ReceiveNotification", notif.Title, notif.Body, notif.Url, stoppingToken);
+                        }
+                        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Bắn SignalR cảnh báo hết hạn gói cho user {UserId} thất bại (DB đã lưu).", userId);
+                        }
+                    }
                 }
             }
             catch (OperationCanceledException)

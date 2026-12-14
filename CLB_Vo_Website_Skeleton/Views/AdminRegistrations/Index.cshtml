@@ -113,6 +113,8 @@
                     <div style="font-size:.82rem;color:#c2cbd6;line-height:1.5">
                         @if (!string.IsNullOrEmpty(r.Email)) { <div><icon name="mail" size="16" /> @r.Email</div> }
                         @if (r.Age.HasValue) { <div><icon name="cake" size="16" /> @r.Age tuổi</div> }
+                        @if (!string.IsNullOrEmpty(r.PreferredMartialArt)) { <div><icon name="swords" size="16" /> @r.PreferredMartialArt</div> }
+                        @if (!string.IsNullOrEmpty(r.PreferredLocation)) { <div><icon name="map-pin" size="16" /> @r.PreferredLocation</div> }
                         @if (!string.IsNullOrEmpty(r.PreferredTime)) { <div><icon name="clock" size="16" /> @r.PreferredTime</div> }
                         @if (r.TrialDate.HasValue)
                         {

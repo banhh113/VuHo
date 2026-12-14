@@ -6,6 +6,7 @@
     var roles = ViewBag.Roles as List<string> ?? new List<string>();
     var userRoles = ViewBag.UserRoles as Dictionary<string, IList<string>> ?? new Dictionary<string, IList<string>>();
     var activeGroup = ViewBag.ActiveGroup as string ?? "management";
+    var twoFactorGateEnabled = ViewBag.TwoFactorEnabled as bool? ?? false;
 }
 
 <div class="admin-page-header">
@@ -101,7 +102,7 @@
                                 </button>
                             </form>
 
-                            @if (user.TwoFactorEnabled)
+                            @if (twoFactorGateEnabled && user.TwoFactorEnabled)
                             {
                                 <form asp-action="DisableTwoFactor" asp-route-id="@user.Id" method="post" onsubmit="return confirm('Tắt xác thực hai bước cho tài khoản này?');">
                                     @Html.AntiForgeryToken()

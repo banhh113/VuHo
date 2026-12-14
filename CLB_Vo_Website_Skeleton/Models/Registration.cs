@@ -38,6 +38,14 @@ public class Registration
     [MaxLength(20)]
     public string? GuardianPhone { get; set; }
 
+    // Bộ môn & cơ sở khách chọn lúc đăng ký tập thử (lưu dạng tên tại thời điểm đăng ký,
+    // nên admin đổi tên/xóa mục sau này không làm mất lịch sử đăng ký cũ).
+    [MaxLength(100)]
+    public string? PreferredMartialArt { get; set; }
+
+    [MaxLength(150)]
+    public string? PreferredLocation { get; set; }
+
     public string? PreferredTime { get; set; }
     public string? Experience { get; set; }       
     public string? Message { get; set; }

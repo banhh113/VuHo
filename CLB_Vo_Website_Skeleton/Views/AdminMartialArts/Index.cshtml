@@ -1,0 +1,88 @@
+@model List<CLBVo.Models.MartialArt>
+@{
+    ViewData["Title"] = "Bộ môn";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <div>
+        <h1><icon name="swords" size="24" /> Bộ môn</h1>
+        <p class="admin-subtitle">Các bộ môn võ thuật của CLB — bộ môn được bật "Tập thử" sẽ hiện trong form đăng ký của khách</p>
+    </div>
+    <a asp-action="Create" class="btn">+ Thêm bộ môn</a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+
+<div class="table-responsive">
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th style="width:80px">Thứ tự</th>
+            <th>Tên bộ môn</th>
+            <th>Mô tả</th>
+            <th style="width:110px">Tập thử</th>
+            <th style="width:110px">Trạng thái</th>
+            <th style="width:180px">Hành động</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6" class="empty">Chưa có bộ môn nào. Bấm "+ Thêm bộ môn" để bắt đầu.</td></tr>
+        }
+        @foreach (var art in Model)
+        {
+            <tr>
+                <td style="text-align:center">@art.SortOrder</td>
+                <td><strong>@art.Name</strong></td>
+                <td>
+                    @if (!string.IsNullOrWhiteSpace(art.Description))
+                    {
+                        <small style="color:#c2cbd6">@art.Description</small>
+                    }
+                    else
+                    {
+                        <span style="color:#c2cbd6;font-style:italic">—</span>
+                    }
+                </td>
+                <td>
+                    @if (art.AllowTrial)
+                    {
+                        <span style="color:#10b981;font-weight:700"><icon name="check" size="16" /> Cho chọn</span>
+                    }
+                    else
+                    {
+                        <span style="color:#c2cbd6"><icon name="x" size="16" /> Không</span>
+                    }
+                </td>
+                <td>
+                    @if (art.IsActive)
+                    {
+                        <span style="color:#10b981;font-weight:700"><icon name="check" size="16" /> Hiện</span>
+                    }
+                    else
+                    {
+                        <span style="color:#c2cbd6"><icon name="x" size="16" /> Ẩn</span>
+                    }
+                </td>
+                <td class="actions">
+                    <a asp-action="Edit" asp-route-id="@art.Id" class="btn-sm btn-edit">
+                        <span class="icon"><icon name="pencil" size="16" /></span><span>Sửa</span>
+                    </a>
+                    <form asp-action="Delete" asp-route-id="@art.Id" method="post" style="display:inline"
+                          onsubmit="return confirm('Xóa bộ môn này? Các đăng ký cũ đã chọn môn này vẫn giữ nguyên thông tin.');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn-sm btn-delete">
+                            <span class="icon"><icon name="trash-2" size="16" /></span><span>Xóa</span>
+                        </button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+</div>

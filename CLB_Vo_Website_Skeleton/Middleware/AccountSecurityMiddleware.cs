@@ -7,7 +7,7 @@ namespace CLBVo.Middleware;
 
 public class AccountSecurityMiddleware
 {
-    private const string AdminTwoFactorDeadlineSetting = "Security:AdminTwoFactorDeadlineDays";
+    private const string AdminTwoFactorDeadlineSetting = SecuritySettings.AdminDeadlineDaysKey;
     private readonly RequestDelegate _next;
     private readonly IConfiguration _configuration;
 
@@ -48,7 +48,7 @@ public class AccountSecurityMiddleware
             return;
         }
 
-        if (context.User.IsInRole("Admin"))
+        if (SecuritySettings.IsTwoFactorEnabled(_configuration) && context.User.IsInRole("Admin"))
         {
             var user = await userManager.GetUserAsync(context.User);
             if (user != null && !user.TwoFactorEnabled)

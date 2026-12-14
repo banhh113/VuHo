@@ -21,6 +21,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     public DbSet<Registration> Registrations => Set<Registration>();
     public DbSet<TimeSlot> TimeSlots => Set<TimeSlot>();
     public DbSet<ClubLocation> ClubLocations => Set<ClubLocation>();
+    public DbSet<MartialArt> MartialArts => Set<MartialArt>();
     public DbSet<Tournament> Tournaments => Set<Tournament>();
     public DbSet<TournamentResult> TournamentResults => Set<TournamentResult>();
     public DbSet<SocialLink> SocialLinks => Set<SocialLink>();

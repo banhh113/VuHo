@@ -26,6 +26,14 @@
                 <li><strong>Mã ĐK:</strong> <span style="color:var(--gold);font-weight:bold">@Model.RegistrationCode</span></li>
                 <li><strong>Ngày ĐK:</strong> @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</li>
                 <li><strong>Trạng thái:</strong> @statusText</li>
+                @if (!string.IsNullOrWhiteSpace(Model.PreferredMartialArt))
+                {
+                    <li><strong>Bộ môn tập thử:</strong> @Model.PreferredMartialArt</li>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.PreferredLocation))
+                {
+                    <li><strong>Cơ sở tập:</strong> @Model.PreferredLocation</li>
+                }
                 @if (Model.TrialDate.HasValue)
                 {
                     <li><strong>Ngày tập thử:</strong> <span style="color:#10b981;font-weight:bold">@Model.TrialDate.Value.ToString("dd/MM/yyyy")</span></li>

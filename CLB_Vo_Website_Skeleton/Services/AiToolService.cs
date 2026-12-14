@@ -215,7 +215,12 @@ public sealed class AiToolService : IAiToolService
 
     private static bool IsPaid(OrderStatus status) => status is OrderStatus.Paid or OrderStatus.Completed;
 
-    /// <summary>Tổng thu nhập giống AdminAiService.GetIncomeAsync: đơn Paid/Completed theo PaidAt + PackagePayments Confirmed chưa gắn đơn theo ReviewedAt.</summary>
+    /// <summary>
+    /// Tổng thu nhập (chuẩn thống nhất toàn hệ thống): đơn Paid/Completed theo PaidAt +
+    /// PackagePayments Confirmed chưa gắn đơn theo (ReviewedAt ?? CreatedAt).
+    /// Dùng fallback CreatedAt để tiền gói đã xác nhận nhưng thiếu ReviewedAt (dữ liệu cũ/sửa tay)
+    /// không bị lọt khỏi báo cáo — khớp với AdminController/AdminReportsController.
+    /// </summary>
     private async Task<decimal> GetIncomeSumAsync(AiScope scope, string? staffUserId, DateTime from, DateTime to, CancellationToken cancellationToken)
     {
         var orders = _db.Orders.AsNoTracking();
@@ -228,7 +233,8 @@ public sealed class AiToolService : IAiToolService
         if (scope == AiScope.Staff) return orderSum; // Staff không xem thanh toán gói của người khác.
 
         var packages = await _db.PackagePayments.AsNoTracking()
-            .Where(p => p.Status == PackagePaymentStatus.Confirmed && p.LinkedOrderId == null && p.ReviewedAt >= from && p.ReviewedAt < to)
+            .Where(p => p.Status == PackagePaymentStatus.Confirmed && p.LinkedOrderId == null
+                && (p.ReviewedAt ?? p.CreatedAt) >= from && (p.ReviewedAt ?? p.CreatedAt) < to)
             .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
         return orderSum + packages;
     }
@@ -432,7 +438,7 @@ public sealed class AiToolService : IAiToolService
         return sb.ToString().Trim();
     }
 
-    /// <summary>Kiểm quyền Staff xem tồn kho (theo catalog inventory).</summary>
+    /// <summary>Kiểm quyền Staff xem tồn kho (theo catalog).</summary>
     public async Task<bool> StaffCanSeeInventoryAsync(System.Security.Claims.ClaimsPrincipal user, CancellationToken cancellationToken = default) =>
-        await _rolePermissions.HasPermissionAsync(user, "inventory", cancellationToken);
+        await _rolePermissions.HasPermissionAsync(user, "inventory-management", cancellationToken);
 }

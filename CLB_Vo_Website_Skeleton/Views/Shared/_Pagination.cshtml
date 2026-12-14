@@ -7,15 +7,30 @@
 }
 @if (totalPages > 1)
 {
+    // Rút gọn số trang: luôn hiện trang đầu/cuối + cửa sổ quanh trang hiện tại (±2),
+    // chỗ ngắt chèn "…" thay vì vẽ hàng trăm link khi danh sách nhiều trang.
+    const int window = 2;
+    var visiblePages = new SortedSet<int> { 1, totalPages };
+    for (var p = Math.Max(1, currentPage - window); p <= Math.Min(totalPages, currentPage + window); p++)
+    {
+        visiblePages.Add(p);
+    }
+
+    var previousPage = 0;
     <nav aria-label="Phân trang" class="mt-3">
         <ul class="pagination justify-content-center flex-wrap">
-            @for (var index = 1; index <= totalPages; index++)
+            @foreach (var index in visiblePages)
             {
+                @if (previousPage > 0 && index - previousPage > 1)
+                {
+                    <li class="page-item disabled" aria-hidden="true"><span class="page-link">…</span></li>
+                }
                 query["page"] = index.ToString();
                 var href = QueryHelpers.AddQueryString(Context.Request.Path, query);
                 <li class="page-item @(index == currentPage ? "active" : "")">
                     <a class="page-link" href="@href" aria-current="@(index == currentPage ? "page" : null)">@index</a>
                 </li>
+                previousPage = index;
             }
         </ul>
         <p class="text-center text-muted small">Tổng @totalCount mục · Trang @currentPage/@totalPages</p>

@@ -37,6 +37,27 @@ public class RegistrationController : Controller
     private const string CaptchaAnswerKey = "RegCaptchaAnswer";
     private const string CaptchaTimeKey = "RegCaptchaTime";
 
+    // Danh sách cho 2 dropdown mới ở form đăng ký tập thử:
+    // - Bộ môn: chỉ hiện mục đang bật (IsActive) + cho chọn tập thử (AllowTrial),
+    //   lấy từ phần Quản lý bộ môn của Admin.
+    // - Cơ sở: lấy từ phần Cơ sở của Admin, chỉ hiện cơ sở đang bật (IsActive).
+    // Tên được lưu dạng chuỗi (snapshot) vào Registration nên sau này admin
+    // đổi tên/xóa mục cũng không mất lịch sử đăng ký cũ.
+    private async Task PopulateTrialPreferencesAsync()
+    {
+        ViewBag.MartialArts = await _db.MartialArts.AsNoTracking()
+            .Where(a => a.IsActive && a.AllowTrial)
+            .OrderBy(a => a.SortOrder)
+            .ThenBy(a => a.Id)
+            .ToListAsync();
+
+        ViewBag.Clocations = await _db.ClubLocations.AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => l.Id)
+            .ToListAsync();
+    }
+
     [HttpGet("")]
     public async Task<IActionResult> Index(int? classId = null)
     {
@@ -45,6 +66,7 @@ public class RegistrationController : Controller
             .OrderBy(t => t.SortOrder)
             .ThenBy(t => t.Id)
             .ToListAsync();
+        await PopulateTrialPreferencesAsync();
 
         // Từ trang chủ: ?classId=... — chỉ preselect khi lớp còn hoạt động và
         // chưa đầy; classId không hợp lệ thì bỏ qua lặng lẽ, không đổi luồng đăng ký.
@@ -103,9 +125,22 @@ public class RegistrationController : Controller
                 .OrderBy(t => t.SortOrder)
                 .ThenBy(t => t.Id)
                 .ToListAsync();
+            await PopulateTrialPreferencesAsync();
             GenerateCaptcha();
             return View(model);
         }
+
+        // Chỉ chấp nhận bộ môn/cơ sở đang bật trong hệ thống: tránh khách
+        // sửa tay gửi lên tên tùy ý hoặc tên của mục admin đã tắt/xóa.
+        // Giá trị không hợp lệ thì bỏ qua lặng lẽ (không chặn đăng ký).
+        var chosenMartialArt = await _db.MartialArts.AsNoTracking()
+            .Where(a => a.IsActive && a.AllowTrial && a.Name == model.PreferredMartialArt)
+            .Select(a => a.Name)
+            .FirstOrDefaultAsync();
+        var chosenLocation = await _db.ClubLocations.AsNoTracking()
+            .Where(l => l.IsActive && l.Name == model.PreferredLocation)
+            .Select(l => l.Name)
+            .FirstOrDefaultAsync();
 
         // Chuẩn hóa Phone (bỏ khoảng trắng)
         var cleanPhone = model.Phone?.Replace(" ", "").Trim() ?? "";
@@ -120,6 +155,8 @@ public class RegistrationController : Controller
             Gender = model.Gender,
             GuardianName = model.GuardianName,
             GuardianPhone = CleanPhone(model.GuardianPhone),
+            PreferredMartialArt = chosenMartialArt,
+            PreferredLocation = chosenLocation,
             PreferredTime = model.PreferredTime,
             Experience = model.Experience,
             Message = model.Message,
@@ -170,10 +207,16 @@ public class RegistrationController : Controller
             reg.Id.ToString(),
             $"Đã ghi nhận đồng ý dữ liệu và điều khoản phiên bản {policyVersion}.");
 
+        var trialPreferenceText = "";
+        if (!string.IsNullOrWhiteSpace(reg.PreferredMartialArt))
+            trialPreferenceText += $" Bộ môn: {reg.PreferredMartialArt}.";
+        if (!string.IsNullOrWhiteSpace(reg.PreferredLocation))
+            trialPreferenceText += $" Cơ sở: {reg.PreferredLocation}.";
+
         await _notificationService.NotifyPermissionHoldersAsync(
             "registrations",
             "Yêu cầu tư vấn mới",
-            $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu tư vấn/tập thử.",
+            $"Khách hàng {reg.FullName} (SĐT: {reg.Phone}) vừa gửi yêu cầu tư vấn/tập thử.{trialPreferenceText}",
             AdminNotificationUrls.Registrations,
             HttpContext.RequestAborted);
 
@@ -184,6 +227,8 @@ public class RegistrationController : Controller
                 "Xác nhận đăng ký tập thử - CLB Vũ Hổ",
                 $"Chào {reg.FullName},\n\n"
                 + "CLB Vũ Hổ đã nhận được đăng ký tập thử của bạn. Nhân viên sẽ liên hệ để tư vấn và sắp xếp lịch phù hợp.\n"
+                + (!string.IsNullOrWhiteSpace(reg.PreferredMartialArt) ? $"Bộ môn tập thử: {reg.PreferredMartialArt}\n" : "")
+                + (!string.IsNullOrWhiteSpace(reg.PreferredLocation) ? $"Cơ sở tập thử: {reg.PreferredLocation}\n" : "")
                 + $"Mã đăng ký của bạn: {reg.RegistrationCode}\n\n"
                 + "Cảm ơn bạn đã quan tâm đến CLB Vũ Hổ.");
         }

@@ -64,8 +64,8 @@ public sealed class AdminFinanceController : Controller
             var packageIncome = await _db.PackagePayments.AsNoTracking()
                 .Where(payment => payment.Status == PackagePaymentStatus.Confirmed
                     && payment.LinkedOrderId == null
-                    && payment.ReviewedAt >= from && payment.ReviewedAt < endExclusive)
-                .Select(payment => new { payment.Id, Date = payment.ReviewedAt!.Value, payment.PackageName, payment.Amount })
+                    && (payment.ReviewedAt ?? payment.CreatedAt) >= from && (payment.ReviewedAt ?? payment.CreatedAt) < endExclusive)
+                .Select(payment => new { payment.Id, Date = payment.ReviewedAt ?? payment.CreatedAt, payment.PackageName, payment.Amount })
                 .ToListAsync(HttpContext.RequestAborted);
             rows.AddRange(packageIncome.Select(payment => new FinancialLedgerRowViewModel
             {
@@ -235,8 +235,8 @@ if (isAdmin)
         {
             var packages = await _db.PackagePayments.AsNoTracking()
                 .Where(payment => payment.Status == PackagePaymentStatus.Confirmed && payment.LinkedOrderId == null
-                    && payment.ReviewedAt >= from && payment.ReviewedAt < endExclusive)
-                .Select(payment => new { payment.Id, Date = payment.ReviewedAt!.Value, payment.PackageName, payment.Amount })
+                    && (payment.ReviewedAt ?? payment.CreatedAt) >= from && (payment.ReviewedAt ?? payment.CreatedAt) < endExclusive)
+                .Select(payment => new { payment.Id, Date = payment.ReviewedAt ?? payment.CreatedAt, payment.PackageName, payment.Amount })
                 .ToListAsync(HttpContext.RequestAborted);
             rows.AddRange(packages.Select(item => new[] { item.Date.ToString("yyyy-MM-dd HH:mm"), "Thu", "Gói tập", $"Thanh toán gói {item.PackageName} #{item.Id}", item.Amount.ToString("0"), "Đã xác nhận", "" }));
 

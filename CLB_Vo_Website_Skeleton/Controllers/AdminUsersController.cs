@@ -15,15 +15,18 @@ public class AdminUsersController : Controller
     private readonly UserManager<IdentityUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IAuditService _auditService;
+    private readonly IConfiguration _configuration;
 
     public AdminUsersController(
         UserManager<IdentityUser> userManager,
         RoleManager<IdentityRole> roleManager,
-        IAuditService auditService)
+        IAuditService auditService,
+        IConfiguration configuration)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _auditService = auditService;
+        _configuration = configuration;
     }
 
     [HttpGet("")]
@@ -35,11 +38,25 @@ public class AdminUsersController : Controller
             .Select(role => role.Name!)
             .ToListAsync();
 
+        // Lấy role của mọi user trong 1 lần join (tránh N+1 GetRolesAsync từng user).
+        // AppDbContext kế thừa IdentityDbContext nên truy cập trực tiếp bảng AspNetUserRoles/AspNetRoles.
+        var db = HttpContext.RequestServices.GetRequiredService<CLBVo.Data.AppDbContext>();
+        var roleRows = await (
+            from userRole in db.UserRoles.AsNoTracking()
+            join role in db.Roles.AsNoTracking() on userRole.RoleId equals role.Id
+            select new { userRole.UserId, RoleName = role.Name! })
+            .ToListAsync();
+
         var userRoles = new Dictionary<string, IList<string>>();
         foreach (var user in users)
         {
-            userRoles[user.Id] = await _userManager.GetRolesAsync(user);
+            userRoles[user.Id] = roleRows
+                .Where(row => row.UserId == user.Id)
+                .Select(row => row.RoleName)
+                .ToList();
         }
+
+        ViewBag.TwoFactorEnabled = SecuritySettings.IsTwoFactorEnabled(_configuration);
 
         var activeGroup = group == "members" ? "members" : "management";
         users = users.Where(user =>
@@ -246,6 +263,12 @@ public class AdminUsersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DisableTwoFactor(string id)
     {
+        if (!SecuritySettings.IsTwoFactorEnabled(_configuration))
+        {
+            TempData["Error"] = "Tính năng xác thực hai bước đang tắt trong cấu hình hệ thống.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var user = await _userManager.FindByIdAsync(id);
         if (user == null) return NotFound();
 

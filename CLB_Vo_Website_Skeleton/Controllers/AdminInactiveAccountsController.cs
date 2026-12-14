@@ -48,13 +48,34 @@ public class AdminInactiveAccountsController : Controller
             .Where(user => ids.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, cancellationToken);
 
+        // Lấy role hàng loạt bằng 1 lần join thay vì GetRolesAsync từng user (N+1).
+        var rolesByUser = new Dictionary<string, IList<string>>();
+        if (ids.Length > 0)
+        {
+            var roleRows = await (
+                from userRole in _db.UserRoles.AsNoTracking()
+                join role in _db.Roles.AsNoTracking() on userRole.RoleId equals role.Id
+                where ids.Contains(userRole.UserId)
+                select new { userRole.UserId, RoleName = role.Name! })
+                .ToListAsync(cancellationToken);
+
+            foreach (var row in roleRows)
+            {
+                if (!rolesByUser.TryGetValue(row.UserId, out var list))
+                    rolesByUser[row.UserId] = list = new List<string>();
+                list.Add(row.RoleName);
+            }
+        }
+
         var model = new List<InactiveAccountViewModel>(activityRows.Count);
         foreach (var activity in activityRows)
         {
             if (!users.TryGetValue(activity.UserId, out var user))
                 continue;
 
-            var roles = await _userManager.GetRolesAsync(user);
+            var roles = rolesByUser.TryGetValue(activity.UserId, out var userRoles)
+                ? userRoles
+                : new List<string>();
             model.Add(new InactiveAccountViewModel
             {
                 Email = user.Email ?? user.UserName ?? activity.UserId,

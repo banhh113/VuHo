@@ -20,6 +20,7 @@ public class AccountController : Controller
     private readonly IEmailService _emailService;
     private readonly IConfiguration _configuration;
     private readonly AppDbContext _db;
+    private bool TwoFactorGateEnabled => SecuritySettings.IsTwoFactorEnabled(_configuration);
 
     public AccountController(
         SignInManager<IdentityUser> signIn,
@@ -150,11 +151,25 @@ public class AccountController : Controller
 
         if (result.RequiresTwoFactor)
         {
-            return View("TwoFactorLogin", new TwoFactorLoginViewModel
+            if (TwoFactorGateEnabled)
             {
-                RememberMe = model.RememberMe,
-                ReturnUrl = returnUrl
-            });
+                return View("TwoFactorLogin", new TwoFactorLoginViewModel
+                {
+                    RememberMe = model.RememberMe,
+                    ReturnUrl = returnUrl
+                });
+            }
+
+            // Gate đang TẮT nhưng tài khoản vẫn bật 2FA trong DB:
+            // PasswordSignInAsync trả RequiresTwoFactor (Succeeded=false),
+            // nên phải hoàn tất đăng nhập tại đây thay vì báo sai mật khẩu.
+            var user = await _users.FindByEmailAsync(model.Email);
+            if (user != null)
+            {
+                // SignInAsync phát hành cookie đầy đủ mà không kiểm tra lại 2FA.
+                await _signIn.SignInAsync(user, model.RememberMe);
+                return await CompleteSuccessfulSignInAsync(user, returnUrl);
+            }
         }
 
         if (result.IsLockedOut)
@@ -171,6 +186,8 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> LoginWithAuthenticator(TwoFactorLoginViewModel model)
     {
+        if (!TwoFactorGateEnabled)
+            return RedirectToAction("Login");
         if (!ModelState.IsValid)
             return View("TwoFactorLogin", model);
 
@@ -201,6 +218,8 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> LoginWithRecoveryCode(TwoFactorLoginViewModel model)
     {
+        if (!TwoFactorGateEnabled)
+            return RedirectToAction("Login");
         if (!ModelState.IsValid)
             return View("TwoFactorLogin", model);
 
@@ -271,7 +290,8 @@ public class AccountController : Controller
                 }
             }
 
-            var promptStaff = await _users.IsInRoleAsync(user, "Staff")
+            var promptStaff = TwoFactorGateEnabled
+                && await _users.IsInRoleAsync(user, "Staff")
                 && !user.TwoFactorEnabled
                 && !(await _users.GetClaimsAsync(user))
                     .Any(claim => claim.Type == SecurityClaimTypes.StaffTwoFactorPrompted);
@@ -310,7 +330,7 @@ public class AccountController : Controller
     public async Task<IActionResult> Security(bool recommended = false, string? required = null)
     {
         var user = await _users.GetUserAsync(User);
-        if (user == null)
+        if (user == null || !TwoFactorGateEnabled)
             return RedirectToAction(nameof(Login));
 
         var model = await CreateSecurityViewModelAsync(user);
@@ -327,7 +347,7 @@ public class AccountController : Controller
     public async Task<IActionResult> EnableTwoFactor(AccountSecurityViewModel model)
     {
         var user = await _users.GetUserAsync(User);
-        if (user == null)
+        if (user == null || !TwoFactorGateEnabled)
             return RedirectToAction(nameof(Login));
 
         if (!ModelState.IsValid)
@@ -367,7 +387,8 @@ public class AccountController : Controller
 
         var claims = await _users.GetClaimsAsync(user);
         var shouldRefresh = false;
-        if (await _users.IsInRoleAsync(user, "Admin")
+        if (TwoFactorGateEnabled
+            && await _users.IsInRoleAsync(user, "Admin")
             && !claims.Any(claim => claim.Type == SecurityClaimTypes.AdminFirstLoginUtc))
         {
             var firstLoginClaim = new Claim(
@@ -383,7 +404,8 @@ public class AccountController : Controller
         var requiresPasswordChange = claims.Any(claim =>
             claim.Type == SecurityClaimTypes.MustChangePassword
             && string.Equals(claim.Value, "true", StringComparison.OrdinalIgnoreCase));
-        if (await _users.IsInRoleAsync(user, "Staff")
+        if (TwoFactorGateEnabled
+            && await _users.IsInRoleAsync(user, "Staff")
             && !user.TwoFactorEnabled
             && !requiresPasswordChange
             && !claims.Any(claim => claim.Type == SecurityClaimTypes.StaffTwoFactorPrompted))
@@ -426,7 +448,7 @@ public class AccountController : Controller
             StatusMessage = statusMessage
         };
 
-        if (isAdmin)
+        if (TwoFactorGateEnabled && isAdmin)
         {
             var claims = await _users.GetClaimsAsync(user);
             var firstLogin = claims.FirstOrDefault(c => c.Type == SecurityClaimTypes.AdminFirstLoginUtc)?.Value;
@@ -438,7 +460,7 @@ public class AccountController : Controller
             }
         }
 
-        if (!user.TwoFactorEnabled)
+        if (TwoFactorGateEnabled && !user.TwoFactorEnabled)
         {
             var key = await _users.GetAuthenticatorKeyAsync(user);
             if (string.IsNullOrEmpty(key))
@@ -471,7 +493,7 @@ public class AccountController : Controller
 
     private int GetAdminTwoFactorDeadlineDays()
     {
-        var value = _configuration["Security:AdminTwoFactorDeadlineDays"];
+        var value = _configuration[SecuritySettings.AdminDeadlineDaysKey];
         return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var days) && days >= 0
             ? days
             : 7;

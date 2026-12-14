@@ -1,6 +1,6 @@
 @model CLBVo.Models.Member
 @{
-    ViewData["Title"] = "TEST-OK-" + Model.FullName;
+    ViewData["Title"] = Model.FullName;
 
     var achievements = ViewBag.Achievements as List<CLBVo.Models.TournamentResult>
                        ?? new List<CLBVo.Models.TournamentResult>();

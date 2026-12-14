@@ -75,8 +75,8 @@ public sealed class AdminAiService
             .Where(payment =>
                 payment.Status == PackagePaymentStatus.Confirmed
                 && payment.LinkedOrderId == null
-                && payment.ReviewedAt >= monthStart
-                && payment.ReviewedAt < nextMonthStart)
+                && (payment.ReviewedAt ?? payment.CreatedAt) >= monthStart
+                && (payment.ReviewedAt ?? payment.CreatedAt) < nextMonthStart)
             .SumAsync(
                 payment => (decimal?)payment.Amount,
                 cancellationToken) ?? 0m;

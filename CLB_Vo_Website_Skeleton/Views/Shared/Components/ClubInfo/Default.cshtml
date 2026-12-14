@@ -1,32 +1,25 @@
-@model CLBVo.Models.ClubInfo
-@using CLBVo.Data
-@using Microsoft.EntityFrameworkCore
-@inject AppDbContext Db
-
+@model CLBVo.ViewComponents.ClubInfoViewComponent.ClubInfoFooterViewModel
 @{
-    var locations = Db.ClubLocations
-        .Where(l => l.IsActive)
-        .OrderBy(l => l.SortOrder)
-        .ThenBy(l => l.Id)
-        .ToList();
+    var info = Model?.Info;
+    var locations = Model?.Locations ?? new List<CLBVo.Models.ClubLocation>();
 }
 
 <!-- Cột Liên hệ -->
 <div class="footer-col">
     <h4><icon name="map-pin" size="16" /> Liên hệ</h4>
     <ul class="footer-contact">
-        @if (!string.IsNullOrEmpty(Model?.Phone))
+        @if (!string.IsNullOrEmpty(info?.Phone))
         {
             <li>
                 <span class="contact-icon"><icon name="phone" size="16" /></span>
-                <span style="white-space: pre-line">@Model.Phone</span>
+                <span style="white-space: pre-line">@info.Phone</span>
             </li>
         }
-        @if (!string.IsNullOrEmpty(Model?.Email))
+        @if (!string.IsNullOrEmpty(info?.Email))
         {
             <li>
                 <span class="contact-icon"><icon name="mail" size="16" /></span>
-                <a href="mailto:@Model.Email">@Model.Email</a>
+                <a href="mailto:@info.Email">@info.Email</a>
             </li>
         }
     </ul>

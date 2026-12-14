@@ -16,7 +16,7 @@ public class AuditService : IAuditService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    public async Task LogAsync(string action, string entityType, string? entityId = null, string? details = null)
+    public void AddLog(string action, string entityType, string? entityId = null, string? details = null)
     {
         var context = _httpContextAccessor.HttpContext;
         var user = context?.User;
@@ -32,7 +32,19 @@ public class AuditService : IAuditService
             Ip = context?.Connection.RemoteIpAddress?.ToString(),
             CreatedAt = TimeHelper.NowVN()
         });
+    }
 
-        await _db.SaveChangesAsync(context?.RequestAborted ?? CancellationToken.None);
+    public async Task LogAsync(string action, string entityType, string? entityId = null, string? details = null, CancellationToken cancellationToken = default)
+    {
+        // Giữ hành vi cũ (lưu ngay) để không vỡ 57 chỗ gọi hiện tại.
+        // Caller đang trong transaction Serializable nên dùng AddLog + tự SaveChanges
+        // theo thời điểm commit của nghiệp vụ (xem IAuditService.AddLog).
+        AddLog(action, entityType, entityId, details);
+
+        var context = _httpContextAccessor.HttpContext;
+        var token = cancellationToken == default
+            ? (context?.RequestAborted ?? CancellationToken.None)
+            : cancellationToken;
+        await _db.SaveChangesAsync(token);
     }
 }

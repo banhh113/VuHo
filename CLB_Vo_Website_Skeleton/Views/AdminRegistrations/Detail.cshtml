@@ -117,6 +117,8 @@ else if (Model.Status == RegistrationStatus.Joined)
             @if (Model.DateOfBirth.HasValue) { <li><strong>Ngày sinh:</strong> @Model.DateOfBirth.Value.ToString("dd/MM/yyyy")</li> }
             @if (!string.IsNullOrEmpty(Model.Gender)) { <li><strong>Giới tính:</strong> @Model.Gender</li> }
             @if (!string.IsNullOrEmpty(Model.GuardianName)) { <li><strong>Người giám hộ:</strong> @Model.GuardianName (@Model.GuardianPhone)</li> }
+            @if (!string.IsNullOrEmpty(Model.PreferredMartialArt)) { <li><strong>Bộ môn muốn tập thử:</strong> @Model.PreferredMartialArt</li> }
+            @if (!string.IsNullOrEmpty(Model.PreferredLocation)) { <li><strong>Cơ sở muốn tập:</strong> @Model.PreferredLocation</li> }
             @if (!string.IsNullOrEmpty(Model.PreferredTime)) { <li><strong>Khung giờ mong muốn:</strong> @Model.PreferredTime</li> }
             @if (!string.IsNullOrEmpty(Model.Experience)) { <li><strong>Kinh nghiệm:</strong> @Model.Experience</li> }
             @if (!string.IsNullOrEmpty(Model.Message)) { <li><strong>Lời nhắn:</strong> @Model.Message</li> }

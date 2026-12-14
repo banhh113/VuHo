@@ -1,0 +1,51 @@
+@model CLBVo.Models.MartialArt
+@{
+    ViewData["Title"] = "Sửa bộ môn";
+    Layout = "_AdminLayout";
+}
+
+<div class="admin-page-header">
+    <h1><icon name="pencil" size="24" /> Sửa bộ môn</h1>
+    <a asp-action="Index" class="btn btn-secondary"><icon name="arrow-left" size="16" /> Quay lại</a>
+</div>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="admin-form" autocomplete="off">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+
+    <div class="form-group">
+        <label asp-for="Name">Tên bộ môn *</label>
+        <input asp-for="Name" required maxlength="100" autocomplete="off" />
+    </div>
+
+    <div class="form-group">
+        <label asp-for="Description">Mô tả ngắn</label>
+        <input asp-for="Description" maxlength="250" autocomplete="off" />
+    </div>
+
+    <div class="form-group">
+        <label asp-for="SortOrder">Thứ tự hiển thị</label>
+        <input asp-for="SortOrder" type="number" min="0" autocomplete="off" />
+    </div>
+
+    <div class="form-group">
+        <label class="checkbox-label">
+            <input asp-for="AllowTrial" type="checkbox" />
+            Cho khách chọn khi đăng ký tập thử
+        </label>
+        <small>Tắt mục này thì bộ môn sẽ ẩn khỏi dropdown form đăng ký, các đăng ký cũ vẫn giữ nguyên.</small>
+    </div>
+
+    <div class="form-group">
+        <label class="checkbox-label">
+            <input asp-for="IsActive" type="checkbox" />
+            Hiển thị bộ môn (trong form đăng ký tập thử)
+        </label>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn"><icon name="save" size="16" /> Cập nhật</button>
+        <a asp-action="Index" class="btn btn-secondary">Hủy</a>
+    </div>
+</form>

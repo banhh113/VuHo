@@ -12,7 +12,7 @@ public sealed record AiAskResult(string Reply, Guid ConversationId, string Scope
 /// - Danh tính luôn lấy từ phiên đăng nhập phía server (AiUserContextService), không nhận Role/MemberId từ client.
 /// - Dữ liệu cá nhân/tổng hợp chỉ qua IAiToolService có kiểm soát quyền; không cho AI tự tạo SQL.
 /// - Admin giữ nguyên luồng AdminAiService.AskAsync hiện có (đã có nghiệp vụ số liệu đầy đủ + fallback local).
-/// - Staff giữ nguyên AskStaffAsync cho dữ liệu riêng, mở rộng thêm danh mục công khai và tồn kho khi có quyền "inventory".
+/// - Staff giữ nguyên AskStaffAsync cho dữ liệu riêng, mở rộng thêm danh mục công khai và tồn kho khi có quyền "inventory-management".
 /// - Member chỉ được truy vấn dữ liệu của chính MemberId từ server context.
 /// - Khách chưa đăng nhập dùng luồng công khai hiện có của AiChatService + catalog công khai.
 /// Lịch sử được lưu trong DB theo chủ sở hữu; client history chỉ dùng khi DB chưa có lượt nào (tương thích ngược).

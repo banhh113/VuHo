@@ -88,6 +88,30 @@
                 </fieldset>
 
                 <div class="form-group">
+                    <label asp-for="PreferredMartialArt">Bộ môn muốn tập thử</label>
+                    <select asp-for="PreferredMartialArt" autocomplete="off">
+                        <option value="">-- Chọn bộ môn --</option>
+                        @foreach (var art in (List<CLBVo.Models.MartialArt>)ViewBag.MartialArts)
+                        {
+                            <option value="@art.Name" selected="@(Model.PreferredMartialArt == art.Name ? "selected" : null)">@art.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="PreferredMartialArt" class="text-danger"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="PreferredLocation">Cơ sở tập</label>
+                    <select asp-for="PreferredLocation" autocomplete="off">
+                        <option value="">-- Chọn cơ sở --</option>
+                        @foreach (var loc in (List<CLBVo.Models.ClubLocation>)ViewBag.Clocations)
+                        {
+                            <option value="@loc.Name" selected="@(Model.PreferredLocation == loc.Name ? "selected" : null)">@loc.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="PreferredLocation" class="text-danger"></span>
+                </div>
+
+                <div class="form-group">
                     <label asp-for="PreferredTime">Thời gian muốn tập</label>
                     <select asp-for="PreferredTime" autocomplete="off">
                         <option value="">-- Chọn khung giờ --</option>

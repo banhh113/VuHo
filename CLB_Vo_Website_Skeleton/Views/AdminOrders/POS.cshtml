@@ -48,7 +48,7 @@
         <div class="product-grid">
             @foreach (var p in products)
             {
-                <div class="pos-product-card" onclick="addToCart(@p.Id, '@p.Name', @p.Price, @p.Stock)">
+                <div class="pos-product-card" data-product-id="@p.Id" data-product-name="@p.Name" data-product-price="@p.Price" data-product-stock="@p.Stock">
                     @if (!string.IsNullOrEmpty(p.ImageUrl))
                     {
                         <img src="@p.ImageUrl" alt="@p.Name" class="img-fluid" loading="lazy" />
@@ -153,42 +153,88 @@
             renderCart();
         }
 
+        // Gắn click cho thẻ sản phẩm bằng data-* (không onclick inline chứa tên sản phẩm trong JS).
+        document.querySelectorAll('.pos-product-card').forEach(card => {
+            card.addEventListener('click', () => {
+                addToCart(
+                    Number(card.dataset.productId),
+                    card.dataset.productName || '',
+                    Number(card.dataset.productPrice),
+                    Number(card.dataset.productStock));
+            });
+        });
+
         function renderCart() {
             const container = document.getElementById('cartItems');
             const totalEl = document.getElementById('totalAmount');
-            
+
+            // Dựng DOM bằng createElement/textContent: tên sản phẩm do admin nhập
+            // không bao giờ thành HTML/JS (tránh hỏng onclick vì dấu nháy, tránh XSS).
+            container.replaceChildren();
+
             if (cart.length === 0) {
-                container.innerHTML = '<p style="text-align:center;color:#c2cbd6;font-style:italic;margin-top:20px">Chưa có sản phẩm nào.</p>';
+                const empty = document.createElement('p');
+                empty.style.cssText = 'text-align:center;color:#c2cbd6;font-style:italic;margin-top:20px';
+                empty.textContent = 'Chưa có sản phẩm nào.';
+                container.appendChild(empty);
                 totalEl.textContent = '0 đ';
                 return;
             }
 
-            let html = '';
             let total = 0;
 
             cart.forEach(item => {
-                const lineTotal = item.price * item.quantity;
-                total += lineTotal;
+                total += item.price * item.quantity;
 
-                html += `
-                    <div class="cart-item">
-                        <div style="flex:1">
-                            <div style="font-weight:600;font-size:0.9rem;color:#fff">${item.name}</div>
-                            <div style="color:var(--gold);font-size:0.85rem">${item.price.toLocaleString('vi-VN')} đ</div>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px">
-                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="updateQuantity(${item.productId}, -1)">-</button>
-                            <span style="width:30px;text-align:center;font-weight:700">${item.quantity}</span>
-                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="updateQuantity(${item.productId}, 1)">+</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeItem(${item.productId})" style="margin-left:8px">
-                                <icon name="trash-2" size="14" />
-                            </button>
-                        </div>
-                    </div>
-                `;
+                const row = document.createElement('div');
+                row.className = 'cart-item';
+
+                const info = document.createElement('div');
+                info.style.flex = '1';
+
+                const nameEl = document.createElement('div');
+                nameEl.style.cssText = 'font-weight:600;font-size:0.9rem;color:#fff';
+                nameEl.textContent = item.name;
+
+                const priceEl = document.createElement('div');
+                priceEl.style.color = 'var(--gold)';
+                priceEl.style.fontSize = '0.85rem';
+                priceEl.textContent = item.price.toLocaleString('vi-VN') + ' đ';
+
+                info.append(nameEl, priceEl);
+
+                const actions = document.createElement('div');
+                actions.style.cssText = 'display:flex;align-items:center;gap:8px';
+
+                const minusBtn = document.createElement('button');
+                minusBtn.type = 'button';
+                minusBtn.className = 'btn btn-sm btn-outline-warning';
+                minusBtn.textContent = '-';
+                minusBtn.addEventListener('click', () => updateQuantity(item.productId, -1));
+
+                const qtyEl = document.createElement('span');
+                qtyEl.style.cssText = 'width:30px;text-align:center;font-weight:700';
+                qtyEl.textContent = item.quantity;
+
+                const plusBtn = document.createElement('button');
+                plusBtn.type = 'button';
+                plusBtn.className = 'btn btn-sm btn-outline-warning';
+                plusBtn.textContent = '+';
+                plusBtn.addEventListener('click', () => updateQuantity(item.productId, 1));
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn btn-sm btn-outline-danger';
+                removeBtn.style.marginLeft = '8px';
+                removeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+                removeBtn.setAttribute('aria-label', 'Xóa sản phẩm');
+                removeBtn.addEventListener('click', () => removeItem(item.productId));
+
+                actions.append(minusBtn, qtyEl, plusBtn, removeBtn);
+                row.append(info, actions);
+                container.appendChild(row);
             });
 
-            container.innerHTML = html;
             totalEl.textContent = total.toLocaleString('vi-VN') + ' đ';
         }
 

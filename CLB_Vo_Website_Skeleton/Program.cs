@@ -301,6 +301,12 @@ try
         }
     }
 }
-catch { }
+catch (Exception seedEx)
+{
+    // Trước đây là catch rỗng: seed gói tập lỗi mà app vẫn chạy, bảng gói trống không ai biết.
+    // Giờ log rõ để vận hành phát hiện ngay; app vẫn khởi động (seed là dữ liệu mẫu khởi tạo,
+    // không phải điều kiện sống còn — migration/readiness mới là cổng chặn thật).
+    app.Logger.LogError(seedEx, "Seed gói tập mẫu thất bại. Kiểm tra kết nối DB/migration rồi khởi động lại.");
+}
 await CLBVo.Services.DbSeeder.SeedAsync(app.Services);
 app.Run();

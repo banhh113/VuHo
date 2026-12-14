@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const clearBtn = document.getElementById('ai-chat-clear');
     const humanBtn = document.getElementById('ai-chat-human');
     const backAiBtn = document.getElementById('ai-chat-back-ai');
+    const backAiHeaderBtn = document.getElementById('ai-chat-back-ai-header');
     let humanMode = false;
     const historyKey = 'vh-ai-history-v2';
     const convKey = 'vh-ai-conv-v2';
@@ -47,6 +48,7 @@ document.addEventListener('DOMContentLoaded', function() {
         humanMode = !!on;
         if (humanBtn) humanBtn.hidden = humanMode;
         if (backAiBtn) backAiBtn.hidden = !humanMode;
+        if (backAiHeaderBtn) backAiHeaderBtn.hidden = !humanMode;
         if (suggestBox) suggestBox.style.display = humanMode ? 'none' : '';
         if (input) input.placeholder = humanMode ? 'Nhắn nhân viên CLB...' : 'Nhập câu hỏi...';
     }
@@ -97,6 +99,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
             if (arr.length && isOpen) messages.scrollTop = messages.scrollHeight;
+            if (data && data.mode) setHumanMode(data.mode === 'human');
             setUnreadDot(!isOpen && data && data.staffUnread > 0);
         } catch (e) { /* giữ nguyên */ }
         finally { syncBusy = false; }
@@ -232,15 +235,29 @@ document.addEventListener('DOMContentLoaded', function() {
             finally { isSending = false; send.disabled = false; }
         });
     }
+    async function backToAi() {
+        if (!conversationId) { setHumanMode(false); return; }
+        isSending = true; send.disabled = true;
+        try {
+            const reply = await postHumanAction('/api/AIChat/back-to-ai');
+            if (reply) {
+                setHumanMode(false);
+                renderTurn('system', reply, 'Hệ thống');
+                messages.scrollTop = messages.scrollHeight;
+            }
+        } catch (e) { /* giữ nguyên trạng thái */ }
+        finally { isSending = false; send.disabled = false; }
+    }
     if (backAiBtn) {
         backAiBtn.addEventListener('click', async () => {
-            if (isSending || !conversationId) return;
-            isSending = true; send.disabled = true;
-            try {
-                const reply = await postHumanAction('/api/AIChat/back-to-ai');
-                if (reply) { setHumanMode(false); renderTurn('system', reply, 'Hệ thống'); messages.scrollTop = messages.scrollHeight; }
-            } catch (e) { /* giữ nguyên trạng thái */ }
-            finally { isSending = false; send.disabled = false; }
+            if (isSending) return;
+            await backToAi();
+        });
+    }
+    if (backAiHeaderBtn) {
+        backAiHeaderBtn.addEventListener('click', async () => {
+            if (isSending) return;
+            await backToAi();
         });
     }
     if (clearBtn) {

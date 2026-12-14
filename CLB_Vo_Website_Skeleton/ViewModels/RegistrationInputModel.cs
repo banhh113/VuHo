@@ -42,6 +42,12 @@ public class RegistrationInputModel : IValidatableObject
 
     public bool AcceptGuardianConsent { get; set; }
 
+    [MaxLength(100, ErrorMessage = "Bộ môn không vượt quá 100 ký tự")]
+    public string? PreferredMartialArt { get; set; }
+
+    [MaxLength(150, ErrorMessage = "Cơ sở không vượt quá 150 ký tự")]
+    public string? PreferredLocation { get; set; }
+
     [MaxLength(100, ErrorMessage = "Khung giờ không vượt quá 100 ký tự")]
     public string? PreferredTime { get; set; }
     
