@@ -11,6 +11,19 @@
     var chart = ViewBag.Attendance7Days as List<(string Label, int Count)> ?? new();
     var maxChart = chart.Count > 0 ? chart.Max(c => c.Count) : 0;
     string DayLabel(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
+    var nextByClass = ViewBag.NextSessionByClass as Dictionary<int, DateTime?> ?? new();
+    string UpcomingText(CLBVo.Models.ClassSchedule c)
+    {
+        if (!string.IsNullOrWhiteSpace(c.MonthDayPattern))
+        {
+            var next = nextByClass.GetValueOrDefault(c.Id)
+                ?? CLBVo.Helpers.ClassScheduleDates.NextSessionDate(c, DateTime.Today, c.MonthOverrides);
+            return next.HasValue
+                ? $"Ngày {next.Value:dd/MM/yyyy} ({CLBVo.Helpers.ClassScheduleDates.WeekdayLabel(next.Value)}) {c.StartTime:hh\\:mm}"
+                : CLBVo.Helpers.ClassScheduleDates.Describe(c);
+        }
+        return $"{DayLabel(c.DayOfWeek)} {c.StartTime:hh\\:mm}";
+    }
 }
 
 <div class="vh-page-head">
@@ -53,7 +66,7 @@
             {
                 <h3 style="color:#fff;font-size:1rem;margin-top:18px">Sắp tới</h3>
                 <ul class="info-list mb-0">
-                    @foreach (var c in upcoming) { <li>@DayLabel(c.DayOfWeek) @c.StartTime.ToString(@"hh\:mm") — <strong style="color:#fff">@c.Name</strong></li> }
+                    @foreach (var c in upcoming) { <li>@UpcomingText(c) — <strong style="color:#fff">@c.Name</strong></li> }
                 </ul>
             }
         </div>
@@ -99,7 +112,7 @@
                     @foreach (var c in Model.Where(c => c.IsActive))
                     {
                         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px">
-                            <div><strong style="color:#fff">@c.Name</strong> <span class="text-muted small">@(c.ClassCode ?? "")</span><div class="text-muted small">@DayLabel(c.DayOfWeek) @c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm") · @(c.ClubLocation?.Name ?? "—") · @enrolledCounts.GetValueOrDefault(c.Id) võ sinh</div></div>
+                            <div><strong style="color:#fff">@c.Name</strong> <span class="text-muted small">@(c.ClassCode ?? "")</span><div class="text-muted small">@UpcomingText(c) · @(c.ClubLocation?.Name ?? "—") · @enrolledCounts.GetValueOrDefault(c.Id) võ sinh</div></div>
                             <a class="btn btn-sm btn-outline-light" href="/coach/class-detail/@c.Id">Mở lớp</a>
                         </div>
                     }

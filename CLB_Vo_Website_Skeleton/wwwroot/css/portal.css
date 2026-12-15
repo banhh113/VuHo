@@ -81,3 +81,17 @@
 .portal-package-price span{font-size:.85rem;color:var(--gray);font-weight:600}
 .portal-package-meta{margin:0 0 14px}
 @media(max-width:768px){.portal-sub-cta{flex-direction:column;align-items:stretch}.portal-sub-cta-btn{justify-content:center}}
+/* ===== Layout HLV (_CoachLayout): header responsive ở mọi mức phóng/thu nhỏ & điện thoại =====
+   .main-nav bị site.css ẩn ở ≤1600px/≤1024px/≤991px nên nút hamburger phải luôn hiện
+   khi menu ngang bị ẩn; trước đây _CoachLayout thiếu nút này + thiếu site.js nên
+   thu nhỏ trình duyệt là mất thanh điều hướng. Thuộc tính đặt sau site.css nên thắng. */
+.site-header .menu-toggle{display:flex}
+@media(min-width:1601px){.site-header .menu-toggle{display:none}}
+/* Brand rút gọn trên màn hình nhỏ để không tràn header */
+@media(max-width:640px){
+  .site-header .brand-text small{display:none}
+  .site-header .brand-text strong{font-size:.92rem}
+  .site-header .brand-logo{width:40px;height:40px}
+  .site-header .nav-wrapper{height:64px}
+  .site-header .mobile-menu{top:64px;max-height:calc(100dvh - 64px)}
+}

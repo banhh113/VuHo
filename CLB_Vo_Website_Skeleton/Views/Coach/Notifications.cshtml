@@ -6,12 +6,15 @@
 <div class="vh-page-head">
     <div>
         <h1><icon name="bell" size="26" /> Thông báo</h1>
-        <p>Chưa đọc: <strong style="color:#fff">@ViewBag.UnreadCount</strong></p>
+        <p>Thông báo phân công &amp; lịch dạy dành riêng cho bạn. Chưa đọc: <strong style="color:#fff">@ViewBag.UnreadCount</strong></p>
     </div>
-    <form asp-action="MarkAllNotificationsRead" method="post">
-        @Html.AntiForgeryToken()
-        <button type="submit" class="vh-btn vh-btn-ghost"><icon name="check" size="18" /> Đánh dấu tất cả đã đọc</button>
-    </form>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <a href="/coach" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Dashboard</a>
+        <form asp-action="MarkAllNotificationsRead" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="vh-btn vh-btn-ghost"><icon name="check" size="18" /> Đánh dấu tất cả đã đọc</button>
+        </form>
+    </div>
 </div>
 
 <div class="admin-panel">
@@ -38,10 +41,7 @@
                         {
                             <a class="btn btn-sm btn-outline-light" href="@n.Url">Mở liên quan</a>
                         }
-                        else if (!string.IsNullOrWhiteSpace(n.Url))
-                        {
-                            <span class="text-muted small align-self-center">Thông báo thuộc khu quản trị — Admin/Staff xử lý.</span>
-                        }
+                        @* Thông báo khu quản trị (/admin/...) đã được lọc ở server; nếu còn sót thì chỉ bỏ nút, không hiện dòng chú thích. *@
                         @if (isUnread)
                         {
                             <form asp-action="MarkNotificationRead" asp-route-id="@n.Id" method="post">

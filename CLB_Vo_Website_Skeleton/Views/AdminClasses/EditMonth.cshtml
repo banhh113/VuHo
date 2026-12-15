@@ -1,0 +1,79 @@
+@model CLBVo.ViewModels.AdminClasses.ClassMonthOverrideInputModel
+@using CLBVo.Helpers
+@{
+    ViewData["Title"] = "Sửa ngày theo tháng";
+    Layout = "_AdminLayout";
+    var cls = ViewBag.Class as CLBVo.Models.ClassSchedule;
+    var overrides = ViewBag.MonthOverrides as List<CLBVo.Models.ClassScheduleMonthOverride> ?? new();
+    var hasOverride = ViewBag.HasOverride == true;
+    var monthStart = new DateTime(Model.OverrideYear, Model.OverrideMonth, 1);
+    var patternDays = CLBVo.Helpers.ClassScheduleDates.ParsePattern(cls?.MonthDayPattern);
+}
+<div class="vh-classes">
+    <div class="vh-page-head">
+        <div>
+            <h1><icon name="calendar" size="26" /> Sửa ngày theo tháng</h1>
+            <p class="admin-subtitle">Đặt ngày RIÊNG cho tháng @(Model.OverrideMonth)/@(Model.OverrideYear) của lớp “@cls?.Name” (nghỉ lễ, thêm buổi đột xuất). Mẫu hằng tháng: @(patternDays.Count == 0 ? "chưa đặt" : "Ngày " + string.Join(", ", patternDays)) · @cls?.StartTime.ToString(@"hh\:mm")–@cls?.EndTime.ToString(@"hh\:mm")</p>
+        </div>
+        <div class="vh-head-actions">
+            <a asp-action="Details" asp-route-id="@cls?.Id" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Chi tiết lớp</a>
+            <a asp-action="Edit" asp-route-id="@cls?.Id" class="vh-btn vh-btn-gold"><icon name="edit" size="16" /> Sửa mẫu hằng tháng</a>
+        </div>
+    </div>
+
+    @if (TempData["ClassSuccess"] != null) { <div class="vh-alert" role="status">@TempData["ClassSuccess"]</div> }
+    @if (TempData["ClassError"] != null) { <div class="vh-alert vh-alert-error" role="alert">@TempData["ClassError"]</div> }
+
+    @if (hasOverride)
+    {
+        <div class="vh-alert" role="status">Tháng này đang có ngoại lệ riêng: ngày @(string.Join(", ", overrides.FirstOrDefault(o => o.MonthStart == monthStart)?.DayPattern.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? new[] { "(nghỉ cả tháng)" })).</div>
+    }
+    else
+    {
+        <div class="text-muted mb-3">Tháng này đang theo mẫu hằng tháng của lớp. Tích ngày mới bên dưới để tạo ngoại lệ riêng cho tháng này.</div>
+    }
+
+    <form method="get" class="vh-panel" style="padding:16px;margin-bottom:16px">
+        <input type="hidden" name="id" value="@cls?.Id" />
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+            <div class="vh-field">
+                <label for="month">Tháng</label>
+                <input id="month" name="month" type="number" min="1" max="12" class="form-control" value="@Model.OverrideMonth" style="max-width:110px" />
+            </div>
+            <div class="vh-field">
+                <label for="year">Năm</label>
+                <input id="year" name="year" type="number" min="2000" max="2100" class="form-control" value="@Model.OverrideYear" style="max-width:140px" />
+            </div>
+            <button type="submit" class="vh-btn vh-btn-ghost vh-btn-sm">Xem tháng này</button>
+        </div>
+    </form>
+
+    <form method="post" class="vh-panel" style="padding:20px">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="OverrideYear" />
+        <input type="hidden" asp-for="OverrideMonth" />
+        <h2 class="h6" style="color:#fff">Ngày học tháng @(Model.OverrideMonth)/@(Model.OverrideYear)</h2>
+        <p class="text-muted small">Bỏ tích một ngày trong lưới = tháng này nghỉ ngày đó. Tích thêm ngày khác = thêm buổi đột xuất chỉ ở tháng này. Bỏ trống hết = nghỉ cả tháng. Các tháng khác không đổi khi bỏ tích “Áp dụng cho các tháng khác”.</p>
+        @{ var dayPickerModel = new CLBVo.ViewModels.MonthDayPickerViewModel { Year = Model.OverrideYear, Month = Model.OverrideMonth, SelectedDays = Model.OverrideDays, FieldPrefix = "Override", ApplyToOtherMonths = Model.ApplyToOtherMonths }; }
+        <partial name="_ClassDayPicker" model="dayPickerModel" />
+        <div class="form-actions mt-4" style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="submit" name="ClearOverride" value="false" class="vh-btn vh-btn-gold"><icon name="save" size="16" /> Lưu ngày tháng này</button>
+            <button type="submit" name="ClearOverride" value="true" class="vh-btn vh-btn-ghost" onclick="return confirm('Xoá ngoại lệ tháng này? Tháng sẽ trở về mẫu hằng tháng.');"><icon name="trash" size="16" /> Xoá ngoại lệ (về mẫu hằng tháng)</button>
+        </div>
+    </form>
+
+    @if (overrides.Count > 0)
+    {
+        <div class="vh-panel" style="padding:16px;margin-top:16px">
+            <h2 class="h6" style="color:#fff">Các tháng đã có ngoại lệ</h2>
+            <ul class="mb-0" style="color:#c2cbd6">
+                @foreach (var o in overrides)
+                {
+                    var days = CLBVo.Helpers.ClassScheduleDates.ParsePattern(o.DayPattern);
+                    <li><a href="@Url.Action("EditMonth", "AdminClasses", new { id = cls?.Id, year = o.MonthStart.Year, month = o.MonthStart.Month })">Tháng @o.MonthStart.ToString("MM/yyyy")</a>: @(days.Count == 0 ? "Nghỉ cả tháng" : "Ngày " + string.Join(", ", days))</li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+<partial name="_ClassDayPickerScript" />

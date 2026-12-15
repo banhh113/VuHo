@@ -1,0 +1,50 @@
+@* Lưới chọn nhiều ngày trong tháng cho lịch lớp theo ngày.
+   Model: CLBVo.ViewModels.MonthDayPickerViewModel (Year/Month/SelectedDays/ApplyToOtherMonths/FieldPrefix).
+   Submit theo tên field "{FieldPrefix}SelectedDays" (nhiều checkbox cùng tên).
+   JS đi kèm (_ClassDayPickerScript) lo: hiển thị thứ từng ô, đổi tháng, nút "đặt cho các tháng khác giống nhau". *@
+@model CLBVo.ViewModels.MonthDayPickerViewModel
+@{
+    var daysInMonth = DateTime.DaysInMonth(Model.Year, Model.Month);
+    var first = new DateTime(Model.Year, Model.Month, 1);
+    // Thứ 1=Mon..7=Sun -> cột bắt đầu (Mon=0)
+    var startOffset = ((int)first.DayOfWeek + 6) % 7;
+    var monthName = $"Tháng {Model.Month}/{Model.Year}";
+    var jsPrefix = System.Text.RegularExpressions.Regex.Replace(Model.FieldPrefix, "[^A-Za-z0-9_]", "_");
+}
+<div class="vh-daypicker" data-daypicker data-prefix="@jsPrefix">
+    <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+        <button type="button" class="btn btn-sm btn-outline-light" data-dp-prev aria-label="Tháng trước">&#8249;</button>
+        <strong style="color:#fff;min-width:130px;text-align:center" data-dp-title>@monthName</strong>
+        <button type="button" class="btn btn-sm btn-outline-light" data-dp-next aria-label="Tháng sau">&#8250;</button>
+        <span class="text-muted small" data-dp-summary></span>
+    </div>
+    <div class="vh-daygrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:520px">
+        @foreach (var w in new[] { "T2", "T3", "T4", "T5", "T6", "T7", "CN" })
+        {
+            <div class="text-center text-muted small fw-bold">@w</div>
+        }
+        @for (var i = 0; i < startOffset; i++) { <div></div> }
+        @for (var d = 1; d <= daysInMonth; d++)
+        {
+            var date = new DateTime(Model.Year, Model.Month, d);
+            var isSel = Model.SelectedDays.Contains(d);
+            <label class="vh-daycell @(isSel ? "selected" : "") @(date == DateTime.Today ? "today" : "")"
+                   style="border:1px solid var(--border);border-radius:8px;padding:6px 2px;text-align:center;cursor:pointer;background:@(isSel ? "rgba(220,180,60,.22)" : "transparent")" data-daycell>
+                <input type="checkbox" name="@(Model.FieldPrefix)SelectedDays" value="@d" @(isSel ? "checked" : "") class="d-none" data-daycheck />
+                <div style="font-weight:700;color:#fff;line-height:1.1">@d</div>
+                <div class="text-muted" style="font-size:.68rem;line-height:1.1">@CLBVo.Helpers.ClassScheduleDates.WeekdayLabel(date)</div>
+            </label>
+        }
+    </div>
+    <input type="hidden" name="@(Model.FieldPrefix)Year" value="@Model.Year" data-dp-year />
+    <input type="hidden" name="@(Model.FieldPrefix)Month" value="@Model.Month" data-dp-month />
+    <label class="d-flex align-items-center gap-2 mt-2" style="cursor:pointer">
+        <input type="checkbox" name="@(Model.FieldPrefix)ApplyToOtherMonths" value="true" class="form-check-input m-0" @(Model.ApplyToOtherMonths ? "checked" : "") data-dp-apply />
+        <span>Áp dụng tập ngày này cho các tháng khác giống nhau <span class="text-muted">(mặc định: tháng đang sửa và 2 tháng liên tiếp — đổi 1 tháng không đổi tháng khác khi không tích)</span></span>
+    </label>
+    <div class="text-muted small">Các ngày đã tích lặp lại hằng tháng theo cùng số ngày (3, 7, 10, 19…). Muốn nghỉ một ngày hay thêm buổi đột xuất: sửa riêng tháng đó và bỏ tích ô trên.</div>
+</div>
+<style>
+    .vh-daycell.selected { border-color: var(--gold) !important; }
+    .vh-daycell.today { outline: 2px solid var(--red); outline-offset: -2px; }
+</style>

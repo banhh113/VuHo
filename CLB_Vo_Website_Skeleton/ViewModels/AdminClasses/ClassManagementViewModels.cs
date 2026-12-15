@@ -1,3 +1,5 @@
+using CLBVo.Data;
+using CLBVo.Helpers;
 using CLBVo.Models;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using System.ComponentModel.DataAnnotations;
@@ -71,11 +73,14 @@ public sealed class ClassListItemViewModel
     public bool IsFull => Capacity.HasValue && EnrolledCount >= Capacity.Value;
     public int FillPercent => Capacity is > 0 ? (int)Math.Round(EnrolledCount * 100.0 / Capacity.Value) : 0;
     public string StatusLabel => ClassStatus.Label(Status);
-    public string ScheduleLabel => $"{DayLabelText} · {StartTime:hh\\:mm}–{EndTime:hh\\:mm}";
+    public string? MonthDayPattern { get; set; }
+    public string ScheduleLabel => !string.IsNullOrWhiteSpace(MonthDayPattern)
+        ? $"Ngày {MonthDayPattern.Replace(",", ", ")} hằng tháng · {StartTime:hh\\:mm}–{EndTime:hh\\:mm}"
+        : $"{DayLabelText} · {StartTime:hh\\:mm}–{EndTime:hh\\:mm}";
     public string CapacityLabel => Capacity.HasValue ? $"{EnrolledCount}/{Capacity.Value}" : EnrolledCount.ToString();
 }
 
-public sealed class ClassInputViewModel
+public sealed class ClassInputViewModel : IValidatableObject
 {
     public int? Id { get; set; }
 
@@ -90,6 +95,18 @@ public sealed class ClassInputViewModel
     [StringLength(100)]
     public string? Discipline { get; set; }
 
+    /// <summary>Mẫu ngày hằng tháng (lưới chọn ngày 1–31) — lặp lại mỗi tháng theo cùng số ngày.
+    /// Lớp cũ chưa có mẫu: khi first bind form hiển thị ngày trong tháng suy từ DayOfWeek.</summary>
+    public List<int> SelectedDays { get; set; } = new();
+
+    /// <summary>Tháng trên lưới chọn ngày (xem trước) — chỉ để hiển thị lại form khi lỗi.</summary>
+    public int PickerYear { get; set; } = DateTime.Today.Year;
+    public int PickerMonth { get; set; } = DateTime.Today.Month;
+
+    /// <summary>"Đặt cho các tháng khác giống nhau" (mặc định tích, phạm vi 3 tháng quanh tháng đang sửa).</summary>
+    public bool ApplyToOtherMonths { get; set; } = true;
+
+    // Giữ tương thích dữ liệu cũ (thứ hiển thị); không còn là dữ liệu nhập chính.
     [EnumDataType(typeof(DayOfWeek), ErrorMessage = "Vui lòng chọn ngày hợp lệ")]
     public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Monday;
 
@@ -118,6 +135,76 @@ public sealed class ClassInputViewModel
     public List<SelectListItem> LocationOptions { get; set; } = new();
     public List<SelectListItem> DayOptions { get; set; } = new();
     public List<SelectListItem> StatusOptions { get; set; } = new();
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (SelectedDays == null || SelectedDays.Count == 0)
+            yield return new ValidationResult("Vui lòng tích chọn ít nhất một ngày trong tháng", new[] { nameof(SelectedDays) });
+        else if (SelectedDays.Any(d => d is < 1 or > 31))
+            yield return new ValidationResult("Ngày trong tháng phải từ 1 đến 31", new[] { nameof(SelectedDays) });
+
+        if (PickerMonth is < 1 or > 12 || PickerYear is < 2000 or > 2100)
+            yield return new ValidationResult("Tháng không hợp lệ", new[] { nameof(PickerMonth) });
+    }
+}
+
+/// <summary>Chỉnh ngoại lệ lịch của MỘT tháng (nghỉ ngày / thêm buổi đột xuất ở tháng đó).</summary>
+public sealed class ClassMonthOverrideInputModel
+{
+    public int OverrideYear { get; set; } = DateTime.Today.Year;
+    public int OverrideMonth { get; set; } = DateTime.Today.Month;
+    public List<int> OverrideDays { get; set; } = new();
+    /// <summary>Áp dụng tập ngày này cho các tháng khác giống nhau (mặc định 3 tháng quanh tháng đang sửa).</summary>
+    public bool ApplyToOtherMonths { get; set; } = true;
+    /// <summary>Xoá ngoại lệ của tháng đang xét (trở về mẫu hằng tháng).</summary>
+    public bool ClearOverride { get; set; }
+}
+
+/// <summary>Áp dụng ngoại lệ tháng vào DbContext — dùng chung AdminClasses + AdminCoachSchedules.</summary>
+public static class ClassMonthOverrideApplier
+{
+    /// <summary>
+    /// Khi <paramref name="applyToOtherMonths"/>: ghi ngoại lệ cho tháng đang sửa và tối đa
+    /// 2 tháng liên tiếp quanh nó (tổng tối đa 3 tháng). Khi không tích: chỉ tháng đang sửa
+    /// (các tháng khác giữ nguyên mẫu/ngoại lệ cũ). Tập ngày rỗng = tháng nghỉ hoàn toàn.
+    /// </summary>
+    public static void Apply(
+        AppDbContext db, int classId, int anchorYear, int anchorMonth,
+        IEnumerable<int> days, bool applyToOtherMonths)
+    {
+        var pattern = ClassScheduleDates.FormatPattern(days);
+        var anchor = new DateTime(anchorYear, anchorMonth, 1);
+        var months = applyToOtherMonths
+            ? new[] { anchor.AddMonths(-1), anchor, anchor.AddMonths(1) }
+            : new[] { anchor };
+
+        foreach (var monthStart in months)
+        {
+            var existing = db.ClassScheduleMonthOverrides
+                .FirstOrDefault(o => o.ClassScheduleId == classId && o.MonthStart == monthStart);
+            if (existing == null)
+            {
+                db.ClassScheduleMonthOverrides.Add(new ClassScheduleMonthOverride
+                {
+                    ClassScheduleId = classId,
+                    MonthStart = monthStart,
+                    DayPattern = pattern
+                });
+            }
+            else
+            {
+                existing.DayPattern = pattern;
+            }
+        }
+    }
+
+    public static void Clear(AppDbContext db, int classId, DateTime monthStart)
+    {
+        var normalized = new DateTime(monthStart.Year, monthStart.Month, 1);
+        var existing = db.ClassScheduleMonthOverrides
+            .FirstOrDefault(o => o.ClassScheduleId == classId && o.MonthStart == normalized);
+        if (existing != null) db.ClassScheduleMonthOverrides.Remove(existing);
+    }
 }
 
 public sealed class ClassDetailViewModel

@@ -63,11 +63,32 @@ public class CoachController : Controller
     {
         var raw = await _db.ClassSchedules.AsNoTracking()
             .Include(s => s.ClubLocation)
+            .Include(s => s.MonthOverrides)
             .Where(s => s.CoachUserId == userId)
             .ToListAsync(ct);
         // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
-        return raw.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime).ToList();
+        // Ưu tiên buổi học kế tiếp (theo ngày thật); lớp cũ chưa có mẫu ngày xếp theo thứ như trước.
+        return raw
+            .OrderBy(s =>
+            {
+                var next = string.IsNullOrWhiteSpace(s.MonthDayPattern)
+                    ? (DateTime?)null
+                    : ClassScheduleDates.NextSessionDate(s, DateTime.Today, s.MonthOverrides);
+                return next ?? DateTime.MaxValue.AddDays(((int)s.DayOfWeek + 6) % 7);
+            })
+            .ThenBy(s => s.StartTime).ToList();
     }
+
+    /// <summary>Lớp có buổi học vào đúng ngày này không (mẫu ngày + ngoại lệ tháng; lớp cũ theo thứ).</summary>
+    private static bool HasSessionOn(ClassSchedule cls, DateTime date)
+        => !string.IsNullOrWhiteSpace(cls.MonthDayPattern)
+            ? ClassScheduleDates.HasSessionOn(cls, date, cls.MonthOverrides)
+            : cls.DayOfWeek == date.DayOfWeek;
+
+    /// <summary>Thông báo dành cho HLV: chỉ của mình và không trỏ vào khu quản trị (/admin/...).</summary>
+    private static System.Linq.Expressions.Expression<Func<Notification, bool>> CoachVisibleNotification(string userId)
+        => n => (n.UserId == userId || n.UserId == null)
+            && (n.Url == null || !n.Url.StartsWith("/admin/"));
 
     private async Task<bool> OwnsClassAsync(string userId, string coachName, int classId, CancellationToken ct)
         => await _db.ClassSchedules.AsNoTracking()
@@ -118,9 +139,10 @@ public class CoachController : Controller
             .ToListAsync(HttpContext.RequestAborted);
 
         var unread = await _db.Notifications.AsNoTracking()
-            .CountAsync(n => n.UserId == user.Id && !n.IsRead, HttpContext.RequestAborted);
+            .CountAsync(n => n.UserId == user.Id && !n.IsRead
+                && (n.Url == null || !n.Url.StartsWith("/admin/")), HttpContext.RequestAborted);
         var recentNotifs = await _db.Notifications.AsNoTracking()
-            .Where(n => n.UserId == user.Id || n.UserId == null)
+            .Where(CoachVisibleNotification(user.Id))
             .OrderByDescending(n => n.CreatedAt).Take(5)
             .ToListAsync(HttpContext.RequestAborted);
 
@@ -133,8 +155,13 @@ public class CoachController : Controller
         ViewBag.AttendedWeek = attendedWeek;
         var denom = attendedWeek + noShowWeek;
         ViewBag.AttendanceRate = denom == 0 ? (int?)null : (int)Math.Round(attendedWeek * 100m / denom);
-        ViewBag.TodayClasses = classes.Where(c => c.IsActive && c.DayOfWeek == today.DayOfWeek).ToList();
-        ViewBag.UpcomingClasses = classes.Where(c => c.IsActive && c.DayOfWeek != today.DayOfWeek).Take(5).ToList();
+        ViewBag.TodayClasses = classes.Where(c => c.IsActive && HasSessionOn(c, today)).ToList();
+        ViewBag.UpcomingClasses = classes.Where(c => c.IsActive && !HasSessionOn(c, today))
+            .OrderBy(c => ClassScheduleDates.NextSessionDate(c, today, c.MonthOverrides) ?? DateTime.MaxValue)
+            .Take(5).ToList();
+        ViewBag.NextSessionByClass = classes.ToDictionary(
+            c => c.Id,
+            c => ClassScheduleDates.NextSessionDate(c, today, c.MonthOverrides));
         ViewBag.NewStudents = newStudents;
         ViewBag.UnreadCount = unread;
         ViewBag.RecentNotifications = recentNotifs;
@@ -443,16 +470,56 @@ public class CoachController : Controller
     // ---------- Lịch cá nhân ----------
 
     [HttpGet("schedule")]
-    public async Task<IActionResult> Schedule()
+    public async Task<IActionResult> Schedule(int? year = null, int? month = null)
     {
         var gate = await CoachGateAsync();
         if (gate != null) return gate;
         var (user, _, coachName) = await CurrentCoachAsync();
         if (user == null) return Challenge();
 
+        var today = TimeHelper.NowVN().Date;
+        var y = year is >= 2000 and <= 2100 ? year.Value : today.Year;
+        var m = month is >= 1 and <= 12 ? month.Value : today.Month;
+        var monthStart = new DateTime(y, m, 1);
+
         var classes = (await MyClassesAsync(user.Id, coachName, HttpContext.RequestAborted)).Where(c => c.IsActive).ToList();
+
+        // Buổi học theo ngày trong tháng đang xem (mẫu ngày + ngoại lệ; lớp cũ theo thứ).
+        var sessionsByDay = new Dictionary<int, List<ClassSchedule>>();
+        foreach (var cls in classes)
+        {
+            IEnumerable<DateTime> dates;
+            if (!string.IsNullOrWhiteSpace(cls.MonthDayPattern))
+            {
+                dates = ClassScheduleDates.SessionDatesInMonth(cls, y, m, cls.MonthOverrides);
+            }
+            else
+            {
+                dates = Enumerable.Range(1, DateTime.DaysInMonth(y, m))
+                    .Select(d => new DateTime(y, m, d))
+                    .Where(d => d.DayOfWeek == cls.DayOfWeek);
+            }
+            foreach (var date in dates)
+            {
+                if (!sessionsByDay.TryGetValue(date.Day, out var list))
+                {
+                    list = new List<ClassSchedule>();
+                    sessionsByDay[date.Day] = list;
+                }
+                list.Add(cls);
+            }
+        }
+        foreach (var list in sessionsByDay.Values)
+        {
+            list.Sort((a, b) => a.StartTime != b.StartTime ? a.StartTime.CompareTo(b.StartTime) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        }
+
         ViewBag.CoachDisplayName = coachName;
-        ViewBag.Today = TimeHelper.NowVN().Date;
+        ViewBag.Today = today;
+        ViewBag.SelectedYear = y;
+        ViewBag.SelectedMonth = m;
+        ViewBag.MonthStart = monthStart;
+        ViewBag.SessionsByDay = sessionsByDay;
         return View(classes);
     }
 
@@ -467,7 +534,7 @@ public class CoachController : Controller
         if (user == null) return Challenge();
 
         var items = await _db.Notifications.AsNoTracking()
-            .Where(n => n.UserId == user.Id || n.UserId == null)
+            .Where(CoachVisibleNotification(user.Id))
             .OrderByDescending(n => n.CreatedAt).Take(50)
             .ToListAsync(HttpContext.RequestAborted);
         ViewBag.UnreadCount = items.Count(n => n.UserId == user.Id && !n.IsRead);

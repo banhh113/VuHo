@@ -29,11 +29,11 @@
             </div>
             <div class="vh-field">
                 <label for="status">Trạng thái</label>
-                <select id="status" name="status" class="vh-select" asp-items="(List<SelectListItem>)ViewBag.StatusOptions"></select>
+                <select id="status" name="status" class="vh-select" asp-items="(IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.StatusOptions"></select>
             </div>
             <div class="vh-field">
                 <label for="discipline">Bộ môn</label>
-                <select id="discipline" name="discipline" class="vh-select" asp-items="(List<SelectListItem>)ViewBag.DisciplineOptions">
+                <select id="discipline" name="discipline" class="vh-select" asp-items="(IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.DisciplineOptions">
                     <option value="">Tất cả bộ môn</option>
                 </select>
             </div>

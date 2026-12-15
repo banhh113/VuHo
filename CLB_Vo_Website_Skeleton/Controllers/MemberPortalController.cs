@@ -256,8 +256,15 @@ public class MemberPortalController : Controller
         }
 
         var schedulesRaw = await _db.ClassSchedules
-            .Where(schedule => schedule.IsActive && schedule.DayOfWeek == selectedDate.DayOfWeek)
+            .Include(schedule => schedule.MonthOverrides)
+            .Where(schedule => schedule.IsActive)
             .ToListAsync();
+        // Chỉ buổi học THẬT vào ngày này (mẫu ngày hằng tháng + ngoại lệ tháng;
+        // lớp cũ chưa có mẫu ngày vẫn theo thứ như trước).
+        schedulesRaw = schedulesRaw.Where(schedule =>
+            !string.IsNullOrWhiteSpace(schedule.MonthDayPattern)
+                ? ClassScheduleDates.HasSessionOn(schedule, selectedDate, schedule.MonthOverrides)
+                : schedule.DayOfWeek == selectedDate.DayOfWeek).ToList();
         // Sắp xếp trong bộ nhớ: TimeSpan không ORDER BY được ở tầng DB (SQLite trong test).
         var schedules = schedulesRaw.OrderBy(schedule => schedule.StartTime).ToList();
 
@@ -342,9 +349,14 @@ public class MemberPortalController : Controller
         var schedule = await _db.ClassSchedules
             .FromSqlInterpolated($"SELECT * FROM [ClassSchedules] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {scheduleId}")
             .AsNoTracking()
+            .Include(s => s.MonthOverrides)
             .FirstOrDefaultAsync();
 
-        if (schedule == null || !schedule.IsActive || schedule.DayOfWeek != selectedDate.DayOfWeek)
+        var hasSessionThatDay = schedule != null && schedule.IsActive
+            && (!string.IsNullOrWhiteSpace(schedule.MonthDayPattern)
+                ? ClassScheduleDates.HasSessionOn(schedule, selectedDate, schedule.MonthOverrides)
+                : schedule.DayOfWeek == selectedDate.DayOfWeek);
+        if (schedule == null || !hasSessionThatDay)
         {
             await transaction.RollbackAsync();
             TempData["Error"] = "Lịch tập không tồn tại hoặc không diễn ra vào ngày đã chọn.";

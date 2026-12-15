@@ -26,12 +26,18 @@ public class NotificationController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
+        // HLV thuần (role Coach, không phải Admin) không xem thông báo khu quản trị:
+        // lọc tại server như /coach/notifications — chỉ còn thông báo dành cho HLV.
+        var isPureCoach = User.IsInRole("Coach") && !User.IsInRole("Admin");
+
         await _db.Notifications
-            .Where(notification => notification.UserId == user.Id && !notification.IsRead)
+            .Where(notification => notification.UserId == user.Id && !notification.IsRead
+                && (!isPureCoach || notification.Url == null || !notification.Url.StartsWith("/admin/")))
             .ExecuteUpdateAsync(updates => updates.SetProperty(notification => notification.IsRead, true));
 
         var notifs = await _db.Notifications
-            .Where(n => n.UserId == user.Id)
+            .Where(n => n.UserId == user.Id
+                && (!isPureCoach || n.Url == null || !n.Url.StartsWith("/admin/")))
             .OrderByDescending(n => n.CreatedAt)
             .ToListAsync();
 
@@ -61,9 +67,13 @@ public class NotificationController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
+        // Endpoint này chỉ _AdminLayout gọi; vẫn lọc /admin/* cho HLV thuần
+        // để gọi trực tiếp cũng không lộ số thông báo khu quản trị.
+        var isPureCoach = User.IsInRole("Coach") && !User.IsInRole("Admin");
         var unread = _db.Notifications
             .AsNoTracking()
-            .Where(notification => notification.UserId == user.Id && !notification.IsRead);
+            .Where(notification => notification.UserId == user.Id && !notification.IsRead
+                && (!isPureCoach || notification.Url == null || !notification.Url.StartsWith("/admin/")));
 
         var total = await unread.CountAsync();
         var payments = await unread.CountAsync(notification => notification.Url == AdminNotificationUrls.Payments);
@@ -80,7 +90,9 @@ public class NotificationController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Json(0);
 
-        var count = await _db.Notifications.CountAsync(n => n.UserId == user.Id && !n.IsRead);
+        var isPureCoach = User.IsInRole("Coach") && !User.IsInRole("Admin");
+        var count = await _db.Notifications.CountAsync(n => n.UserId == user.Id && !n.IsRead
+            && (!isPureCoach || n.Url == null || !n.Url.StartsWith("/admin/")));
         return Json(count);
     }
 }

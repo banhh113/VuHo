@@ -97,6 +97,7 @@ public class AdminClassesController : Controller
                 CoachName = c.CoachName,
                 CoachUserId = c.CoachUserId,
                 DayOfWeek = c.DayOfWeek,
+                MonthDayPattern = c.MonthDayPattern,
                 StartTime = c.StartTime,
                 EndTime = c.EndTime,
                 LocationName = c.ClubLocation != null ? c.ClubLocation.Name : null,
@@ -128,7 +129,8 @@ public class AdminClassesController : Controller
             .Select(c => new ClassListItemViewModel
             {
                 Id = c.Id, Name = c.Name, ClassCode = c.ClassCode, Discipline = c.Discipline,
-                CoachName = c.CoachName, DayOfWeek = c.DayOfWeek, StartTime = c.StartTime, EndTime = c.EndTime,
+                CoachName = c.CoachName, DayOfWeek = c.DayOfWeek, MonthDayPattern = c.MonthDayPattern,
+                StartTime = c.StartTime, EndTime = c.EndTime,
                 LocationName = c.ClubLocation != null ? c.ClubLocation.Name : null,
                 Capacity = c.Capacity,
                 EnrolledCount = c.Enrollments.Count(e => e.Status == "Active"),
@@ -186,7 +188,8 @@ public class AdminClassesController : Controller
             Name = model.Name.Trim(),
             ClassCode = string.IsNullOrWhiteSpace(model.ClassCode) ? null : model.ClassCode.Trim().ToUpperInvariant(),
             Discipline = string.IsNullOrWhiteSpace(model.Discipline) ? null : model.Discipline.Trim(),
-            DayOfWeek = model.DayOfWeek,
+            MonthDayPattern = ClassScheduleDates.FormatPattern(model.SelectedDays),
+            StartDate = new DateTime(model.PickerYear, model.PickerMonth, 1),
             StartTime = model.StartTime,
             EndTime = model.EndTime,
             CoachUserId = model.CoachUserId,
@@ -196,11 +199,20 @@ public class AdminClassesController : Controller
             Status = NormalizeStatus(model.Status),
             IsActive = model.IsActive && NormalizeStatus(model.Status) == ClassStatus.Active
         };
+        ClassScheduleDates.SyncDisplayWeekday(entity);
         _db.ClassSchedules.Add(entity);
         await _db.SaveChangesAsync(ct);
+        // "Đặt cho các tháng khác giống nhau" (mặc định tích): ghi ngoại lệ tháng cho
+        // 3 tháng quanh tháng đang xem để sửa tháng này không đổi các tháng khác.
+        if (model.ApplyToOtherMonths)
+        {
+            ClassMonthOverrideApplier.Apply(_db, entity.Id, model.PickerYear, model.PickerMonth,
+                model.SelectedDays, applyToOtherMonths: true);
+            await _db.SaveChangesAsync(ct);
+        }
         await _audit.LogAsync("class-create", "ClassSchedule", entity.Id.ToString(), entity.Name);
         await NotifyCoachAsync(entity, "Bạn được phân công lớp mới",
-            $"Bạn được phân công phụ trách lớp “{entity.Name}” vào {DayLabelVi(entity.DayOfWeek)} {entity.StartTime:hh\\:mm}–{entity.EndTime:hh\\:mm}.",
+            $"Bạn được phân công phụ trách lớp “{entity.Name}” — {ClassScheduleDates.Describe(entity)}.",
             $"/coach/class-detail/{entity.Id}", ct);
         TempData["ClassSuccess"] = $"Đã tạo lớp “{entity.Name}”.";
         return RedirectToAction(nameof(Details), new { id = entity.Id });
@@ -211,13 +223,26 @@ public class AdminClassesController : Controller
     {
         var c = await _db.ClassSchedules.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c == null) return NotFound();
+        var today = DateTime.Today;
+        var overrides = await _db.ClassScheduleMonthOverrides.AsNoTracking()
+            .Where(o => o.ClassScheduleId == c.Id)
+            .OrderBy(o => o.MonthStart)
+            .ToListAsync(ct);
+        var monthOverride = overrides.FirstOrDefault(o => o.MonthStart == new DateTime(today.Year, today.Month, 1));
         var model = new ClassInputViewModel
         {
             Id = c.Id, Name = c.Name, ClassCode = c.ClassCode, Discipline = c.Discipline,
             DayOfWeek = c.DayOfWeek, StartTime = c.StartTime, EndTime = c.EndTime,
             CoachName = c.CoachName, CoachUserId = c.CoachUserId, ClubLocationId = c.ClubLocationId,
-            Capacity = c.Capacity, Status = c.Status, IsActive = c.IsActive
+            Capacity = c.Capacity, Status = c.Status, IsActive = c.IsActive,
+            SelectedDays = ClassScheduleDates.ParsePattern(
+                monthOverride?.DayPattern ?? c.MonthDayPattern),
+            PickerYear = today.Year,
+            PickerMonth = today.Month,
+            ApplyToOtherMonths = true
         };
+        ViewBag.MonthOverrides = overrides;
+        ViewBag.CurrentMonthDays = ClassScheduleDates.SessionDatesInMonth(c, today.Year, today.Month, overrides);
         await FillFormOptionsAsync(model, ct);
         return View(model);
     }
@@ -237,13 +262,16 @@ public class AdminClassesController : Controller
 
         var status = NormalizeStatus(model.Status);
         var previousCoachUserId = entity.CoachUserId;
-        var previousDay = entity.DayOfWeek;
+        var previousPattern = entity.MonthDayPattern;
         var previousStart = entity.StartTime;
         var previousEnd = entity.EndTime;
         entity.Name = model.Name.Trim();
         entity.ClassCode = string.IsNullOrWhiteSpace(model.ClassCode) ? null : model.ClassCode.Trim().ToUpperInvariant();
         entity.Discipline = string.IsNullOrWhiteSpace(model.Discipline) ? null : model.Discipline.Trim();
-        entity.DayOfWeek = model.DayOfWeek;
+        entity.MonthDayPattern = ClassScheduleDates.FormatPattern(model.SelectedDays);
+        if (!entity.StartDate.HasValue)
+            entity.StartDate = new DateTime(model.PickerYear, model.PickerMonth, 1);
+        ClassScheduleDates.SyncDisplayWeekday(entity);
         entity.StartTime = model.StartTime;
         entity.EndTime = model.EndTime;
         entity.CoachUserId = model.CoachUserId;
@@ -252,6 +280,11 @@ public class AdminClassesController : Controller
         entity.Capacity = model.Capacity;
         entity.Status = status;
         entity.IsActive = model.IsActive && status == ClassStatus.Active;
+        await _db.SaveChangesAsync(ct);
+        // Ngoại lệ theo tháng: tích "đặt cho các tháng khác giống nhau" -> ghi cho 3 tháng
+        // quanh tháng đang xem; bỏ tích -> CHỈ tháng đang xem đổi, tháng khác giữ nguyên.
+        ClassMonthOverrideApplier.Apply(_db, entity.Id, model.PickerYear, model.PickerMonth,
+            model.SelectedDays, model.ApplyToOtherMonths);
         await _db.SaveChangesAsync(ct);
         await _audit.LogAsync("class-update", "ClassSchedule", entity.Id.ToString(), entity.Name);
         if (!string.IsNullOrWhiteSpace(previousCoachUserId)
@@ -264,18 +297,99 @@ public class AdminClassesController : Controller
         }
         if (!string.IsNullOrWhiteSpace(entity.CoachUserId)
             && (previousCoachUserId != entity.CoachUserId
-                || previousDay != entity.DayOfWeek
+                || previousPattern != entity.MonthDayPattern
                 || previousStart != entity.StartTime
                 || previousEnd != entity.EndTime))
         {
             await NotifyCoachAsync(entity, "Phân công/lịch lớp có thay đổi",
                 string.IsNullOrWhiteSpace(previousCoachUserId)
-                    ? $"Bạn được phân công phụ trách lớp “{entity.Name}” vào {DayLabelVi(entity.DayOfWeek)} {entity.StartTime:hh\\:mm}–{entity.EndTime:hh\\:mm}."
-                    : $"Lịch lớp “{entity.Name}” đã thay đổi thành {DayLabelVi(entity.DayOfWeek)} {entity.StartTime:hh\\:mm}–{entity.EndTime:hh\\:mm}.",
+                    ? $"Bạn được phân công phụ trách lớp “{entity.Name}” — {ClassScheduleDates.Describe(entity)}."
+                    : $"Lịch lớp “{entity.Name}” đã thay đổi thành {ClassScheduleDates.Describe(entity)}.",
                 $"/coach/class-detail/{entity.Id}", ct);
         }
         TempData["ClassSuccess"] = $"Đã cập nhật lớp “{entity.Name}”.";
         return RedirectToAction(nameof(Details), new { id = entity.Id });
+    }
+
+    /// <summary>
+    /// Sửa ngày của RIÊNG một tháng (nghỉ lễ / thêm buổi đột xuất): tích
+    /// "Đặt cho các tháng khác giống nhau" mới lan sang các tháng lân cận
+    /// (tối đa 3 tháng quanh tháng đang sửa); bỏ tích thì chỉ tháng này đổi.
+    /// ClearOverride=true: xoá ngoại lệ, tháng này trở về mẫu hằng tháng.
+    /// </summary>
+    [HttpGet("edit/{id:int}/month")]
+    public async Task<IActionResult> EditMonth(int id, int? year = null, int? month = null, CancellationToken ct = default)
+    {
+        var cls = await _db.ClassSchedules.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (cls == null) return NotFound();
+        var today = DateTime.Today;
+        var y = year is >= 2000 and <= 2100 ? year.Value : today.Year;
+        var m = month is >= 1 and <= 12 ? month.Value : today.Month;
+        var monthStart = new DateTime(y, m, 1);
+        var monthOverride = await _db.ClassScheduleMonthOverrides.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.ClassScheduleId == id && o.MonthStart == monthStart, ct);
+        var overrides = await _db.ClassScheduleMonthOverrides.AsNoTracking()
+            .Where(o => o.ClassScheduleId == id)
+            .OrderBy(o => o.MonthStart)
+            .ToListAsync(ct);
+
+        ViewBag.Class = cls;
+        ViewBag.MonthOverrides = overrides;
+        ViewBag.HasOverride = monthOverride != null;
+        var model = new ClassMonthOverrideInputModel
+        {
+            OverrideYear = y,
+            OverrideMonth = m,
+            OverrideDays = ClassScheduleDates.ParsePattern(monthOverride?.DayPattern ?? cls.MonthDayPattern),
+            ApplyToOtherMonths = true
+        };
+        return View(model);
+    }
+
+    [HttpPost("edit/{id:int}/month")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditMonth(int id, ClassMonthOverrideInputModel model, CancellationToken ct = default)
+    {
+        var cls = await _db.ClassSchedules.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (cls == null) return NotFound();
+        if (model.OverrideMonth is < 1 or > 12 || model.OverrideYear is < 2000 or > 2100)
+        {
+            TempData["ClassError"] = "Tháng không hợp lệ.";
+            return RedirectToAction(nameof(EditMonth), new { id });
+        }
+        if (model.OverrideDays.Any(d => d is < 1 or > 31))
+        {
+            TempData["ClassError"] = "Ngày trong tháng phải từ 1 đến 31.";
+            return RedirectToAction(nameof(EditMonth), new { id, year = model.OverrideYear, month = model.OverrideMonth });
+        }
+
+        var monthStart = new DateTime(model.OverrideYear, model.OverrideMonth, 1);
+        if (model.ClearOverride)
+        {
+            ClassMonthOverrideApplier.Clear(_db, id, monthStart);
+            await _db.SaveChangesAsync(ct);
+            await _audit.LogAsync("class-month-clear", "ClassSchedule", id.ToString(),
+                $"Xoá ngoại lệ tháng {model.OverrideMonth}/{model.OverrideYear} của lớp {cls.Name}");
+            TempData["ClassSuccess"] = $"Tháng {model.OverrideMonth}/{model.OverrideYear} của lớp “{cls.Name}” đã trở về mẫu hằng tháng.";
+        }
+        else
+        {
+            ClassMonthOverrideApplier.Apply(_db, id, model.OverrideYear, model.OverrideMonth,
+                model.OverrideDays, model.ApplyToOtherMonths);
+            await _db.SaveChangesAsync(ct);
+            await _audit.LogAsync("class-month-override", "ClassSchedule", id.ToString(),
+                $"Đặt ngày tháng {model.OverrideMonth}/{model.OverrideYear} cho lớp {cls.Name}: {string.Join(",", model.OverrideDays.Distinct().OrderBy(d => d))}");
+            TempData["ClassSuccess"] = model.OverrideDays.Count == 0
+                ? $"Tháng {model.OverrideMonth}/{model.OverrideYear} của lớp “{cls.Name}” đặt nghỉ toàn bộ."
+                : $"Đã đặt ngày cho tháng {model.OverrideMonth}/{model.OverrideYear} của lớp “{cls.Name}”: {string.Join(", ", model.OverrideDays.Distinct().OrderBy(d => d))}.";
+            if (model.ApplyToOtherMonths)
+                TempData["ClassSuccess"] += " Đã áp dụng giống nhau cho 3 tháng quanh tháng này.";
+        }
+
+        await NotifyCoachAsync(cls, "Lịch lớp có điều chỉnh theo tháng",
+            TempData["ClassSuccess"]?.ToString() ?? $"Lịch lớp “{cls.Name}” tháng {model.OverrideMonth}/{model.OverrideYear} đã thay đổi.",
+            "/coach/schedule", ct);
+        return RedirectToAction(nameof(EditMonth), new { id, year = model.OverrideYear, month = model.OverrideMonth });
     }
 
     // Ngừng hoạt động (không xóa cứng khi đã có võ sinh) / mở lại
@@ -360,6 +474,7 @@ public class AdminClassesController : Controller
             {
                 Id = c.Id, Name = c.Name, ClassCode = c.ClassCode, Discipline = c.Discipline,
                 CoachName = c.CoachName, CoachUserId = c.CoachUserId, DayOfWeek = c.DayOfWeek,
+                MonthDayPattern = c.MonthDayPattern,
                 StartTime = c.StartTime, EndTime = c.EndTime,
                 LocationName = c.ClubLocationId.HasValue
                     ? await _db.ClubLocations.AsNoTracking().Where(l => l.Id == c.ClubLocationId.Value).Select(l => l.Name).FirstOrDefaultAsync(ct) : null,
@@ -764,45 +879,70 @@ public class AdminClassesController : Controller
         }
         if (model.EndTime <= model.StartTime)
             ModelState.AddModelError(nameof(model.EndTime), "Giờ kết thúc phải sau giờ bắt đầu.");
-        if (model.EndTime > model.StartTime && ModelState.IsValid)
+        if (model.EndTime > model.StartTime && ModelState.IsValid && model.SelectedDays.Count > 0)
         {
-            // So sánh TimeSpan chỉ làm trong bộ nhớ (SQLite không dịch được);
-            // chỉ tải lớp cùng HLV/cùng thứ về rồi lọc chồng giờ phía client.
-            List<string> overlaps;
+            // Chồng lịch theo NGÀY THẬT (mẫu hằng tháng + ngoại lệ) và chồng giờ trong ngày.
+            // So sánh TimeSpan chỉ làm trong bộ nhớ (SQLite không dịch được).
+            var from = new DateTime(model.PickerYear, model.PickerMonth, 1).AddMonths(-1);
+            var to = from.AddMonths(4);
+            var wantedDays = new HashSet<int>(model.SelectedDays);
+            List<ClassSchedule> candidates;
+            string coachKey;
             if (!string.IsNullOrWhiteSpace(model.CoachUserId) && model.CoachUserId != "manual")
             {
-                var candidates = await _db.ClassSchedules.AsNoTracking()
-                    .Where(s => s.CoachUserId == model.CoachUserId
-                        && s.DayOfWeek == model.DayOfWeek
+                coachKey = model.CoachUserId;
+                candidates = await _db.ClassSchedules.AsNoTracking()
+                    .Include(s => s.MonthOverrides)
+                    .Where(s => s.CoachUserId == coachKey
                         && (excludeId == null || s.Id != excludeId.Value))
-                    .Select(s => new { s.Name, s.StartTime, s.EndTime })
                     .ToListAsync(ct);
-                overlaps = candidates
-                    .Where(s => s.StartTime < model.EndTime && model.StartTime < s.EndTime)
-                    .Select(s => s.Name)
-                    .Take(3)
-                    .ToList();
-                if (overlaps.Count > 0)
-                    ModelState.AddModelError(nameof(model.CoachUserId),
-                        $"HLV đang có lớp khác trùng lịch: {string.Join(", ", overlaps.Select(n => $"“{n}”"))}.");
             }
             else if (!string.IsNullOrWhiteSpace(model.CoachName))
             {
                 var coachName = model.CoachName.Trim();
-                var candidates = await _db.ClassSchedules.AsNoTracking()
+                coachKey = coachName;
+                candidates = await _db.ClassSchedules.AsNoTracking()
+                    .Include(s => s.MonthOverrides)
                     .Where(s => s.CoachName == coachName
-                        && s.DayOfWeek == model.DayOfWeek
                         && (excludeId == null || s.Id != excludeId.Value))
-                    .Select(s => new { s.Name, s.StartTime, s.EndTime })
                     .ToListAsync(ct);
-                overlaps = candidates
-                    .Where(s => s.StartTime < model.EndTime && model.StartTime < s.EndTime)
-                    .Select(s => s.Name)
-                    .Take(3)
-                    .ToList();
-                if (overlaps.Count > 0)
-                    ModelState.AddModelError(nameof(model.CoachName),
-                        $"HLV đang có lớp khác trùng lịch: {string.Join(", ", overlaps.Select(n => $"“{n}”"))}.");
+            }
+            else
+            {
+                candidates = new List<ClassSchedule>();
+                coachKey = "";
+            }
+
+            var overlaps = new List<string>();
+            foreach (var other in candidates)
+            {
+                if (!(other.StartTime < model.EndTime && model.StartTime < other.EndTime)) continue;
+                var otherDayNumbers = new HashSet<int>();
+                for (var cursor = from; cursor <= to; cursor = cursor.AddMonths(1))
+                {
+                    foreach (var d in ClassScheduleDates.SessionDatesInMonth(other, cursor.Year, cursor.Month, other.MonthOverrides))
+                        otherDayNumbers.Add(d.Day);
+                }
+                // Lớp cũ chưa có mẫu ngày: coi theo thứ hiển thị như trước.
+                if (otherDayNumbers.Count == 0 && string.IsNullOrWhiteSpace(other.MonthDayPattern))
+                {
+                    if (wantedDays.Any(day =>
+                    {
+                        var dt = new DateTime(model.PickerYear, model.PickerMonth, Math.Min(day, DateTime.DaysInMonth(model.PickerYear, model.PickerMonth)));
+                        return dt.DayOfWeek == other.DayOfWeek;
+                    }))
+                    {
+                        overlaps.Add(other.Name);
+                    }
+                    continue;
+                }
+                if (wantedDays.Overlaps(otherDayNumbers)) overlaps.Add(other.Name);
+            }
+            if (overlaps.Count > 0)
+            {
+                var field = string.IsNullOrWhiteSpace(model.CoachUserId) ? nameof(model.CoachName) : nameof(model.CoachUserId);
+                ModelState.AddModelError(field,
+                    $"HLV đang có lớp khác trùng lịch: {string.Join(", ", overlaps.Distinct().Take(3).Select(n => $"“{n}”"))}.");
             }
         }
     }

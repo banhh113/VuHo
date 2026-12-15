@@ -4,13 +4,26 @@
     Layout = "_CoachLayout";
     var counts = ViewBag.EnrolledCounts as Dictionary<int, int> ?? new();
     string DayLabel(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
+    string ClassScheduleText(CLBVo.Models.ClassSchedule c)
+    {
+        if (!string.IsNullOrWhiteSpace(c.MonthDayPattern))
+        {
+            var next = CLBVo.Helpers.ClassScheduleDates.NextSessionDate(c, DateTime.Today, c.MonthOverrides);
+            return CLBVo.Helpers.ClassScheduleDates.Describe(c)
+                + (next.HasValue ? $" · Buổi kế: {next.Value:dd/MM/yyyy} ({CLBVo.Helpers.ClassScheduleDates.WeekdayLabel(next.Value)})" : "");
+        }
+        return $"{DayLabel(c.DayOfWeek)} · {c.StartTime:hh\\:mm}–{c.EndTime:hh\\:mm}";
+    }
 }
 <div class="vh-page-head">
     <div>
         <h1><icon name="graduation-cap" size="26" /> Lớp của tôi</h1>
         <p>Các lớp bạn đang phụ trách (chỉ xem — thay đổi phân công do Admin/Staff thực hiện).</p>
     </div>
-    <a href="/coach/students" class="vh-btn vh-btn-ghost"><icon name="users" size="18" /> Xem võ sinh</a>
+    <div class="vh-head-actions" style="display:flex;gap:10px;flex-wrap:wrap">
+        <a href="/coach" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Dashboard</a>
+        <a href="/coach/students" class="vh-btn vh-btn-ghost"><icon name="users" size="18" /> Xem võ sinh</a>
+    </div>
 </div>
 
 @if (!Model.Any())
@@ -30,7 +43,7 @@ else
                 <div class="admin-panel h-100" style="border-left:4px solid var(--red)">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <span class="badge bg-danger mb-2">@DayLabel(c.DayOfWeek)</span>
+                            <span class="badge bg-danger mb-2">@ClassScheduleText(c)</span>
                             <h3 style="color:#fff;font-size:1.15rem;margin:0">@c.Name</h3>
                         </div>
                         <strong style="color:var(--gold)">@c.StartTime.ToString(@"hh\:mm")–@c.EndTime.ToString(@"hh\:mm")</strong>

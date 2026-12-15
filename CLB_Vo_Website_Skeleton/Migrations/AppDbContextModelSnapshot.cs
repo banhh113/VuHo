@@ -565,6 +565,10 @@ namespace CLBVo.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("MonthDayPattern")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -590,6 +594,33 @@ namespace CLBVo.Migrations
                     b.HasIndex("ClubLocationId");
 
                     b.ToTable("ClassSchedules");
+                });
+
+            modelBuilder.Entity("CLBVo.Models.ClassScheduleMonthOverride", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClassScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DayPattern")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("MonthStart")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassScheduleId", "MonthStart")
+                        .IsUnique();
+
+                    b.ToTable("ClassScheduleMonthOverrides");
                 });
 
             modelBuilder.Entity("CLBVo.Models.ClubEvent", b =>
@@ -2415,6 +2446,17 @@ namespace CLBVo.Migrations
                     b.Navigation("ClubLocation");
                 });
 
+            modelBuilder.Entity("CLBVo.Models.ClassScheduleMonthOverride", b =>
+                {
+                    b.HasOne("CLBVo.Models.ClassSchedule", "ClassSchedule")
+                        .WithMany("MonthOverrides")
+                        .HasForeignKey("ClassScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClassSchedule");
+                });
+
             modelBuilder.Entity("CLBVo.Models.ConsentRecord", b =>
                 {
                     b.HasOne("CLBVo.Models.Member", "Member")
@@ -2718,6 +2760,8 @@ namespace CLBVo.Migrations
             modelBuilder.Entity("CLBVo.Models.ClassSchedule", b =>
                 {
                     b.Navigation("Enrollments");
+
+                    b.Navigation("MonthOverrides");
                 });
 
             modelBuilder.Entity("CLBVo.Models.DiscountCode", b =>

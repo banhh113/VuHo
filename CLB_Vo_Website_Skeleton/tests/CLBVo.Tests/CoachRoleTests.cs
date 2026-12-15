@@ -254,6 +254,15 @@ public sealed class CoachRoleTests
         return (controller, notif);
     }
 
+    /// <summary>Ngày trong tháng hiện tại rơi đúng thứ cho trước (mẫu ngày thay cho chọn thứ trong test).</summary>
+    private static List<int> ModelDaysFor(DayOfWeek day)
+    {
+        var today = DateTime.Today;
+        return Enumerable.Range(1, DateTime.DaysInMonth(today.Year, today.Month))
+            .Where(d => new DateTime(today.Year, today.Month, d).DayOfWeek == day)
+            .ToList();
+    }
+
     private static UserManager<IdentityUser> MakeCoachAwareUserManager(params IdentityUser[] users)
     {
         var store = new InMemoryUserStore();
@@ -423,13 +432,16 @@ public sealed class CoachRoleTests
             LockoutEnd = locked ? DateTimeOffset.UtcNow.AddDays(1) : null,
         };
 
-        // 1) Trùng lịch cùng HLV/cùng thứ chồng giờ -> bị chặn, không tạo lớp, không gửi thông báo.
+        // 1) Trùng lịch cùng HLV/cùng ngày học chồng giờ -> bị chặn, không tạo lớp, không gửi thông báo.
+        // Lớp gốc VH01 học thứ 2 (18:00-19:30); ngày Thứ 2 trong tháng này = ngày 3 (vd) trùng buổi.
         {
             var um = MakeCoachAwareUserManager(CoachUser(CoachAId, locked: false));
             var (ctrl, notif) = MakeAdminClasses(um);
             var model = new ClassInputViewModel
             {
                 Name = "Lớp trùng lịch", ClassCode = "TRUNG1", DayOfWeek = DayOfWeek.Monday,
+                SelectedDays = ModelDaysFor(DayOfWeek.Monday),
+                PickerYear = DateTime.Today.Year, PickerMonth = DateTime.Today.Month,
                 StartTime = new TimeSpan(18, 30, 0), EndTime = new TimeSpan(19, 0, 0),
                 CoachUserId = CoachAId, Status = ClassStatus.Active, IsActive = true,
             };
@@ -449,6 +461,8 @@ public sealed class CoachRoleTests
             var model = new ClassInputViewModel
             {
                 Name = "Lớp HLV khóa", ClassCode = "KHOA1", DayOfWeek = DayOfWeek.Wednesday,
+                SelectedDays = ModelDaysFor(DayOfWeek.Wednesday),
+                PickerYear = DateTime.Today.Year, PickerMonth = DateTime.Today.Month,
                 StartTime = new TimeSpan(18, 0, 0), EndTime = new TimeSpan(19, 0, 0),
                 CoachUserId = CoachAId, Status = ClassStatus.Active, IsActive = true,
             };
@@ -468,6 +482,8 @@ public sealed class CoachRoleTests
             var model = new ClassInputViewModel
             {
                 Name = "Lớp liền kề", ClassCode = "LIENKE", DayOfWeek = DayOfWeek.Monday,
+                SelectedDays = ModelDaysFor(DayOfWeek.Monday),
+                PickerYear = DateTime.Today.Year, PickerMonth = DateTime.Today.Month,
                 StartTime = new TimeSpan(19, 30, 0), EndTime = new TimeSpan(20, 30, 0),
                 CoachUserId = CoachAId, Status = ClassStatus.Active, IsActive = true,
             };

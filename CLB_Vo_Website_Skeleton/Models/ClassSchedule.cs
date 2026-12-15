@@ -13,9 +13,18 @@ public class ClassSchedule
     public DayOfWeek DayOfWeek { get; set; }
 
     /// <summary>Ngày bắt đầu áp dụng lịch (bắt buộc ở form AdminCoachSchedules).
-    /// Ngày cụ thể; DayOfWeek luôn đồng bộ từ trường này khi lưu qua form đó.
-    /// Lớp tạo qua AdminClasses có thể null (lịch lặp theo thứ như cũ).</summary>
+    /// Tháng của ngày này là tháng đầu tiên mẫu ngày hằng tháng có hiệu lực.
+    /// Lớp tạo qua AdminClasses có thể null (mẫu áp dụng từ tháng hiện tại).</summary>
     public DateTime? StartDate { get; set; }
+
+    /// <summary>Mẫu ngày học hằng tháng, vd "3,7,10,19" — lặp lại mỗi tháng.
+    /// Rỗng/null = lớp cũ chưa chuyển sang lịch theo ngày (vẫn hiển thị theo DayOfWeek).
+    /// Thứ luôn suy từ ngày cụ thể, không chọn thứ nữa (xem Helpers/ClassScheduleDates).</summary>
+    [MaxLength(200)]
+    public string? MonthDayPattern { get; set; }
+
+    /// <summary>Ngoại lệ ngày học theo từng tháng (nghỉ lễ / thêm buổi đột xuất).</summary>
+    public List<ClassScheduleMonthOverride> MonthOverrides { get; set; } = new();
 
     public TimeSpan StartTime { get; set; }
     public TimeSpan EndTime { get; set; }

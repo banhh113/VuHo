@@ -57,7 +57,29 @@
                         <button type="submit" class="btn-login-header" style="border:0;background:none">Đăng xuất</button>
                     </form>
                 }
+                <button class="menu-toggle" id="menuToggle" aria-label="Mở menu" aria-expanded="false" aria-controls="mobileMenu">
+                    <span></span><span></span><span></span>
+                </button>
             </div>
+        </div>
+        <div class="mobile-menu" id="mobileMenu">
+            <nav>
+                <a href="/" class="mobile-nav-link"><span class="mobile-link-title">Trang chủ CLB</span><span class="mobile-link-desc">Về trang công khai của CLB</span></a>
+                <a href="/coach" class="mobile-nav-link @(coachPath == "/coach" ? "active" : "")"><span class="mobile-link-title">Tổng quan</span><span class="mobile-link-desc">Dashboard HLV</span></a>
+                <a href="/coach/classes" class="mobile-nav-link @(IsActive("/coach/classes") ? "active" : "")"><span class="mobile-link-title">Lớp của tôi</span><span class="mobile-link-desc">Các lớp bạn phụ trách</span></a>
+                <a href="/coach/students" class="mobile-nav-link @(IsActive("/coach/students") || IsActive("/coach/student") || IsActive("/coach/progress") ? "active" : "")"><span class="mobile-link-title">Võ sinh</span><span class="mobile-link-desc">Danh sách võ sinh trong lớp</span></a>
+                <a href="/coach/schedule" class="mobile-nav-link @(IsActive("/coach/schedule") ? "active" : "")"><span class="mobile-link-title">Lịch tập</span><span class="mobile-link-desc">Ngày dạy theo tháng</span></a>
+                <a href="/qr/scan" class="mobile-nav-link @(IsActive("/qr/scan") ? "active" : "")"><span class="mobile-link-title">Mã QR điểm danh</span><span class="mobile-link-desc">Hiển thị mã QR cho võ sinh quét</span></a>
+                <a href="/coach/notifications" class="mobile-nav-link @(IsActive("/coach/notifications") ? "active" : "")"><span class="mobile-link-title">Thông báo @if (unread > 0) { <span class="badge bg-danger">@(unread > 99 ? "99+" : unread.ToString())</span> }</span><span class="mobile-link-desc">Phân công &amp; lịch dạy dành cho bạn</span></a>
+                <a href="/coach/profile" class="mobile-nav-link @(IsActive("/coach/profile") ? "active" : "")"><span class="mobile-link-title">Hồ sơ</span><span class="mobile-link-desc">Thông tin tài khoản HLV</span></a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <form asp-controller="Account" asp-action="Logout" method="post" style="margin:0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="mobile-nav-link" style="background:none;border:0;width:100%;text-align:left;cursor:pointer"><span class="mobile-link-title">Đăng xuất</span><span class="mobile-link-desc">Thoát khỏi tài khoản HLV</span></button>
+                    </form>
+                }
+            </nav>
         </div>
     </header>
 
@@ -77,6 +99,7 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     @await Html.PartialAsync("_ChatWidget")
     <script src="~/js/chat.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

@@ -1,68 +1,72 @@
-@* Partial form dùng chung Create/Edit — Model = ClassInputViewModel *@
+@* Form tạo/sửa lớp (ClassInputViewModel). Lịch học: lưới chọn nhiều ngày trong tháng
+   (mẫu ngày lặp mỗi tháng) thay cho chọn thứ; nút "áp dụng cho các tháng khác" quyết định
+   ghi ngoại lệ theo tháng hay chỉ mẫu hằng tháng. *@
+@using CLBVo.ViewModels
+@using CLBVo.Helpers
 @model CLBVo.ViewModels.AdminClasses.ClassInputViewModel
+@{
+    var pickerYear = Model.PickerYear == 1 ? DateTime.Today.Year : Model.PickerYear;
+    var pickerMonth = Model.PickerMonth == 0 ? DateTime.Today.Month : Model.PickerMonth;
+}
 <div class="vh-form-grid">
     <div class="vh-field">
-        <label asp-for="Name"></label>
-        <input asp-for="Name" class="vh-input" placeholder="VD: Boxing cơ bản tối 2-4-6" />
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
         <span asp-validation-for="Name" class="text-danger"></span>
     </div>
     <div class="vh-field">
-        <label asp-for="ClassCode"></label>
-        <input asp-for="ClassCode" class="vh-input" placeholder="VD: VH-BOX-01" style="text-transform:uppercase" />
+        <label asp-for="ClassCode" class="form-label"></label>
+        <input asp-for="ClassCode" class="form-control" />
         <span asp-validation-for="ClassCode" class="text-danger"></span>
-        <small class="text-muted">Để trống nếu tự động quản lý bằng tên lớp.</small>
     </div>
     <div class="vh-field">
-        <label asp-for="Discipline">Bộ môn</label>
-        <select asp-for="Discipline" asp-items="Model.DisciplineOptions" class="vh-select">
-            <option value="">— Chọn bộ môn —</option>
-        </select>
+        <label asp-for="Discipline" class="form-label"></label>
+        <select asp-for="Discipline" asp-items="Model.DisciplineOptions" class="form-select"><option value="">-- Chọn bộ môn --</option></select>
         <span asp-validation-for="Discipline" class="text-danger"></span>
     </div>
     <div class="vh-field">
-        <label asp-for="Capacity">Sĩ số tối đa</label>
-        <input asp-for="Capacity" class="vh-input" type="number" min="1" max="500" placeholder="VD: 30 — để trống = không giới hạn" />
+        <label asp-for="CoachName" class="form-label"></label>
+        <select asp-for="CoachUserId" asp-items="Model.CoachOptions" class="form-select"><option value="">-- Chọn HLV (theo tài khoản) hoặc nhập tay bên dưới --</option></select>
+        <input asp-for="CoachName" class="form-control mt-2" placeholder="Tên HLV nhập tay (khi không chọn tài khoản)" />
+        <span asp-validation-for="CoachName" class="text-danger"></span>
+        <span asp-validation-for="CoachUserId" class="text-danger"></span>
+    </div>
+    <div class="vh-field">
+        <label asp-for="ClubLocationId" class="form-label"></label>
+        <select asp-for="ClubLocationId" asp-items="Model.LocationOptions" class="form-select"><option value="">-- Chưa chọn cơ sở --</option></select>
+        <span asp-validation-for="ClubLocationId" class="text-danger"></span>
+    </div>
+    <div class="vh-field">
+        <label asp-for="Capacity" class="form-label"></label>
+        <input asp-for="Capacity" class="form-control" />
         <span asp-validation-for="Capacity" class="text-danger"></span>
     </div>
     <div class="vh-field">
-        <label asp-for="DayOfWeek">Ngày tập</label>
-        <select asp-for="DayOfWeek" asp-items="Model.DayOptions" class="vh-select"></select>
-        <span asp-validation-for="DayOfWeek" class="text-danger"></span>
-    </div>
-    <div class="vh-form-grid" style="gap:12px">
-        <div class="vh-field">
-            <label asp-for="StartTime">Giờ bắt đầu</label>
-            <input asp-for="StartTime" class="vh-input" type="time" />
-            <span asp-validation-for="StartTime" class="text-danger"></span>
-        </div>
-        <div class="vh-field">
-            <label asp-for="EndTime">Giờ kết thúc</label>
-            <input asp-for="EndTime" class="vh-input" type="time" />
-            <span asp-validation-for="EndTime" class="text-danger"></span>
-        </div>
+        <label asp-for="StartTime" class="form-label"></label>
+        <input asp-for="StartTime" type="time" class="form-control" />
+        <span asp-validation-for="StartTime" class="text-danger"></span>
     </div>
     <div class="vh-field">
-        <label asp-for="CoachUserId">HLV phụ trách (tài khoản Staff)</label>
-        <select asp-for="CoachUserId" asp-items="Model.CoachOptions" class="vh-select">
-            <option value="">— Chưa phân công —</option>
-        </select>
-        <small class="text-muted">HLV nhận lớp qua lịch dạy HLV. Muốn nhập tên tay, chọn “Nhập tay” rồi điền ô dưới.</small>
+        <label asp-for="EndTime" class="form-label"></label>
+        <input asp-for="EndTime" type="time" class="form-control" />
+        <span asp-validation-for="EndTime" class="text-danger"></span>
     </div>
     <div class="vh-field">
-        <label asp-for="CoachName">Tên HLV nhập tay (nếu có)</label>
-        <input asp-for="CoachName" class="vh-input" placeholder="Chỉ dùng khi chưa có tài khoản Staff" />
+        <label asp-for="Status" class="form-label"></label>
+        <select asp-for="Status" asp-items="Model.StatusOptions" class="form-select"></select>
+        <span asp-validation-for="Status" class="text-danger"></span>
     </div>
-    <div class="vh-field">
-        <label asp-for="ClubLocationId">Cơ sở tập</label>
-        <select asp-for="ClubLocationId" asp-items="Model.LocationOptions" class="vh-select">
-            <option value="">— Chưa gán cơ sở —</option>
-        </select>
+    <div class="vh-field form-check" style="margin-top:30px">
+        <input asp-for="IsActive" class="form-check-input" />
+        <label asp-for="IsActive" class="form-check-label"></label>
+        <span asp-validation-for="IsActive" class="text-danger d-block"></span>
     </div>
-    <div class="vh-field">
-        <label asp-for="Status">Trạng thái lớp</label>
-        <select asp-for="Status" asp-items="Model.StatusOptions" class="vh-select"></select>
-    </div>
-    <label class="vh-check">
-        <input asp-for="IsActive" type="checkbox" /> Cho phép đặt chỗ / điểm danh theo lớp này
-    </label>
 </div>
+
+<div class="mt-4">
+    <label class="form-label">Ngày học hằng tháng <span class="text-muted">(tích nhiều ngày, vd 3, 7, 10, 19 — lặp lại mỗi tháng)</span></label>
+    @{ var dayPickerModel = new MonthDayPickerViewModel { Year = pickerYear, Month = pickerMonth, SelectedDays = Model.SelectedDays, FieldPrefix = "", ApplyToOtherMonths = Model.ApplyToOtherMonths }; }
+    <partial name="_ClassDayPicker" model="dayPickerModel" />
+    <span asp-validation-for="SelectedDays" class="text-danger"></span>
+</div>
+<partial name="_ClassDayPickerScript" />

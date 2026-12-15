@@ -1,7 +1,10 @@
 using CLBVo.Data;
 using CLBVo.Filters;
+using CLBVo.Helpers;
 using CLBVo.Models;
+using CLBVo.Services;
 using CLBVo.ViewModels;
+using CLBVo.ViewModels.AdminClasses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -18,11 +21,27 @@ public class AdminCoachSchedulesController : Controller
     private const string CoachRole = "Coach";
     private readonly AppDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
+    private readonly INotificationService? _notifications;
 
-    public AdminCoachSchedulesController(AppDbContext db, UserManager<IdentityUser> userManager)
+    public AdminCoachSchedulesController(AppDbContext db, UserManager<IdentityUser> userManager, INotificationService? notifications = null)
     {
         _db = db;
         _userManager = userManager;
+        _notifications = notifications;
+    }
+
+    /// <summary>Thông báo riêng cho đúng HLV được phân công (mở /coach/schedule) — HLV không nhận thông báo khu quản trị.</summary>
+    private async Task NotifyCoachAsync(string? coachUserId, string title, string body, string url)
+    {
+        if (_notifications == null || string.IsNullOrWhiteSpace(coachUserId)) return;
+        try
+        {
+            await _notifications.NotifyUserAsync(coachUserId, title, body, url, HttpContext.RequestAborted);
+        }
+        catch
+        {
+            // Thông báo lỗi không được làm hỏng thao tác phân công chính.
+        }
     }
 
     [HttpGet("")]
@@ -30,10 +49,19 @@ public class AdminCoachSchedulesController : Controller
     {
         var schedules = await _db.ClassSchedules
             .AsNoTracking()
+            .Include(s => s.MonthOverrides)
             .ToListAsync(HttpContext.RequestAborted);
 
+        var today = DateTime.Today;
         return View(schedules
-            .OrderBy(schedule => ((int)schedule.DayOfWeek + 6) % 7)
+            .OrderBy(schedule =>
+            {
+                // Sắp xếp theo buổi học kế tiếp nếu lớp đã có mẫu ngày; lớp cũ theo thứ như trước.
+                var next = string.IsNullOrWhiteSpace(schedule.MonthDayPattern)
+                    ? (DateTime?)null
+                    : ClassScheduleDates.NextSessionDate(schedule, today, schedule.MonthOverrides);
+                return next ?? DateTime.MaxValue.AddDays(((int)schedule.DayOfWeek + 6) % 7);
+            })
             .ThenBy(schedule => schedule.StartTime)
             .ThenBy(schedule => schedule.EndTime)
             .ThenBy(schedule => schedule.Name)
@@ -68,12 +96,13 @@ public class AdminCoachSchedulesController : Controller
             return View(model);
         }
 
-        _db.ClassSchedules.Add(new ClassSchedule
+        var entity = new ClassSchedule
         {
             Name = model.Name.Trim(),
-            // Ngày là nguồn chính; thứ luôn suy ra từ ngày để lịch tuần khớp.
+            // Ngày là nguồn chính: mẫu ngày lặp mỗi tháng; thứ chỉ để hiển thị
+            // (đồng bộ từ ngày học đầu tiên của mẫu).
             StartDate = model.StartDate!.Value.Date,
-            DayOfWeek = model.StartDate.Value.DayOfWeek,
+            MonthDayPattern = ClassScheduleDates.FormatPattern(model.SelectedDays),
             StartTime = model.StartTime,
             EndTime = model.EndTime,
             CoachName = coachName,
@@ -82,9 +111,24 @@ public class AdminCoachSchedulesController : Controller
             CoachUserId = model.CoachUserId,
             Capacity = model.Capacity,
             IsActive = model.IsActive
-        });
+        };
+        ClassScheduleDates.SyncDisplayWeekday(entity);
+        _db.ClassSchedules.Add(entity);
 
         await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        // "Đặt cho các tháng khác giống nhau" (mặc định tích): ngoại lệ cho 3 tháng
+        // quanh tháng bắt đầu để sau này sửa riêng 1 tháng không đổi tháng khác.
+        if (model.ApplyToOtherMonths)
+        {
+            ClassMonthOverrideApplier.Apply(_db, entity.Id,
+                model.StartDate.Value.Year, model.StartDate.Value.Month,
+                model.SelectedDays, applyToOtherMonths: true);
+            await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        }
+
+        await NotifyCoachAsync(entity.CoachUserId, "Bạn được phân công lịch dạy mới",
+            $"Bạn được phân công lớp “{entity.Name}” — {ClassScheduleDates.Describe(entity)}.",
+            "/coach/schedule");
         TempData["Success"] = "Đã thêm lịch dạy HLV.";
         return RedirectToAction(nameof(Index));
     }
@@ -102,20 +146,34 @@ public class AdminCoachSchedulesController : Controller
             string.Equals(coach.DisplayName, schedule.CoachName, StringComparison.OrdinalIgnoreCase)).ToList();
         var selectedCoachId = nameMatches.Count == 1 ? nameMatches[0].UserId : null;
 
+        var today = DateTime.Today;
+        var currentMonthOverride = await _db.ClassScheduleMonthOverrides.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.ClassScheduleId == schedule.Id
+                && o.MonthStart == new DateTime(today.Year, today.Month, 1), HttpContext.RequestAborted);
         var model = new CoachScheduleInputModel
         {
             Id = schedule.Id,
             Name = schedule.Name,
-            // Lớp cũ chỉ có thứ: suy ngày gần nhất (tuần này) đúng thứ đó để
-            // mở form sửa không bị thiếu ngày.
-            StartDate = schedule.StartDate ?? NearestDateForDay(schedule.DayOfWeek),
+            // Lớp cũ chưa có mẫu ngày: suy các ngày trong tháng này từ thứ cũ
+            // để mở form sửa không bị thiếu dữ liệu.
+            StartDate = schedule.StartDate ?? today,
+            SelectedDays = ClassScheduleDates.ParsePattern(currentMonthOverride?.DayPattern ?? schedule.MonthDayPattern),
+            PickerYear = today.Year,
+            PickerMonth = today.Month,
+            ApplyToOtherMonths = true,
             DayOfWeek = schedule.DayOfWeek,
             StartTime = schedule.StartTime,
             EndTime = schedule.EndTime,
-            CoachUserId = selectedCoachId ?? "",
+            CoachUserId = !string.IsNullOrWhiteSpace(schedule.CoachUserId)
+                ? schedule.CoachUserId
+                : selectedCoachId ?? "",
             Capacity = schedule.Capacity,
             IsActive = schedule.IsActive
         };
+        if (model.SelectedDays.Count == 0)
+        {
+            model.SelectedDays = AllDaysOfWeekdayInMonth(schedule.DayOfWeek, today.Year, today.Month);
+        }
 
         await SetFormOptionsAsync(model.CoachUserId, model.DayOfWeek, coaches);
         return View(model);
@@ -147,9 +205,16 @@ public class AdminCoachSchedulesController : Controller
             return View(model);
         }
 
+        var previousCoachUserId = schedule.CoachUserId;
+        var previousPattern = schedule.MonthDayPattern;
+        var previousStart = schedule.StartTime;
+        var previousEnd = schedule.EndTime;
+        var previousActive = schedule.IsActive;
+
         schedule.Name = model.Name.Trim();
         schedule.StartDate = model.StartDate!.Value.Date;
-        schedule.DayOfWeek = model.StartDate.Value.DayOfWeek;
+        schedule.MonthDayPattern = ClassScheduleDates.FormatPattern(model.SelectedDays);
+        ClassScheduleDates.SyncDisplayWeekday(schedule);
         schedule.StartTime = model.StartTime;
         schedule.EndTime = model.EndTime;
         schedule.CoachName = coachName;
@@ -158,6 +223,33 @@ public class AdminCoachSchedulesController : Controller
         schedule.IsActive = model.IsActive;
 
         await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        // Ngoại lệ tháng: tích thì áp cho 3 tháng quanh tháng bắt đầu; bỏ tích chỉ
+        // đổi tháng đó, các tháng khác giữ nguyên.
+        ClassMonthOverrideApplier.Apply(_db, schedule.Id,
+            model.StartDate.Value.Year, model.StartDate.Value.Month,
+            model.SelectedDays, model.ApplyToOtherMonths);
+        await _db.SaveChangesAsync(HttpContext.RequestAborted);
+
+        if (!string.IsNullOrWhiteSpace(previousCoachUserId) && previousCoachUserId != schedule.CoachUserId)
+        {
+            await NotifyCoachAsync(previousCoachUserId, "Đã thay đổi phân công lịch",
+                $"Bạn không còn phụ trách lớp “{schedule.Name}”. Liên hệ quản trị nếu cần hỗ trợ.",
+                "/coach/classes");
+        }
+        if (!string.IsNullOrWhiteSpace(schedule.CoachUserId)
+            && (previousCoachUserId != schedule.CoachUserId
+                || previousPattern != schedule.MonthDayPattern
+                || previousStart != schedule.StartTime
+                || previousEnd != schedule.EndTime
+                || previousActive != schedule.IsActive))
+        {
+            await NotifyCoachAsync(schedule.CoachUserId, "Lịch dạy có thay đổi",
+                string.IsNullOrWhiteSpace(previousCoachUserId)
+                    ? $"Bạn được phân công phụ trách lớp “{schedule.Name}” — {ClassScheduleDates.Describe(schedule)}."
+                    : $"Lịch lớp “{schedule.Name}” đã thay đổi thành {ClassScheduleDates.Describe(schedule)}.",
+                "/coach/schedule");
+        }
+
         TempData["Success"] = "Đã cập nhật lịch dạy HLV.";
         return RedirectToAction(nameof(Index));
     }
@@ -172,6 +264,12 @@ public class AdminCoachSchedulesController : Controller
 
         schedule.IsActive = !schedule.IsActive;
         await _db.SaveChangesAsync(HttpContext.RequestAborted);
+        await NotifyCoachAsync(schedule.CoachUserId,
+            schedule.IsActive ? "Lịch dạy đã được kích hoạt lại" : "Lịch dạy đã tạm ngừng",
+            schedule.IsActive
+                ? $"Lớp “{schedule.Name}” đã được kích hoạt lại — {ClassScheduleDates.Describe(schedule)}."
+                : $"Lớp “{schedule.Name}” đã tạm ngừng. Liên hệ quản trị nếu cần hỗ trợ.",
+            "/coach/schedule");
         TempData["Success"] = schedule.IsActive
             ? "Đã kích hoạt lại lịch dạy."
             : "Đã ngừng lịch dạy; lịch sử đặt chỗ được giữ nguyên.";
@@ -265,11 +363,15 @@ public class AdminCoachSchedulesController : Controller
         _ => ""
     };
 
-    private static DateTime NearestDateForDay(DayOfWeek day)
+    /// <summary>Lớp cũ (chưa có mẫu ngày): mọi ngày trong tháng rơi đúng thứ cũ — để form sửa có sẵn dữ liệu.</summary>
+    private static List<int> AllDaysOfWeekdayInMonth(DayOfWeek day, int year, int month)
     {
-        var today = DateTime.Today;
-        var delta = ((int)day - (int)today.DayOfWeek + 7) % 7;
-        return today.AddDays(delta);
+        var result = new List<int>();
+        for (var d = 1; d <= DateTime.DaysInMonth(year, month); d++)
+        {
+            if (new DateTime(year, month, d).DayOfWeek == day) result.Add(d);
+        }
+        return result;
     }
 
     private sealed record CoachAccount(string UserId, string DisplayName);

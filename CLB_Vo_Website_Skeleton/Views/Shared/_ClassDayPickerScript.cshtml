@@ -1,0 +1,62 @@
+<script>
+    // Lưới chọn ngày cho lịch lớp: đổi tháng (xem trước các tháng khác), tô ô đã chọn,
+    // ghi summary. Việc ÁP DỤNG nhiều tháng do server xử lý theo cờ ApplyToOtherMonths
+    // (mặc định phạm vi 3 tháng quanh tháng đang sửa) — script chỉ đổi cách xem.
+    (function () {
+        var names = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        function fmt(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+        function init(root) {
+            var title = root.querySelector('[data-dp-title]');
+            var yearIn = root.querySelector('[data-dp-year]');
+            var monthIn = root.querySelector('[data-dp-month]');
+            var summary = root.querySelector('[data-dp-summary]');
+            var cells = Array.prototype.slice.call(root.querySelectorAll('[data-daycell]'));
+            var checks = Array.prototype.slice.call(root.querySelectorAll('[data-daycheck]'));
+            function selectedDays() {
+                return checks.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }).sort(function (a, b) { return a - b; });
+            }
+            function renderSummary() {
+                var sel = selectedDays();
+                if (!summary) return;
+                if (sel.length === 0) { summary.textContent = 'Chưa chọn ngày nào trong tháng này.'; return; }
+                var y = parseInt(yearIn.value, 10), m = parseInt(monthIn.value, 10);
+                var labels = sel.map(function (d) {
+                    var dt = new Date(y, m - 1, d);
+                    return d + ' (' + names[dt.getDay()] + ')';
+                });
+                summary.textContent = 'Ngày ' + labels.join(', ');
+            }
+            function renderCells() {
+                cells.forEach(function (cell) {
+                    var cb = cell.querySelector('[data-daycheck]');
+                    var on = cb && cb.checked;
+                    cell.classList.toggle('selected', !!on);
+                    cell.style.background = on ? 'rgba(220,180,60,.22)' : 'transparent';
+                });
+            }
+            checks.forEach(function (c) {
+                c.addEventListener('change', function () { renderCells(); renderSummary(); });
+            });
+            function gotoMonth(delta) {
+                var y = parseInt(yearIn.value, 10), m = parseInt(monthIn.value, 10);
+                var dt = new Date(y, m - 1 + delta, 1);
+                // Đổi tháng chỉ để XEM: giữ nguyên tập ngày đã tích (số ngày > 28 sẽ tự ẩn ở tháng ngắn).
+                yearIn.value = dt.getFullYear(); monthIn.value = dt.getMonth() + 1;
+                if (title) title.textContent = 'Tháng ' + (dt.getMonth() + 1) + '/' + dt.getFullYear();
+                var dim = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+                cells.forEach(function (cell) {
+                    var cb = cell.querySelector('[data-daycheck]');
+                    if (!cb) return;
+                    cell.style.display = parseInt(cb.value, 10) > dim ? 'none' : '';
+                });
+                renderSummary();
+            }
+            var prev = root.querySelector('[data-dp-prev]'), next = root.querySelector('[data-dp-next]');
+            if (prev) prev.addEventListener('click', function () { gotoMonth(-1); });
+            if (next) next.addEventListener('click', function () { gotoMonth(1); });
+            renderCells(); renderSummary();
+            if (title) title.textContent = 'Tháng ' + monthIn.value + '/' + yearIn.value;
+        }
+        document.querySelectorAll('[data-daypicker]').forEach(init);
+    })();
+</script>

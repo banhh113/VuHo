@@ -1,44 +1,61 @@
+@* Trường nhập cho form phân công lịch HLV (CoachScheduleInputModel).
+   Lịch học theo NGÀY: ngày bắt đầu + lưới chọn nhiều ngày trong tháng (lặp mỗi tháng),
+   thay cho chọn thứ. Thứ luôn suy ra từ ngày khi hiển thị. *@
+@using CLBVo.ViewModels
 @model CLBVo.ViewModels.CoachScheduleInputModel
-
-<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-<div class="row g-3">
-    <div class="col-md-6">
-        <label asp-for="Name" class="form-label">Tên lớp</label>
-        <input asp-for="Name" class="form-control" maxlength="200" placeholder="Ví dụ: Boxing cơ bản" />
-        <span asp-validation-for="Name" class="text-danger"></span>
-    </div>
-    <div class="col-md-6">
-        <label asp-for="CoachUserId" class="form-label">HLV phụ trách</label>
-        <select asp-for="CoachUserId" asp-items="ViewBag.CoachOptions" class="form-select">
-            <option value="">-- Chọn HLV --</option>
-        </select>
-        <span asp-validation-for="CoachUserId" class="text-danger"></span>
-    </div>
-    <div class="col-md-4">
-        <label asp-for="StartDate" class="form-label">Ngày bắt đầu lịch</label>
-        <input asp-for="StartDate" type="date" class="form-control" id="coach-schedule-start-date" />
-        <span asp-validation-for="StartDate" class="text-danger"></span>
-        <div class="form-text" id="coach-schedule-weekday-hint"></div>
-    </div>
-    <div class="col-md-4">
-        <label asp-for="StartTime" class="form-label">Giờ bắt đầu</label>
-        <input asp-for="StartTime" type="time" step="60" class="form-control" />
-        <span asp-validation-for="StartTime" class="text-danger"></span>
-    </div>
-    <div class="col-md-4">
-        <label asp-for="EndTime" class="form-label">Giờ kết thúc</label>
-        <input asp-for="EndTime" type="time" step="60" class="form-control" />
-        <span asp-validation-for="EndTime" class="text-danger"></span>
-    </div>
-    <div class="col-md-6">
-        <label asp-for="Capacity" class="form-label">Sĩ số tối đa <span class="text-muted">(để trống nếu không giới hạn)</span></label>
-        <input asp-for="Capacity" type="number" min="1" max="500" inputmode="numeric" class="form-control" />
-        <span asp-validation-for="Capacity" class="text-danger"></span>
-    </div>
-    <div class="col-md-6 d-flex align-items-end">
-        <label class="checkbox-label">
-            <input asp-for="IsActive" type="checkbox" />
-            Lịch đang hoạt động
-        </label>
+@{
+    var pickerYear = Model.PickerYear == 1 ? DateTime.Today.Year : Model.PickerYear;
+    var pickerMonth = Model.PickerMonth == 0 ? DateTime.Today.Month : Model.PickerMonth;
+}
+<div class="form-group mb-3">
+    <label asp-for="Name" class="form-label"></label>
+    <input asp-for="Name" class="form-control" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+</div>
+<div class="form-group mb-3">
+    <label asp-for="StartDate" class="form-label">Ngày bắt đầu lịch</label>
+    <input asp-for="StartDate" type="date" class="form-control" id="coach-schedule-start-date" />
+    <span asp-validation-for="StartDate" class="text-danger"></span>
+    <div class="form-text" id="coach-schedule-weekday-hint"></div>
+</div>
+<div class="form-group mb-3">
+    <label class="form-label">Ngày học hằng tháng <span class="text-muted">(tích nhiều ngày, vd 3, 7, 10, 19 — lặp lại mỗi tháng)</span></label>
+    @{ var dayPickerModel = new MonthDayPickerViewModel { Year = pickerYear, Month = pickerMonth, SelectedDays = Model.SelectedDays, FieldPrefix = "", ApplyToOtherMonths = Model.ApplyToOtherMonths }; }
+    <partial name="_ClassDayPicker" model="dayPickerModel" />
+    <span asp-validation-for="SelectedDays" class="text-danger"></span>
+    <div class="mt-2">
+        <a asp-controller="AdminClasses" asp-action="EditMonth" asp-route-id="@Model.Id" class="text-warning small" style="@(Model.Id == 0 ? "display:none" : "")">Sửa ngày riêng cho một tháng (nghỉ lễ / thêm buổi đột xuất)…</a>
     </div>
 </div>
+<div class="row">
+    <div class="col-md-6 form-group mb-3">
+        <label asp-for="StartTime" class="form-label"></label>
+        <input asp-for="StartTime" type="time" class="form-control" />
+        <span asp-validation-for="StartTime" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 form-group mb-3">
+        <label asp-for="EndTime" class="form-label"></label>
+        <input asp-for="EndTime" type="time" class="form-control" />
+        <span asp-validation-for="EndTime" class="text-danger"></span>
+    </div>
+</div>
+<div class="form-group mb-3">
+    <label asp-for="CoachUserId" class="form-label"></label>
+    <select asp-for="CoachUserId" asp-items="(IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.CoachOptions" class="form-select">
+        <option value="">-- Chọn HLV --</option>
+    </select>
+    <span asp-validation-for="CoachUserId" class="text-danger"></span>
+</div>
+<div class="row">
+    <div class="col-md-6 form-group mb-3">
+        <label asp-for="Capacity" class="form-label"></label>
+        <input asp-for="Capacity" class="form-control" />
+        <span asp-validation-for="Capacity" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 form-check mt-4">
+        <input asp-for="IsActive" class="form-check-input" />
+        <label asp-for="IsActive" class="form-check-label"></label>
+        <span asp-validation-for="IsActive" class="text-danger d-block"></span>
+    </div>
+</div>
+<partial name="_ClassDayPickerScript" />

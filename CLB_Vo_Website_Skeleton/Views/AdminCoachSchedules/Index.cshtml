@@ -1,29 +1,15 @@
+@* Bảng lịch HLV theo NGÀY: mỗi lớp hiện mẫu ngày hằng tháng (vd "Ngày 3, 7, 10, 19 hằng tháng")
+   + buổi kế tiếp + ngoại lệ tháng. Không còn cột theo thứ. *@
 @model List<CLBVo.Models.ClassSchedule>
 @{
     ViewData["Title"] = "Phân công lịch HLV";
     Layout = "_AdminLayout";
-    var days = new[]
-    {
-        (Value: DayOfWeek.Monday, Label: "Thứ 2"),
-        (Value: DayOfWeek.Tuesday, Label: "Thứ 3"),
-        (Value: DayOfWeek.Wednesday, Label: "Thứ 4"),
-        (Value: DayOfWeek.Thursday, Label: "Thứ 5"),
-        (Value: DayOfWeek.Friday, Label: "Thứ 6"),
-        (Value: DayOfWeek.Saturday, Label: "Thứ 7"),
-        (Value: DayOfWeek.Sunday, Label: "Chủ nhật")
-    };
-    var timeRanges = Model
-        .Select(schedule => new { schedule.StartTime, schedule.EndTime })
-        .Distinct()
-        .OrderBy(range => range.StartTime)
-        .ThenBy(range => range.EndTime)
-        .ToList();
+    var today = DateTime.Today;
 }
-
 <div class="admin-page-header">
     <div>
         <h1><icon name="calendar" size="24" /> Phân công lịch HLV</h1>
-        <p class="admin-subtitle">Lịch lặp hàng tuần theo khung giờ; HLV được chọn từ tài khoản Staff có hồ sơ HLV hoặc Trợ giảng.</p>
+        <p class="admin-subtitle">Lịch theo ngày: Admin/Staff đặt nhiều ngày trong tháng (lặp hằng tháng theo cùng số ngày), sửa riêng một tháng khi nghỉ lễ/thêm buổi đột xuất.</p>
     </div>
     <a asp-action="Create" class="btn btn-primary"><icon name="plus" size="16" /> Thêm lịch dạy</a>
 </div>
@@ -38,69 +24,78 @@
     <div class="admin-panel text-center py-5">
         <icon name="calendar" size="40" style="color:var(--gold)" />
         <h2 class="h5 mt-3">Chưa có lịch dạy nào</h2>
-        <p class="admin-subtitle">Thêm lịch để phân công lớp, khung giờ và HLV phụ trách.</p>
+        <p class="admin-subtitle">Thêm lịch để phân công lớp, ngày học và HLV phụ trách.</p>
     </div>
 }
 else
 {
-    <div class="table-responsive coach-schedule-table-wrap">
-        <table class="admin-table coach-schedule-board">
+    <div class="table-responsive">
+        <table class="admin-table">
             <thead>
                 <tr>
+                    <th scope="col">Lớp</th>
+                    <th scope="col">HLV</th>
                     <th scope="col">Khung giờ</th>
-                    @foreach (var day in days)
-                    {
-                        <th scope="col">@day.Label</th>
-                    }
+                    <th scope="col">Ngày học hằng tháng</th>
+                    <th scope="col">Buổi kế tiếp</th>
+                    <th scope="col">Ngoại lệ tháng</th>
+                    <th scope="col">Tối đa</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var range in timeRanges)
+                @foreach (var schedule in Model)
                 {
+                    var next = string.IsNullOrWhiteSpace(schedule.MonthDayPattern)
+                        ? (DateTime?)null
+                        : CLBVo.Helpers.ClassScheduleDates.NextSessionDate(schedule, today, schedule.MonthOverrides);
                     <tr>
-                        <th scope="row" class="coach-schedule-time">
-                            @range.StartTime.ToString(@"hh\:mm")–@range.EndTime.ToString(@"hh\:mm")
-                        </th>
-                        @foreach (var day in days)
-                        {
-                            var daySchedules = Model
-                                .Where(schedule => schedule.DayOfWeek == day.Value
-                                    && schedule.StartTime == range.StartTime
-                                    && schedule.EndTime == range.EndTime)
-                                .OrderBy(schedule => schedule.Name)
-                                .ToList();
-                            <td>
-                                @if (daySchedules.Count == 0)
-                                {
-                                    <span class="coach-schedule-empty">—</span>
-                                }
-                                @foreach (var schedule in daySchedules)
-                                {
-                                    <div class="coach-schedule-card @(schedule.IsActive ? "" : "is-inactive")">
-                                        <div class="coach-schedule-card-title">@schedule.Name</div>
-                                        <div class="coach-schedule-coach">
-                                            HLV: @(string.IsNullOrWhiteSpace(schedule.CoachName) ? "Chưa phân công" : schedule.CoachName)
-                                        </div>
-                                        <div class="coach-schedule-meta">
-                                            @(schedule.StartDate.HasValue
-                                                ? $"Bắt đầu {schedule.StartDate.Value:dd/MM/yyyy}"
-                                                : "Lịch lặp theo tuần (lớp cũ)")
-                                            <span>@(schedule.Capacity.HasValue ? $"Tối đa {schedule.Capacity} võ sinh" : "Không giới hạn")</span>
-                                            <span>@(schedule.IsActive ? "Đang hoạt động" : "Đã ngừng")</span>
-                                        </div>
-                                        <div class="coach-schedule-actions">
-                                            <a asp-action="Edit" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-warning">Sửa</a>
-                                            <form asp-action="Toggle" asp-route-id="@schedule.Id" method="post">
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-sm @(schedule.IsActive ? "btn-outline-danger" : "btn-outline-success")">
-                                                    @(schedule.IsActive ? "Ngừng" : "Kích hoạt")
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                }
-                            </td>
-                        }
+                        <td>
+                            <strong>@schedule.Name</strong>
+                            @if (!string.IsNullOrWhiteSpace(schedule.ClassCode)) { <span class="text-muted small">@schedule.ClassCode</span> }
+                        </td>
+                        <td>@(string.IsNullOrWhiteSpace(schedule.CoachName) ? "Chưa phân công" : schedule.CoachName)</td>
+                        <td>@schedule.StartTime.ToString(@"hh\:mm")–@schedule.EndTime.ToString(@"hh\:mm")</td>
+                        <td>@CLBVo.Helpers.ClassScheduleDates.Describe(schedule)</td>
+                        <td>
+                            @if (next.HasValue)
+                            {
+                                <span>Ngày @next.Value.ToString("dd/MM/yyyy") (@CLBVo.Helpers.ClassScheduleDates.WeekdayLabel(next.Value))</span>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(schedule.MonthDayPattern))
+                            {
+                                <span class="text-muted">Chưa có buổi trong 370 ngày tới</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">@(schedule.StartDate.HasValue ? $"Bắt đầu {schedule.StartDate.Value:dd/MM/yyyy}" : "Lịch theo thứ (lớp cũ)")</span>
+                            }
+                        </td>
+                        <td>
+                            @if (schedule.MonthOverrides.Count == 0)
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                            else
+                            {
+                                <span>@schedule.MonthOverrides.Count tháng</span>
+                            }
+                        </td>
+                        <td>@(schedule.Capacity.HasValue ? $"{schedule.Capacity} võ sinh" : "Không giới hạn")</td>
+                        <td>@(schedule.IsActive ? "Đang hoạt động" : "Đã ngừng")</td>
+                        <td>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a asp-action="Edit" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-warning">Sửa</a>
+                                <a asp-controller="AdminClasses" asp-action="EditMonth" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-light">Sửa theo tháng</a>
+                                <form asp-action="Toggle" asp-route-id="@schedule.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm @(schedule.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                        @(schedule.IsActive ? "Ngừng" : "Kích hoạt")
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 }
             </tbody>

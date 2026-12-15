@@ -40,6 +40,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
 
     // ĐẶT CHỖ & ĐIỂM DANH
     public DbSet<ClassSchedule> ClassSchedules => Set<ClassSchedule>();
+    public DbSet<ClassScheduleMonthOverride> ClassScheduleMonthOverrides => Set<ClassScheduleMonthOverride>();
     public DbSet<ClassBooking> ClassBookings => Set<ClassBooking>();
     public DbSet<ClassEnrollment> ClassEnrollments => Set<ClassEnrollment>();
     public DbSet<ClassEnrollmentHistory> ClassEnrollmentHistories => Set<ClassEnrollmentHistory>();
@@ -194,6 +195,16 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             .WithMany()
             .HasForeignKey(c => c.ClubLocationId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Lịch theo ngày: ngoại lệ từng tháng của lớp (mỗi tháng tối đa 1 bản ghi)
+        modelBuilder.Entity<ClassScheduleMonthOverride>()
+            .HasOne(o => o.ClassSchedule)
+            .WithMany(c => c.MonthOverrides)
+            .HasForeignKey(o => o.ClassScheduleId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ClassScheduleMonthOverride>()
+            .HasIndex(o => new { o.ClassScheduleId, o.MonthStart })
+            .IsUnique();
 
         modelBuilder.Entity<ClassEnrollment>()
             .HasOne(e => e.ClassSchedule)

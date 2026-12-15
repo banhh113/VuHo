@@ -1,17 +1,29 @@
 @model List<CLBVo.Models.ClassSchedule>
 @{
-    ViewData["Title"] = "Lịch tập của tôi";
+    ViewData["Title"] = "Lịch dạy của tôi";
     Layout = "_CoachLayout";
     var today = (DateTime)ViewBag.Today;
-    string DayLabel(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ 2", DayOfWeek.Tuesday => "Thứ 3", DayOfWeek.Wednesday => "Thứ 4", DayOfWeek.Thursday => "Thứ 5", DayOfWeek.Friday => "Thứ 6", DayOfWeek.Saturday => "Thứ 7", _ => "Chủ nhật" };
-    var orderedDays = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+    var monthStart = (DateTime)ViewBag.MonthStart;
+    var sessionsByDay = ViewBag.SessionsByDay as Dictionary<int, List<CLBVo.Models.ClassSchedule>> ?? new();
+    var daysInMonth = DateTime.DaysInMonth(monthStart.Year, monthStart.Month);
+    var isCurrentMonth = monthStart.Year == today.Year && monthStart.Month == today.Month;
 }
 <div class="vh-page-head">
     <div>
-        <h1><icon name="calendar" size="26" /> Lịch tập của tôi</h1>
-        <p>Lịch theo tuần của các lớp bạn phụ trách — lịch chung do Admin/Staff quản lý, HLV không sửa trực tiếp tại đây.</p>
+        <h1><icon name="calendar" size="26" /> Lịch dạy của tôi</h1>
+        <p>Lịch theo ngày của các lớp bạn phụ trách — Admin/Staff đặt ngày, HLV xem tại đây. Thứ tự suy ra từ ngày.</p>
     </div>
     <a href="/coach" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Dashboard</a>
+</div>
+
+<div class="admin-panel" style="padding:16px;margin-bottom:20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <a class="btn btn-sm btn-outline-light" href="@Url.Action("Schedule", "Coach", new { year = monthStart.AddMonths(-1).Year, month = monthStart.AddMonths(-1).Month })">&#8249; Tháng trước</a>
+    <h2 class="h5 mb-0" style="color:#fff">Tháng @monthStart.Month/@monthStart.Year</h2>
+    <a class="btn btn-sm btn-outline-light" href="@Url.Action("Schedule", "Coach", new { year = monthStart.AddMonths(1).Year, month = monthStart.AddMonths(1).Month })">Tháng sau &#8250;</a>
+    @if (!isCurrentMonth)
+    {
+        <a class="btn btn-sm btn-outline-warning" href="/coach/schedule">Tháng này</a>
+    }
 </div>
 
 @if (!Model.Any())
@@ -25,12 +37,14 @@
 else
 {
     <div class="row g-3">
-        @foreach (var day in orderedDays)
+        @for (var d = 1; d <= daysInMonth; d++)
         {
-            var dayClasses = Model.Where(c => c.DayOfWeek == day).OrderBy(c => c.StartTime).ToList();
+            var date = new DateTime(monthStart.Year, monthStart.Month, d);
+            var dayClasses = sessionsByDay.TryGetValue(d, out var list) ? list : new List<CLBVo.Models.ClassSchedule>();
+            var isToday = isCurrentMonth && d == today.Day;
             <div class="col-md-6 col-xl-4">
-                <div class="admin-panel h-100" style="@(day == today.DayOfWeek ? "border-top:3px solid var(--gold)" : "")">
-                    <h3 style="color:#fff;font-size:1.05rem">@DayLabel(day) @(day == today.DayOfWeek ? "<span class=\"badge bg-warning text-dark ms-1\">Hôm nay</span>" : "")</h3>
+                <div class="admin-panel h-100" style="@(isToday ? "border-top:3px solid var(--gold)" : "")">
+                    <h3 style="color:#fff;font-size:1.05rem">Ngày @d — @CLBVo.Helpers.ClassScheduleDates.WeekdayLabel(date) @if (isToday) { <span class="badge bg-warning text-dark ms-1">Hôm nay</span> }</h3>
                     @if (dayClasses.Count == 0) { <p class="text-muted mb-0 small">Không có buổi dạy.</p> }
                     else
                     {

@@ -14,6 +14,17 @@ public sealed class CoachScheduleInputModel : IValidatableObject
     [DataType(DataType.Date)]
     public DateTime? StartDate { get; set; }
 
+    /// <summary>Mẫu ngày hằng tháng (lưới chọn ngày 1–31). Bắt buộc chọn ít nhất 1 ngày.</summary>
+    public List<int> SelectedDays { get; set; } = new();
+
+    /// <summary>Tháng trên lưới chọn ngày (xem trước) — chỉ để hiển thị lại form khi lỗi.</summary>
+    public int PickerYear { get; set; } = DateTime.Today.Year;
+    public int PickerMonth { get; set; } = DateTime.Today.Month;
+
+    /// <summary>"Đặt cho các tháng khác giống nhau" (mặc định tích, phạm vi 3 tháng quanh tháng đang sửa).</summary>
+    public bool ApplyToOtherMonths { get; set; } = true;
+
+    // Giữ tương thích dữ liệu cũ (thứ hiển thị); không còn là dữ liệu nhập chính.
     [EnumDataType(typeof(DayOfWeek), ErrorMessage = "Vui lòng chọn ngày hợp lệ")]
     public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Monday;
 
@@ -33,10 +44,18 @@ public sealed class CoachScheduleInputModel : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        var dayNames = Enum.GetNames<DayOfWeek>();
-        if (!Enum.IsDefined(typeof(DayOfWeek), DayOfWeek) || !dayNames.Contains(DayOfWeek.ToString()))
+        if (SelectedDays == null || SelectedDays.Count == 0)
         {
-            yield return new ValidationResult("Vui lòng chọn ngày hợp lệ", new[] { nameof(DayOfWeek) });
+            yield return new ValidationResult("Vui lòng tích chọn ít nhất một ngày trong tháng", new[] { nameof(SelectedDays) });
+        }
+        else if (SelectedDays.Any(d => d is < 1 or > 31))
+        {
+            yield return new ValidationResult("Ngày trong tháng phải từ 1 đến 31", new[] { nameof(SelectedDays) });
+        }
+
+        if (PickerMonth is < 1 or > 12 || PickerYear is < 2000 or > 2100)
+        {
+            yield return new ValidationResult("Tháng không hợp lệ", new[] { nameof(PickerMonth) });
         }
 
         var dayLength = TimeSpan.FromDays(1);

@@ -28,10 +28,7 @@
                                 {
                                     <a href="@n.Url" class="btn btn-sm btn-outline-warning">Xem chi tiết</a>
                                 }
-                                else if (!string.IsNullOrEmpty(n.Url))
-                                {
-                                    <span class="text-muted small">Thông báo thuộc khu quản trị — Admin/Staff xử lý.</span>
-                                }
+                                @* Thông báo khu quản trị đã được lọc ở server cho HLV thuần. *@
                             </div>
                             <small style="color:#c2cbd6;white-space:nowrap">@n.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
                         </div>
