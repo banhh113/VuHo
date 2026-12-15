@@ -1,0 +1,17 @@
+<script>
+    (function () {
+        var input = document.getElementById('coach-schedule-start-date');
+        var hint = document.getElementById('coach-schedule-weekday-hint');
+        if (!input || !hint) return;
+        var names = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        function render() {
+            if (!input.value) { hint.textContent = ''; return; }
+            var d = new Date(input.value + 'T00:00:00');
+            hint.textContent = isNaN(d.getTime())
+                ? ''
+                : 'Lịch này vào ' + names[d.getDay()] + ' hàng tuần, bắt đầu từ ngày đã chọn.';
+        }
+        input.addEventListener('change', render);
+        render();
+    })();
+</script>

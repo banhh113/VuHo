@@ -8,5 +8,8 @@ public class RolePermissionViewModel
 
     public List<string> SelectedPermissions { get; set; } = new();
 
-    public IReadOnlyList<RolePermissionDefinition> AvailablePermissions => RolePermissionCatalog.All;
+    public IReadOnlyList<RolePermissionDefinition> AvailablePermissions =>
+        string.IsNullOrWhiteSpace(RoleName)
+            ? Array.Empty<RolePermissionDefinition>()
+            : RolePermissionCatalog.PermissionsForRole(RoleName);
 }

@@ -33,7 +33,15 @@
                         <div class="text-muted small">@n.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
                     </div>
                     <div class="d-flex gap-2">
-                        @if (!string.IsNullOrWhiteSpace(n.Url)) { <a class="btn btn-sm btn-outline-light" href="@n.Url">Mở liên quan</a> }
+                        @if (!string.IsNullOrWhiteSpace(n.Url)
+                            && !n.Url.StartsWith("/admin/", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <a class="btn btn-sm btn-outline-light" href="@n.Url">Mở liên quan</a>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(n.Url))
+                        {
+                            <span class="text-muted small align-self-center">Thông báo thuộc khu quản trị — Admin/Staff xử lý.</span>
+                        }
                         @if (isUnread)
                         {
                             <form asp-action="MarkNotificationRead" asp-route-id="@n.Id" method="post">

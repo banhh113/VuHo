@@ -10,6 +10,10 @@ public sealed class CoachScheduleInputModel : IValidatableObject
     [StringLength(200, ErrorMessage = "Tên lớp không được vượt quá 200 ký tự")]
     public string Name { get; set; } = "";
 
+    [Required(ErrorMessage = "Vui lòng chọn ngày bắt đầu lịch")]
+    [DataType(DataType.Date)]
+    public DateTime? StartDate { get; set; }
+
     [EnumDataType(typeof(DayOfWeek), ErrorMessage = "Vui lòng chọn ngày hợp lệ")]
     public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Monday;
 

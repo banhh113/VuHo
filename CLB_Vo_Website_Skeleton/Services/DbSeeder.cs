@@ -51,11 +51,28 @@ public static class DbSeeder
             // HLV chỉ dùng /coach, không lọt vào /admin/*.
             if (roleName == "Coach")
             {
-                var revokedPermissionKeys = new[] { "dashboard", "class-management" };
+                // Mọi quyền quản trị /admin/* (dashboard, registrations, ...)
+                // đều thu hồi: Coach chỉ dùng /coach + quyền người dùng thường.
+                // Nhờ vậy thông báo quyền (vd đăng ký tập thử) không còn gửi
+                // cho HLV rồi bấm vào bị AccessDenied.
+                var revokedPermissionKeys = RolePermissionCatalog.All
+                    .Select(permission => permission.Key)
+                    .Except(RolePermissionCatalog.PermissionsForRole("Coach").Select(permission => permission.Key),
+                        StringComparer.Ordinal)
+                    .ToArray();
                 foreach (var permission in configured.Where(p =>
                     revokedPermissionKeys.Contains(p.PermissionKey, StringComparer.Ordinal) && p.IsEnabled))
                 {
                     permission.IsEnabled = false;
+                }
+
+                // HLV xem web + mua hàng như người dùng thường: ép bật các
+                // quyền cơ bản này trên DB cũ (kể cả khi từng bị tắt tay).
+                var ensuredPermissionKeys = new[] { "coach-schedule", "check-in", "shop-use", "member-payments", "member-feedback" };
+                foreach (var permission in configured.Where(p =>
+                    ensuredPermissionKeys.Contains(p.PermissionKey, StringComparer.Ordinal) && !p.IsEnabled))
+                {
+                    permission.IsEnabled = true;
                 }
             }
         }

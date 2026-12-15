@@ -76,7 +76,7 @@ public class AdminUsersController : Controller
     [HttpGet("create")]
     public IActionResult Create()
     {
-        ViewBag.Roles = new List<string> { "Staff" };
+        ViewBag.Roles = new List<string> { "Admin", "Staff", "Coach", "Member" };
         return View();
     }
 
@@ -87,14 +87,14 @@ public class AdminUsersController : Controller
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
         {
             ModelState.AddModelError("", "Vui lòng nhập đầy đủ thông tin.");
-            ViewBag.Roles = new List<string> { "Staff" };
+            ViewBag.Roles = new List<string> { "Admin", "Staff", "Coach", "Member" };
             return View();
         }
 
-        if (role != "Staff")
+        if (role is not ("Admin" or "Staff" or "Coach" or "Member") || !await _roleManager.RoleExistsAsync(role))
         {
-            ModelState.AddModelError("", "Tại đây chỉ tạo được tài khoản Quản lý.");
-            ViewBag.Roles = new List<string> { "Staff" };
+            ModelState.AddModelError("", "Quyền không hợp lệ.");
+            ViewBag.Roles = new List<string> { "Admin", "Staff", "Coach", "Member" };
             return View();
         }
 
@@ -110,7 +110,7 @@ public class AdminUsersController : Controller
             {
                 await _userManager.DeleteAsync(user);
                 ModelState.AddModelError("", "Không thể áp dụng yêu cầu đổi mật khẩu lần đầu. Tài khoản chưa được tạo.");
-                ViewBag.Roles = new List<string> { "Staff" };
+                ViewBag.Roles = new List<string> { "Admin", "Staff", "Coach", "Member" };
                 return View();
             }
 
@@ -123,7 +123,7 @@ public class AdminUsersController : Controller
         {
             ModelState.AddModelError("", error.Description);
         }
-        ViewBag.Roles = new List<string> { "Staff" };
+        ViewBag.Roles = new List<string> { "Admin", "Staff", "Coach", "Member" };
         return View();
     }
 

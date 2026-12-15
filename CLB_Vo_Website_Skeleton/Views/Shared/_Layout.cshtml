@@ -24,6 +24,11 @@
         "dashboard", "registrations", "check-in", "club-content", "training-management",
         "feedback-management", "shop-management", "payment-management", "club-settings"
     });
+    // Coach thuần (chưa có dashboard) chỉ vào được /coach — KHÔNG hiện nút
+    // "Trang quản trị" (/admin) dù có quyền check-in, vì bấm vào sẽ bị chặn 403.
+    var isPureCoach = User.IsInRole("Coach")
+        && !User.IsInRole("Admin")
+        && !currentPermissions.Contains("dashboard");
 }
 
 <!DOCTYPE html>
@@ -105,7 +110,16 @@
                         <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem;padding:4px 6px">0</span>
                     </a>
                     
-                    @if (canUseAdminPanel)
+                    @if (isPureCoach && canUseCoachSchedule)
+                    {
+                        <!-- Nút Dashboard HLV (role Coach độc lập) — đặt trước để Coach không bị rơi vào nhánh Trang quản trị -->
+                        <a href="/coach" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            Trang HLV
+                            <span class="badge bg-warning text-dark" style="font-size:0.65rem; padding:3px 6px;">HLV</span>
+                        </a>
+                    }
+                    else if (canUseAdminPanel && !isPureCoach)
                     {
                         <!-- Nút Trang quản trị (Cho Admin/Staff) -->
                         <a href="/admin" class="btn-login-header me-3" style="color:#fff;text-decoration:none;font-weight:600;display:flex;align-items:center;gap:8px;">
@@ -176,7 +190,11 @@
                     <a class="mobile-nav-link" href="/cua-hang/gio-hang"><span class="mobile-link-title">Giỏ hàng</span><span class="mobile-link-desc">Xem đồ đã thêm vào giỏ hàng</span></a>
                     <a class="mobile-nav-link" href="/cua-hang/don-cua-toi"><span class="mobile-link-title">Đơn của tôi</span><span class="mobile-link-desc">Theo dõi đơn hàng đã mua</span></a>
                     <a class="mobile-nav-link" href="/notifications"><span class="mobile-link-title">Thông báo <span id="notifBadgeMobile" class="badge bg-danger" style="display:none">0</span></span><span class="mobile-link-desc">Thông báo dành cho bạn</span></a>
-                    @if (canUseAdminPanel)
+                    @if (isPureCoach && canUseCoachSchedule)
+                    {
+                        <a class="mobile-nav-link mobile-nav-gold" href="/coach"><span class="mobile-link-title">Trang HLV</span><span class="mobile-link-desc">Lớp phụ trách, điểm danh và tiến độ võ sinh</span></a>
+                    }
+                    else if (canUseAdminPanel && !isPureCoach)
                     {
                         <a class="mobile-nav-link mobile-nav-gold" href="/admin"><span class="mobile-link-title">Trang quản trị</span><span class="mobile-link-desc">Quản lý CLB, VĐV và giải đấu</span></a>
                     }

@@ -58,7 +58,16 @@ public sealed class NotificationService : INotificationService
         foreach (var roleName in enabledRoles)
         {
             foreach (var user in await _userManager.GetUsersInRoleAsync(roleName))
+            {
+                // Thông báo nghiệp vụ quản trị (đăng ký tập thử, thanh toán...)
+                // gắn URL /admin/* và endpoint đích đều yêu cầu permission tương ứng.
+                // Role có thể giữ permission này trên DB cũ (vd Coach từng được
+                // cấp "registrations") nhưng không thể mở được trang đích nên
+                // sẽ gặp AccessDenied — không gửi cho role không vào được URL.
+                if (!RolePermissionCatalog.CanAccessUrl(roleName, permissionKey, url))
+                    continue;
                 recipients[user.Id] = user;
+            }
         }
 
         if (recipients.Count == 0) return;

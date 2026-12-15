@@ -15,9 +15,10 @@
         <span asp-validation-for="CoachUserId" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="DayOfWeek" class="form-label">Ngày trong tuần</label>
-        <select asp-for="DayOfWeek" asp-items="ViewBag.DayOptions" class="form-select"></select>
-        <span asp-validation-for="DayOfWeek" class="text-danger"></span>
+        <label asp-for="StartDate" class="form-label">Ngày bắt đầu lịch</label>
+        <input asp-for="StartDate" type="date" class="form-control" id="coach-schedule-start-date" />
+        <span asp-validation-for="StartDate" class="text-danger"></span>
+        <div class="form-text" id="coach-schedule-weekday-hint"></div>
     </div>
     <div class="col-md-4">
         <label asp-for="StartTime" class="form-label">Giờ bắt đầu</label>

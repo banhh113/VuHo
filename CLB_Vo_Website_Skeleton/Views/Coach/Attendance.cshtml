@@ -12,7 +12,8 @@
         <p>@day.ToString("dd/MM/yyyy") · Đã có mặt: <strong style="color:#fff">@present.Count</strong> · Sĩ số lớp: @Model.Count</p>
     </div>
     <div class="vh-head-actions">
-        <a href="/qr/scan" class="vh-btn vh-btn-red"><icon name="camera" size="18" /> Quét QR</a>
+        <a href="/qr/scan" class="vh-btn vh-btn-ghost"><icon name="qr-code" size="18" /> Hiển thị mã QR</a>
+        <a href="/qr/scan-camera" class="vh-btn vh-btn-red"><icon name="camera" size="18" /> Quét QR</a>
         <a href="/coach/class-detail/@schedule?.Id" class="vh-btn vh-btn-ghost"><icon name="arrow-left" size="18" /> Chi tiết lớp</a>
     </div>
 </div>

@@ -29,6 +29,41 @@ public static class RolePermissionCatalog
 
     public static bool Contains(string key) => All.Any(item => item.Key == key);
 
+    // Chức năng được phép cấu hình cho từng role trên màn Phân quyền.
+    // Nhóm quản trị (/admin/*) chỉ dành cho Staff (Admin toàn quyền ngầm);
+    // Coach/Member chỉ thấy quyền của khu vực mình dùng — chặn bật nhầm các
+    // quyền quản trị khiến role nhận thông báo/truy cập vào trang bị cấm.
+    public static IReadOnlyList<RolePermissionDefinition> PermissionsForRole(string roleName) => roleName switch
+    {
+        "Staff" => All.Where(permission =>
+            permission.Key is not ("member-portal" or "member-feedback" or "member-payments"
+                or "shop-use" or "coach-schedule")).ToList(),
+        "Coach" => All.Where(permission => permission.Key is
+            "check-in" or "feedback-management" or "coach-schedule" or "support-inbox"
+            or "shop-use" or "member-payments" or "member-feedback").ToList(),
+        "Member" => All.Where(permission => permission.Key is
+            "member-portal" or "member-feedback" or "member-payments" or "shop-use").ToList(),
+        _ => All
+    };
+
+    /// <summary>
+    /// Role có mở được URL của thông báo nghiệp vụ quản trị này không.
+    /// URL /admin/* cần Staff/Admin kèm permission tương ứng; URL /coach/*
+    /// cần Coach. Role không vào được đích thì không gửi thông báo tránh lỗi
+    /// "Mở liên quan -> Truy cập bị từ chối" ở khu HLV.
+    /// </summary>
+    public static bool CanAccessUrl(string roleName, string permissionKey, string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return true;
+        if (url.StartsWith("/admin/", StringComparison.OrdinalIgnoreCase))
+            return roleName is "Admin" or "Staff"
+                && PermissionsForRole(roleName).Any(p => p.Key == permissionKey);
+        if (url.StartsWith("/coach/", StringComparison.OrdinalIgnoreCase)
+            || url.Equals("/coach", StringComparison.OrdinalIgnoreCase))
+            return roleName is "Admin" or "Coach";
+        return true;
+    }
+
     public static IReadOnlyList<string> DefaultPermissionsFor(string roleName) => roleName switch
     {
         "Staff" => new[]
@@ -42,8 +77,11 @@ public static class RolePermissionCatalog
         {
             // HLV có trang HLV riêng (/coach), KHÔNG cấp dashboard quản trị:
             // các trang /admin/* cần quyền tương ứng nên Coach không lọt vào.
+            // "shop-use"/"member-payments"/"member-feedback" để HLV vẫn
+            // mua hàng, thanh toán gói tập và góp ý như người dùng thường.
             "check-in", "feedback-management",
-            "coach-schedule", "support-inbox"
+            "coach-schedule", "support-inbox", "shop-use",
+            "member-payments", "member-feedback"
         },
         "Member" => new[]
         {

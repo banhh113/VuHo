@@ -71,10 +71,15 @@ public class AdminCoachSchedulesController : Controller
         _db.ClassSchedules.Add(new ClassSchedule
         {
             Name = model.Name.Trim(),
-            DayOfWeek = model.DayOfWeek,
+            // Ngày là nguồn chính; thứ luôn suy ra từ ngày để lịch tuần khớp.
+            StartDate = model.StartDate!.Value.Date,
+            DayOfWeek = model.StartDate.Value.DayOfWeek,
             StartTime = model.StartTime,
             EndTime = model.EndTime,
             CoachName = coachName,
+            // Bắt buộc lưu CoachUserId: trang /coach lọc lớp theo trường này,
+            // chỉ lưu CoachName thì HLV không thấy lớp được giao.
+            CoachUserId = model.CoachUserId,
             Capacity = model.Capacity,
             IsActive = model.IsActive
         });
@@ -101,6 +106,9 @@ public class AdminCoachSchedulesController : Controller
         {
             Id = schedule.Id,
             Name = schedule.Name,
+            // Lớp cũ chỉ có thứ: suy ngày gần nhất (tuần này) đúng thứ đó để
+            // mở form sửa không bị thiếu ngày.
+            StartDate = schedule.StartDate ?? NearestDateForDay(schedule.DayOfWeek),
             DayOfWeek = schedule.DayOfWeek,
             StartTime = schedule.StartTime,
             EndTime = schedule.EndTime,
@@ -140,10 +148,12 @@ public class AdminCoachSchedulesController : Controller
         }
 
         schedule.Name = model.Name.Trim();
-        schedule.DayOfWeek = model.DayOfWeek;
+        schedule.StartDate = model.StartDate!.Value.Date;
+        schedule.DayOfWeek = model.StartDate.Value.DayOfWeek;
         schedule.StartTime = model.StartTime;
         schedule.EndTime = model.EndTime;
         schedule.CoachName = coachName;
+        schedule.CoachUserId = model.CoachUserId;
         schedule.Capacity = model.Capacity;
         schedule.IsActive = model.IsActive;
 
@@ -180,9 +190,10 @@ public class AdminCoachSchedulesController : Controller
             .AsNoTracking()
             .FirstOrDefaultAsync(item => item.UserId == user.Id, HttpContext.RequestAborted);
 
-        if (member?.Category is not ("HLV" or "Trợ giảng"))
-            return null;
-
+        // Chỉ cần tài khoản có role Coach (đã kiểm tra ở trên). KHÔNG bắt
+        // buộc hồ sơ Member đúng Category HLV: tài khoản tạo từ Quản lý tài
+        // khoản có thể chưa có hồ sơ, và AdminClasses cũng chỉ kiểm tra role.
+        // Tên hiển thị ưu tiên họ tên trong hồ sơ nếu có.
         return CoachDisplayName(user, member);
     }
 
@@ -253,6 +264,13 @@ public class AdminCoachSchedulesController : Controller
         DayOfWeek.Sunday => "Chủ nhật",
         _ => ""
     };
+
+    private static DateTime NearestDateForDay(DayOfWeek day)
+    {
+        var today = DateTime.Today;
+        var delta = ((int)day - (int)today.DayOfWeek + 7) % 7;
+        return today.AddDays(delta);
+    }
 
     private sealed record CoachAccount(string UserId, string DisplayName);
 }

@@ -38,6 +38,12 @@ public class AdminRolePermissionsController : Controller
         ViewBag.Roles = roles;
         if (string.IsNullOrWhiteSpace(roleName)) return View(new RolePermissionViewModel());
 
+        // Alias hiển thị cũ "HLV" -> role thật "Coach" (tránh NotFound khi
+        // bấm link/bookmark ?roleName=HLV): chuyển hướng sang role chuẩn.
+        if (string.Equals(roleName, "HLV", StringComparison.OrdinalIgnoreCase)
+            && roles.Contains("Coach", StringComparer.Ordinal))
+            return RedirectToAction(nameof(Index), new { roleName = "Coach" });
+
         if (!roles.Contains(roleName, StringComparer.Ordinal))
             return NotFound();
 
@@ -57,11 +63,17 @@ public class AdminRolePermissionsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(string roleName, List<string>? selectedPermissions)
     {
+        if (string.Equals(roleName, "HLV", StringComparison.OrdinalIgnoreCase)) roleName = "Coach";
         if (roleName == "Admin" || !await _roleManager.RoleExistsAsync(roleName))
             return NotFound();
 
+        // Chỉ lưu quyền thuộc phạm vi của role (PermissionsForRole):
+        // quyền ngoài phạm vi luôn tắt, không cho bật chéo qua POST giả mạo.
+        var allowedKeys = RolePermissionCatalog.PermissionsForRole(roleName)
+            .Select(permission => permission.Key)
+            .ToHashSet(StringComparer.Ordinal);
         var validPermissions = (selectedPermissions ?? new List<string>())
-            .Where(RolePermissionCatalog.Contains)
+            .Where(allowedKeys.Contains)
             .Distinct(StringComparer.Ordinal)
             .ToList();
 

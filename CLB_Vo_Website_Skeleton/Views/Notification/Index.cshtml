@@ -23,9 +23,14 @@
                             <div>
                                 <h3 style="color:#fff;font-size:1.1rem;margin-bottom:4px">@n.Title</h3>
                                 <p style="color:#ccc;margin-bottom:8px">@n.Body</p>
-                                @if (!string.IsNullOrEmpty(n.Url))
+                                @if (!string.IsNullOrEmpty(n.Url)
+                                    && !(User.IsInRole("Coach") && !User.IsInRole("Admin") && n.Url.StartsWith("/admin/", StringComparison.OrdinalIgnoreCase)))
                                 {
                                     <a href="@n.Url" class="btn btn-sm btn-outline-warning">Xem chi tiết</a>
+                                }
+                                else if (!string.IsNullOrEmpty(n.Url))
+                                {
+                                    <span class="text-muted small">Thông báo thuộc khu quản trị — Admin/Staff xử lý.</span>
                                 }
                             </div>
                             <small style="color:#c2cbd6;white-space:nowrap">@n.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>

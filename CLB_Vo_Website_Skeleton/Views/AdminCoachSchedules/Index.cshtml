@@ -82,7 +82,10 @@ else
                                             HLV: @(string.IsNullOrWhiteSpace(schedule.CoachName) ? "Chưa phân công" : schedule.CoachName)
                                         </div>
                                         <div class="coach-schedule-meta">
-                                            @(schedule.Capacity.HasValue ? $"Tối đa {schedule.Capacity} võ sinh" : "Không giới hạn")
+                                            @(schedule.StartDate.HasValue
+                                                ? $"Bắt đầu {schedule.StartDate.Value:dd/MM/yyyy}"
+                                                : "Lịch lặp theo tuần (lớp cũ)")
+                                            <span>@(schedule.Capacity.HasValue ? $"Tối đa {schedule.Capacity} võ sinh" : "Không giới hạn")</span>
                                             <span>@(schedule.IsActive ? "Đang hoạt động" : "Đã ngừng")</span>
                                         </div>
                                         <div class="coach-schedule-actions">

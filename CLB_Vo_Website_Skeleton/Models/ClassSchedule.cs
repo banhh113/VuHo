@@ -11,6 +11,12 @@ public class ClassSchedule
     public string Name { get; set; } = "";
 
     public DayOfWeek DayOfWeek { get; set; }
+
+    /// <summary>Ngày bắt đầu áp dụng lịch (bắt buộc ở form AdminCoachSchedules).
+    /// Ngày cụ thể; DayOfWeek luôn đồng bộ từ trường này khi lưu qua form đó.
+    /// Lớp tạo qua AdminClasses có thể null (lịch lặp theo thứ như cũ).</summary>
+    public DateTime? StartDate { get; set; }
+
     public TimeSpan StartTime { get; set; }
     public TimeSpan EndTime { get; set; }
 

@@ -1,9 +1,17 @@
+@* Hiển thị mã QR (để võ sinh quét). HLV thuần dùng _CoachLayout —
+   _AdminLayout sẽ tự chuyển về /admin nếu thiếu quyền dashboard. *@
 @{
     ViewData["Title"] = "Mã QR điểm danh";
-    Layout = "_AdminLayout";
+    var isPureCoach = User.IsInRole("Coach") && !User.IsInRole("Admin");
+    Layout = isPureCoach ? "_CoachLayout" : "_AdminLayout";
+    var backUrl = isPureCoach ? "/coach" : "/admin";
+    var backLabel = isPureCoach ? "Quay lại Trang HLV" : "Quay lại Trang quản trị";
 }
 
 <div class="admin-panel" style="max-width:760px; margin:0 auto; padding:32px; text-align:center">
+    <div style="display:flex; justify-content:flex-start; margin-bottom:16px">
+        <a href="@backUrl" class="btn btn-secondary"><icon name="arrow-left" size="18" /> @backLabel</a>
+    </div>
     <h1 style="color:var(--gold); margin-bottom:12px">Mã QR điểm danh cho võ sinh</h1>
     <p class="text-muted">
         Võ sinh dùng camera điện thoại quét mã này để điểm danh. Mỗi tài khoản cần đăng nhập trước khi quét.

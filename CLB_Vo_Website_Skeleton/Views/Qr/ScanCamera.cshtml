@@ -1,0 +1,279 @@
+@* Trang quét camera cho HLV/Admin/Staff: quét mã đang hiển thị ở quầy
+   rồi điểm danh thay cho võ sinh. (Võ sinh quét bằng /portal/my-qr.)
+   Layout theo vai trò: HLV dùng _CoachLayout (AdminLayout bị chặn nếu
+   thiếu quyền dashboard), Admin/Staff dùng _AdminLayout. *@
+@{
+    ViewData["Title"] = "Quét mã điểm danh";
+    var isPureCoach = User.IsInRole("Coach") && !User.IsInRole("Admin");
+    Layout = isPureCoach ? "_CoachLayout" : "_AdminLayout";
+    var backUrl = isPureCoach ? "/coach" : "/admin";
+    var backLabel = isPureCoach ? "Quay lại Trang HLV" : "Quay lại Trang quản trị";
+}
+
+<div class="admin-panel" style="max-width:760px; margin:0 auto; padding:32px">
+    <div style="display:flex; justify-content:flex-start; margin-bottom:16px">
+        <a href="@backUrl" class="btn btn-secondary"><icon name="arrow-left" size="18" /> @backLabel</a>
+    </div>
+    <h1 style="color:var(--gold); margin-bottom:12px; text-align:center">Quét mã QR điểm danh</h1>
+    <p class="text-muted" style="text-align:center">
+        Hướng camera vào mã QR đang hiển thị tại quầy để điểm danh cho võ sinh.
+        Mỗi tài khoản cần đăng nhập trước khi quét.
+    </p>
+
+    <div style="max-width:420px; margin:20px auto 0">
+        <label for="scanMemberId" class="form-label text-warning">Võ sinh được điểm danh</label>
+        <input id="scanMemberId" type="number" min="1" class="form-control" placeholder="Nhập ID võ sinh (hoặc chọn từ danh sách lớp bên dưới)..." />
+        <p class="text-muted" style="font-size:.85rem; margin-top:6px">Chọn võ sinh ở danh sách bên dưới, hoặc nhập ID rồi mới quét mã ở quầy.</p>
+    </div>
+
+    <div style="display:grid; place-items:center; width:min(420px, 100%); aspect-ratio:4/3; margin:24px auto; border-radius:12px; background:#000; overflow:hidden">
+        <video id="scannerVideo" autoplay playsinline muted hidden style="width:100%; height:100%; object-fit:cover"></video>
+        <span id="videoPlaceholder" style="color:#94a3b8">Camera chưa bật</span>
+    </div>
+
+    <p id="scanStatus" class="text-muted" style="text-align:center">Bấm “Bật camera” rồi hướng vào mã QR ở quầy.</p>
+    <p id="scanError" class="text-danger" role="alert" hidden style="text-align:center"></p>
+
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px">
+        <button id="startScanBtn" type="button" class="btn btn-primary">Bật camera</button>
+        <button id="stopScanBtn" type="button" class="btn btn-secondary" disabled>Tắt camera</button>
+        <a href="/qr/scan" class="btn btn-secondary">Hiển thị mã QR</a>
+        <label for="qrFileInput" class="btn btn-secondary" style="margin:0">Chọn ảnh mã QR</label>
+        <input id="qrFileInput" type="file" accept="image/*" hidden />
+    </div>
+    <p class="text-muted" style="margin:12px 0 0; text-align:center; font-size:.85rem">
+        Camera cần quyền truy cập và hoạt động tốt nhất trên HTTPS.
+        Nếu camera bị từ chối, hãy chọn ảnh chụp mã QR ở quầy.
+    </p>
+
+    <hr style="margin:28px 0" />
+    <h2 style="color:var(--gold); font-size:1.15rem; margin-bottom:10px">Điểm danh tay (khi không quét được)</h2>
+    <div style="max-width:420px; margin:0 auto">
+        <label for="rosterClassId" class="form-label text-warning">Chọn lớp</label>
+        <div class="d-flex gap-2">
+            <input id="rosterClassId" type="number" min="1" class="form-control" placeholder="Nhập ID lớp..." />
+            <button id="loadRosterBtn" type="button" class="btn btn-primary">Tải danh sách</button>
+        </div>
+        <p id="manualStatus" class="text-muted" style="margin-top:10px"></p>
+        <div id="rosterList" style="display:grid; gap:8px"></div>
+    </div>
+</div>
+
+@section Scripts {
+    @Html.AntiForgeryToken()
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-WjlgvqY5yvhxQIOa8GBKjOr4gYqJDF9OPWts7hgeDjD9WhARkT5il/lGzDdCSKc2" crossorigin="anonymous"></script>
+    <script>
+        (function () {
+            var video = document.getElementById('scannerVideo');
+            var placeholder = document.getElementById('videoPlaceholder');
+            var startBtn = document.getElementById('startScanBtn');
+            var stopBtn = document.getElementById('stopScanBtn');
+            var fileInput = document.getElementById('qrFileInput');
+            var status = document.getElementById('scanStatus');
+            var errorEl = document.getElementById('scanError');
+            var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            var stream = null, rafId = null, scanning = false, done = false;
+
+            function showError(msg) { errorEl.hidden = !msg; errorEl.textContent = msg || ''; }
+            function setStatus(msg) { status.textContent = msg || ''; }
+
+            var scanMemberIdInput = document.getElementById('scanMemberId');
+
+            async function submitToken(token, memberId) {
+                var res = await fetch('/qr/scan-check-in', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': tokenInput ? tokenInput.value : ''
+                    },
+                    body: JSON.stringify({ token: token, memberId: memberId }),
+                    cache: 'no-store'
+                });
+                return res.json();
+            }
+
+            async function handleDecoded(text) {
+                if (done) return;
+                var token = null;
+                try {
+                    var hashIdx = text.indexOf('#token=');
+                    if (hashIdx >= 0) token = decodeURIComponent(text.substring(hashIdx + 7));
+                    else if (text.indexOf('_') > 0) token = text.trim();
+                } catch (e) { /* bỏ qua */ }
+
+                if (!token) {
+                    showError('Mã QR không hợp lệ.');
+                    return;
+                }
+                var memberId = parseInt(scanMemberIdInput.value, 10);
+                if (!memberId || memberId <= 0) {
+                    showError('Hãy chọn võ sinh được điểm danh trước khi quét mã (nhập ID hoặc chọn từ danh sách lớp bên dưới).');
+                    return;
+                }
+                done = true;
+                setStatus('Đã quét được mã, đang ghi nhận điểm danh...');
+                stopCamera();
+                try {
+                    var result = await submitToken(token, memberId);
+                    if (result.success) {
+                        setStatus(result.message || 'Điểm danh thành công.');
+                        showError('');
+                    } else {
+                        showError(result.message || 'Không ghi nhận được điểm danh.');
+                    }
+                } catch (err) {
+                    showError('Không ghi nhận được điểm danh. Vui lòng thử lại.');
+                }
+            }
+
+            function tick() {
+                if (!scanning) return;
+                if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    var code = window.jsQR ? jsQR(img.data, img.width, img.height) : null;
+                    if (code && code.data) { handleDecoded(code.data); return; }
+                }
+                rafId = requestAnimationFrame(tick);
+            }
+
+            async function startCamera() {
+                showError('');
+                done = false;
+                try {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+                        throw new Error('no-camera');
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                } catch (err) {
+                    showError('Không mở được camera. Hãy cấp quyền camera hoặc chọn ảnh mã QR ở quầy.');
+                    return;
+                }
+                video.srcObject = stream;
+                video.hidden = false;
+                placeholder.hidden = true;
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                scanning = true;
+                setStatus('Đang quét... hướng camera vào mã QR ở quầy.');
+                tick();
+            }
+
+            function stopCamera() {
+                scanning = false;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = null;
+                if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+                video.srcObject = null;
+                video.hidden = true;
+                placeholder.hidden = false;
+                placeholder.textContent = 'Camera đã tắt';
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+
+            startBtn.addEventListener('click', startCamera);
+            stopBtn.addEventListener('click', function () { stopCamera(); setStatus('Đã tắt camera.'); });
+
+            fileInput.addEventListener('change', function () {
+                var file = fileInput.files && fileInput.files[0];
+                if (!file) return;
+                var url = URL.createObjectURL(file);
+                var img = new Image();
+                img.onload = function () {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = img.width; canvas.height = img.height;
+                    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0);
+                    var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    var code = window.jsQR ? jsQR(data.data, data.width, data.height) : null;
+                    URL.revokeObjectURL(url);
+                    if (code && code.data) handleDecoded(code.data);
+                    else showError('Không đọc được mã QR trong ảnh đã chọn.');
+                };
+                img.src = url;
+            });
+
+            // Điểm danh tay theo lớp
+            var rosterList = document.getElementById('rosterList');
+            var manualStatus = document.getElementById('manualStatus');
+            var rosterClassId = document.getElementById('rosterClassId');
+
+            async function loadRoster() {
+                var classId = parseInt(rosterClassId.value, 10);
+                rosterList.innerHTML = '';
+                manualStatus.textContent = '';
+                if (!classId || classId <= 0) { manualStatus.textContent = 'Hãy nhập ID lớp.'; return; }
+                manualStatus.textContent = 'Đang tải danh sách lớp...';
+                try {
+                    var res = await fetch('/qr/class-roster?classId=' + classId, { cache: 'no-store' });
+                    var data = await res.json();
+                    if (!data.success) { manualStatus.textContent = data.message || 'Không tải được danh sách.'; return; }
+                    if (!data.students || data.students.length === 0) { manualStatus.textContent = 'Lớp này chưa có võ sinh.'; return; }
+                    manualStatus.textContent = '';
+                    data.students.forEach(function (s) {
+                        var row = document.createElement('div');
+                        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px 12px';
+
+                        var nameWrap = document.createElement('span');
+                        var name = document.createElement('span');
+                        name.textContent = s.fullName;
+                        nameWrap.appendChild(name);
+
+                        var pick = document.createElement('button');
+                        pick.type = 'button';
+                        pick.className = 'btn btn-secondary btn-sm ms-2';
+                        pick.textContent = 'Chọn để quét';
+                        pick.addEventListener('click', function () {
+                            scanMemberIdInput.value = s.memberId;
+                            setStatus('Đã chọn ' + s.fullName + '. Bây giờ bật camera và quét mã ở quầy.');
+                            showError('');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        });
+                        nameWrap.appendChild(pick);
+                        row.appendChild(nameWrap);
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'btn btn-primary btn-sm';
+                        if (s.presentToday) { btn.textContent = 'Đã điểm danh'; btn.disabled = true; }
+                        else {
+                            btn.textContent = 'Điểm danh';
+                            btn.addEventListener('click', async function () {
+                                btn.disabled = true;
+                                try {
+                                    var r = await fetch('/qr/manual-check-in', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'RequestVerificationToken': tokenInput ? tokenInput.value : ''
+                                        },
+                                        body: JSON.stringify(s.memberId),
+                                        cache: 'no-store'
+                                    });
+                                    var result = await r.json();
+                                    manualStatus.textContent = result.message || '';
+                                    if (result.success) { btn.textContent = 'Đã điểm danh'; }
+                                    else { btn.disabled = false; }
+                                } catch (e) {
+                                    manualStatus.textContent = 'Không ghi nhận được điểm danh.';
+                                    btn.disabled = false;
+                                }
+                            });
+                        }
+                        row.appendChild(btn);
+                        rosterList.appendChild(row);
+                    });
+                } catch (e) {
+                    manualStatus.textContent = 'Không tải được danh sách lớp.';
+                }
+            }
+            document.getElementById('loadRosterBtn').addEventListener('click', loadRoster);
+        })();
+    </script>
+}

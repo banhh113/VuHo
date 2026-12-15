@@ -9,7 +9,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const messages = document.getElementById('ai-chat-messages');
     const suggestBox = document.getElementById('ai-chat-suggest');
     const clearBtn = document.getElementById('ai-chat-clear');
-    const newChatBtn = document.getElementById('ai-chat-new');
     const humanBtn = document.getElementById('ai-chat-human');
     const backAiBtn = document.getElementById('ai-chat-back-ai');
     const backAiHeaderBtn = document.getElementById('ai-chat-back-ai-header');
@@ -290,9 +289,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     if (clearBtn) {
         clearBtn.addEventListener('click', startNewConversation);
-    }
-    if (newChatBtn) {
-        newChatBtn.addEventListener('click', startNewConversation);
     }
     input.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
     setInterval(syncNewMessages, 15000);

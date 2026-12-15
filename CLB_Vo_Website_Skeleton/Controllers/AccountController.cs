@@ -312,8 +312,10 @@ public class AccountController : Controller
             
             if (User.IsInRole("Admin") || User.IsInRole("Staff"))
                 return RedirectToAction("Index", "Admin");
+            // HLV vẫn xem được web công khai như khách đã đăng nhập:
+            // đăng nhập xong về trang chủ, nút "Trang HLV" ở header đưa vào /coach.
             if (User.IsInRole("Coach"))
-                return RedirectToAction("Index", "Coach");
+                return RedirectToAction("Index", "Home");
             if (User.IsInRole("Member"))
                 return RedirectToAction("Index", "MemberPortal");
                 
@@ -432,7 +434,7 @@ public class AccountController : Controller
             return RedirectToAction("Index", "Admin");
 
         if (await _users.IsInRoleAsync(user, "Coach"))
-            return RedirectToAction("Index", "Coach");
+            return RedirectToAction("Index", "Home");
 
         if (await _users.IsInRoleAsync(user, "Member"))
             return RedirectToAction("Index", "MemberPortal");
