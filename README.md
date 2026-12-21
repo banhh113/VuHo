@@ -588,23 +588,7 @@ CLB_Vo_Website_Skeleton/
 ├── CLBVo.csproj · Dockerfile · appsettings.example.json · appsettings.Staging.example.json
 ```
 
----
 
-## 14. 👥 Thành viên nhóm
-
-Mỗi thành viên phụ trách một mắt xích của cùng một bài toán (vòng đời võ sinh):
-
-| Thành viên | MSSV | Luồng phụ trách |
-|---|---|---|
-| _(Điền tên)_ | _(MSSV)_ | Đăng ký tập thử → duyệt thành võ sinh, bảo mật và phân quyền |
-| _(Điền tên)_ | _(MSSV)_ | Mua gói tập, VietQR, hoàn tiền, báo cáo tài chính |
-| _(Điền tên)_ | _(MSSV)_ | Điểm danh QR, trừ buổi, cổng HLV |
-| _(Điền tên)_ | _(MSSV)_ | Cổng võ sinh: đặt lớp, bảo lưu, chuyển nhượng, cửa hàng |
-| _(Điền tên)_ | _(MSSV)_ | Trợ lý AI và chat nhân viên |
-
-**Giảng viên hướng dẫn:** _(Điền tên)_ · **Môn học:** NET108
-
----
 
 <div align="center">
 
