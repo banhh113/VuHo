@@ -45,7 +45,6 @@
 13. [Cấu trúc thư mục](#13--cấu-trúc-thư-mục)
 14. [Thành viên nhóm](#14--thành-viên-nhóm)
 
-> **Phạm vi tài liệu.** README này được viết dựa trên việc đọc mã nguồn C# (Controllers, Services, Models, Data, Filters, Middleware, Hubs, Migrations, `Program.cs`). Các phần **Views, wwwroot, Helpers, `CLBVo.csproj`, Dockerfile, tests** không nằm trong bản được phân tích; mục nào phụ thuộc vào chúng đều được đánh dấu **⚠️ cần xác nhận**.
 
 ---
 
@@ -59,7 +58,7 @@
 | **Đối tượng** | CLB võ thuật (Boxing, Kickboxing…) quy mô nhỏ và vừa |
 | **Giá trị cốt lõi** | Gắn **tiền** (thanh toán gói tập) với **quyền lợi tập luyện** (số buổi, thời hạn) bằng quy trình có trạng thái và có dấu vết |
 | **Quy mô mã nguồn** | 44 controller · 31 service · 47 model · 46 bảng CSDL · 52 migration · khoảng 21.500 dòng C# (không tính migration) |
-| **Giao diện** | Khoảng 83 màn hình theo tài liệu đồ án (⚠️ thư mục Views không có trong bản phân tích) |
+| **Giao diện** | Khoảng 83 màn hình theo tài liệu đồ án 
 
 ---
 
@@ -96,7 +95,7 @@ Hệ thống giải quyết bằng cách biến mỗi việc đó thành **một
 ### 2.4 Câu hỏi cần nghiên cứu thêm
 
 - CLB hiện đang quản lý bằng công cụ gì (sổ giấy, Excel, Zalo)? Cần số liệu thật về thời gian xử lý.
-- Võ sinh có cần xem nhận xét tiến độ của HLV trên cổng của mình không? (⚠️ chưa xác nhận được màn hình phía võ sinh)
+- Võ sinh có cần xem nhận xét tiến độ của HLV trên cổng của mình không?
 - Có cần tích hợp thanh toán tự động không, hay đối chiếu thủ công là đủ với quy mô CLB?
 
 ---
@@ -279,7 +278,6 @@ Quản lý tài khoản và phân quyền · Audit Log · Thùng rác · Mã gi�
 
 ✅ có sẵn mặc định · ⚙️ Admin tự bật/tắt trên màn Phân quyền · – không có.
 
-> ⚠️ **Cần xác nhận:** bảng mặc định quyền được định nghĩa trong `RolePermissionCatalog` (thư mục `Helpers/`, không có trong bản phân tích). Cột HLV được xác nhận qua `DbSeeder`; cột Võ sinh và Staff suy ra từ cách gắn quyền vào controller. Hãy đối chiếu với màn **Phân quyền** trên bản chạy thật.
 
 ---
 
@@ -418,7 +416,7 @@ Các quyết định then chốt được ghi lại theo mẫu ADR (bối cảnh
 
 | Lớp | Công nghệ | Ghi chú |
 |---|---|---|
-| Nền tảng | **.NET 10**, ASP.NET Core MVC | ⚠️ Suy ra từ EF Core 10.0.16 trong snapshot migration, xác nhận lại trong `CLBVo.csproj` |
+| Nền tảng | **.NET 10**, ASP.NET Core MVC | EF Core 10.0.16 trong snapshot migration `CLBVo.csproj` |
 | ORM / CSDL | Entity Framework Core, **SQL Server** | 52 migration |
 | Xác thực | ASP.NET Core Identity | Mật khẩu ≥ 10 ký tự, khóa 10 phút sau 5 lần sai, cookie HttpOnly |
 | Thời gian thực | SignalR | Hub `/notificationHub` |
@@ -455,7 +453,7 @@ Không đưa mật khẩu và khóa API vào Git. Dùng **User Secrets** khi ph�
 | `Database:ApplyMigrationsOnStartup` | ➖ | `true` để tự áp migration khi khởi động |
 | `PORT` | ➖ | Cổng lắng nghe (Docker/PaaS) |
 
-> Có sẵn `appsettings.example.json` và `appsettings.Staging.example.json` trong repo gốc (⚠️ không nằm trong bản phân tích). Sao chép thành file thật rồi điền giá trị.
+> Có sẵn `appsettings.example.json` và `appsettings.Staging.example.json` trong repo gốc . Sao chép thành file thật rồi điền giá trị.
 
 ### 9.3 Chạy trên máy
 
@@ -559,7 +557,7 @@ Mã nguồn có **ý thức rõ về an toàn** (tham số hóa SQL, AntiForgery
 |---|---|
 | Xác nhận thanh toán còn thủ công | Tích hợp webhook ngân hàng hoặc cổng thanh toán, đối soát tự động |
 | Mật khẩu võ sinh mới tạo do Admin chuyển lại | Gửi liên kết đặt mật khẩu qua email |
-| Chưa chắc võ sinh tự xem được nhận xét tiến độ của HLV (⚠️ cần xác nhận) | Màn hình tiến độ cá nhân cho võ sinh |
+| Chưa chắc võ sinh tự xem được nhận xét tiến độ của HLV | Màn hình tiến độ cá nhân cho võ sinh |
 | Điểm danh phụ thuộc quét mã QR trên màn hình CLB | Giới hạn theo vị trí hoặc thời gian để chống quét từ xa |
 | Chưa có ứng dụng di động riêng | PWA hoặc ứng dụng di động cho võ sinh và HLV |
 | Báo cáo ở mức cơ bản | Dashboard doanh thu, tỉ lệ gia hạn, tỉ lệ vắng |
@@ -581,10 +579,10 @@ CLB_Vo_Website_Skeleton/
 ├── Hubs/               NotificationHub (SignalR)
 ├── Program.cs          Cấu hình dịch vụ, bảo mật, pipeline
 │
-├── Views/              ⚠️ giao diện Razor (không có trong bản phân tích)
-├── wwwroot/            ⚠️ tài nguyên tĩnh
-├── Helpers/ · TagHelpers/ · ViewComponents/   ⚠️
-├── tests/ · ops/       ⚠️
+├── Views/              
+├── wwwroot/           
+├── Helpers/ · TagHelpers/ · ViewComponents/   
+├── tests/ · ops/       
 ├── CLBVo.csproj · Dockerfile · appsettings.example.json · appsettings.Staging.example.json
 ```
 
